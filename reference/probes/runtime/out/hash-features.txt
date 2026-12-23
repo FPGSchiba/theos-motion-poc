@@ -1,0 +1,35 @@
+== target-cpu=native features=[]
+Impulse hash=ebadf7375fc82d0f median_ms=0.681
+Impulse hash=ebadf7375fc82d0f same_in_process=true
+Multi hash=ee81cb236eb49ec7 median_ms=4.926
+Multi hash=ee81cb236eb49ec7 same_in_process=true
+== target-cpu=native features=[det]
+Impulse hash=9f48c8d37a854e23 median_ms=0.787
+Impulse hash=9f48c8d37a854e23 same_in_process=true
+Multi hash=6b90cbe99d40959d median_ms=5.067
+Multi hash=6b90cbe99d40959d same_in_process=true
+== target-cpu=native features=[par]
+Impulse hash=ebadf7375fc82d0f median_ms=0.840
+Impulse hash=ebadf7375fc82d0f same_in_process=true
+Multi hash=ee81cb236eb49ec7 median_ms=5.172
+Multi hash=ee81cb236eb49ec7 same_in_process=true
+== target-cpu=native features=[simd8]
+Impulse hash=33500d1e10d95122 median_ms=0.698
+Impulse hash=33500d1e10d95122 same_in_process=true
+Multi hash=ee81cb236eb49ec7 median_ms=4.971
+Multi hash=ee81cb236eb49ec7 same_in_process=true
+== target-cpu=native features=[par det]
+Impulse hash=9f48c8d37a854e23 median_ms=0.861
+Impulse hash=9f48c8d37a854e23 same_in_process=true
+Multi hash=6b90cbe99d40959d median_ms=5.216
+Multi hash=6b90cbe99d40959d same_in_process=true
+== plain x86-64 features=[]
+Impulse hash=e1d8aafcd1df2ab9 median_ms=0.690
+Impulse hash=e1d8aafcd1df2ab9 same_in_process=true
+Multi hash=5e4363362f75e0dd median_ms=6.506
+Multi hash=5e4363362f75e0dd same_in_process=true
+== plain x86-64 features=[det]
+Impulse hash=9f48c8d37a854e23 median_ms=0.682
+Impulse hash=9f48c8d37a854e23 same_in_process=true
+Multi hash=6b90cbe99d40959d median_ms=6.516
+Multi hash=6b90cbe99d40959d same_in_process=true

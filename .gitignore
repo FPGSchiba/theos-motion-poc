@@ -1,0 +1,8 @@
+/target/
+/data/*
+!/data/LICENSES.md
+/runs/
+/.worktrees/
+__pycache__/
+.venv/
+*.rrd

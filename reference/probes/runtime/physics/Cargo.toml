@@ -1,0 +1,18 @@
+[package]
+name = "ragdoll-probe"
+version = "0.1.0"
+edition = "2021"
+
+[features]
+det = ["rapier3d/enhanced-determinism"]
+par = ["rapier3d/parallel"]
+simd8 = ["rapier3d/simd8"]
+
+[dependencies]
+rapier3d = "=0.36.1"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+debug = false
