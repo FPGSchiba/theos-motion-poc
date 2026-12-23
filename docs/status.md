@@ -46,4 +46,8 @@ None yet.
 - P00: after its build PR is merged, a go-ahead for `cargo xtask github apply`, which turns on branch
   protection, squash-only merges and auto-merge (phase spec §5.9).
 - P05: by MP-00.7 a PR that changes only Rust does not run pytest, so a break in the bridge would show
-  only on `main`. Recommendation: settle it in P05's spec (P00 phase spec §8).
+  only on `main`. The same holds for P05 and P06 when a PR changes only configs, fixtures or layout
+  JSON. Recommendation: settle it in P05's spec (P00 phase spec §8).
+- P01: the check `results` must also run for docs-only changes, because `docs/results/` is a non-code
+  path. The compiler asks for the decision in `runs_for_docs` of `xtask/src/scope.rs`; the
+  table "When a check is not needed" in `docs/gate.md` §1 needs the same change.
