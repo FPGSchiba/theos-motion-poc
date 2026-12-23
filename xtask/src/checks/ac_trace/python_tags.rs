@@ -1,8 +1,8 @@
 //! Tags in Python sources: a `# AC: <id>` comment above a test.
 //!
 //! A test is a function `test_*` at the top level of a file `test_*.py` or `*_test.py` under
-//! `tests/`, the folder pytest runs, or a method `test_*` of a class `Test*` there (or of such a
-//! class inside another). Its tags are in the run of `#` comments, each alone on its line, that
+//! `tests/`, the folder pytest runs, but in no folder `fixtures`, which pytest skips, or a method
+//! `test_*` of a class `Test*` there (or of such a class inside another). Its tags are in the run of `#` comments, each alone on its line, that
 //! ends on the line above the test or its first decorator, as for Rust. A test counts as proof
 //! unless it is switched off:
 //!
@@ -39,6 +39,9 @@ const PYTESTMARK: &str = "pytestmark";
 /// The folder whose tests pytest runs: `testpaths` in `pyproject.toml`.
 const TESTS_FOLDER: &str = "tests";
 
+/// The folder pytest skips at any depth: `norecursedirs` in `pyproject.toml`.
+const SKIPPED_FOLDER: &str = "fixtures";
+
 /// Why a tag of a test file is dangling.
 const NO_TEST: &str = "no test follows: a tag must be in the run of `#` comment lines, each alone \
 on its line, that ends directly above a test or its first decorator, and a test is a function \
@@ -46,7 +49,7 @@ on its line, that ends directly above a test or its first decorator, and a test 
 
 /// Why every tag of any other file is dangling.
 const NO_TEST_FILE: &str = "pytest runs only the tests under `tests/`, in files \
-named `test_*.py` or `*_test.py`";
+named `test_*.py` or `*_test.py`, and skips every folder `fixtures`";
 
 /// Finds the tags in the Python file `source`, whose repo-relative path is `path`.
 ///
@@ -77,6 +80,7 @@ fn is_test_file(path: &str) -> bool {
         return false;
     };
     folder.split('/').next() == Some(TESTS_FOLDER)
+        && !folder.split('/').any(|part| part == SKIPPED_FOLDER)
         && name
             .strip_suffix(".py")
             .is_some_and(|stem| stem.starts_with("test_") || stem.ends_with("_test"))
@@ -335,7 +339,13 @@ mod tests {
     #[test]
     fn only_the_files_pytest_collects_have_tests() -> TestResult {
         let text = "# AC: MP-00.1\ndef test_x():\n    pass\n";
-        for path in ["tests/test_a.py", "tests/test_.py", "tests/unit/a_test.py"] {
+        for path in [
+            "tests/test_a.py",
+            "tests/test_.py",
+            "tests/unit/a_test.py",
+            "tests/fixtures_of_x/test_a.py",
+            "tests/test_fixtures.py",
+        ] {
             let (tags, findings) = scan_file(path, text)?;
             assert_eq!((tags.len(), findings.len()), (1, 0), "{path}");
         }
@@ -351,6 +361,9 @@ mod tests {
             "tests/testing.py",
             "tests/latest.py",
             "tests/test_a.pyi",
+            "tests/fixtures/test_a.py",
+            "tests/unit/fixtures/test_a.py",
+            "tests/fixtures/x/test_a.py",
         ] {
             let message = only_finding(path, text, 1)?;
             assert!(message.contains("`tests/`"), "{message}");
@@ -360,11 +373,15 @@ mod tests {
     }
 
     #[test]
-    fn the_tests_folder_is_the_one_pytest_reads() -> TestResult {
+    fn the_tests_folder_and_the_skipped_folder_are_those_of_pytest() -> TestResult {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../pyproject.toml");
         let project: toml::Table = std::fs::read_to_string(path)?.parse()?;
-        let paths = &project["tool"]["pytest"]["ini_options"]["testpaths"];
-        assert_eq!(paths, &toml::Value::from(vec![TESTS_FOLDER]));
+        let options = &project["tool"]["pytest"]["ini_options"];
+        assert_eq!(options["testpaths"], toml::Value::from(vec![TESTS_FOLDER]));
+        assert_eq!(
+            options["norecursedirs"],
+            toml::Value::from(vec![SKIPPED_FOLDER])
+        );
         Ok(())
     }
 
