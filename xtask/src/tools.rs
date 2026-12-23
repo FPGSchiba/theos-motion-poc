@@ -336,7 +336,6 @@ mod tests {
         Ok(())
     }
 
-    // AC: CE-08T.2
     #[test]
     fn one_tool_of_the_gate_is_picked_by_name() -> crate::Result<()> {
         assert_eq!(tool_pins(&repo_root(), None)?, pins());

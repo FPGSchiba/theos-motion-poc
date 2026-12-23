@@ -139,7 +139,6 @@ mod tests {
         CodePaths::load(root.unwrap_or_else(|| Path::new(".")))
     }
 
-    // AC: CE-08C.3
     #[test]
     fn every_input_a_check_reads_is_code() -> Result<()> {
         let paths = real()?;
@@ -219,7 +218,6 @@ mod tests {
         Ok(())
     }
 
-    // AC: CE-08C.3
     #[test]
     fn a_list_cannot_make_its_own_file_non_code() -> Result<()> {
         let paths = CodePaths::parse(
@@ -232,7 +230,6 @@ gate_docs = []",
         Ok(())
     }
 
-    // AC: CE-08V.1
     #[test]
     fn the_gate_documents_are_listed() -> Result<()> {
         let paths = real()?;
@@ -254,7 +251,6 @@ gate_docs = []",
         Ok(())
     }
 
-    // AC: CE-08V.1
     #[test]
     fn every_gate_document_is_always_code() -> Result<()> {
         let paths = real()?;

@@ -32,7 +32,7 @@ fn read_manifest(path: &Path) -> Result<toml::Table, Box<dyn Error>> {
     Ok(fs::read_to_string(path)?.parse::<toml::Table>()?)
 }
 
-// AC: CE-08.1
+// AC: MP-00.1
 #[test]
 fn the_workspace_has_no_other_member_than_expected() -> TestResult {
     let (root, packages) = load_workspace()?;
@@ -50,7 +50,7 @@ fn the_workspace_has_no_other_member_than_expected() -> TestResult {
     Ok(())
 }
 
-// AC: CE-08.1
+// AC: MP-00.1
 #[test]
 fn every_member_has_readme_and_crate_docs() -> TestResult {
     let (root, packages) = load_workspace()?;
@@ -83,7 +83,7 @@ fn every_member_has_readme_and_crate_docs() -> TestResult {
     Ok(())
 }
 
-// AC: CE-08.11
+// AC: MP-00.1
 #[test]
 fn every_member_inherits_the_package_settings_and_lints_of_the_workspace() -> TestResult {
     let (root, packages) = load_workspace()?;

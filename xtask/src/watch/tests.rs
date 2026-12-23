@@ -148,7 +148,7 @@ fn gh_error() -> Error {
     }
 }
 
-// AC: CE-08W.1
+// AC: MP-00.8
 #[test]
 fn prints_the_state_first_then_one_line_per_change() -> TestResult {
     let got = run(vec![
@@ -170,7 +170,7 @@ fn prints_the_state_first_then_one_line_per_change() -> TestResult {
     Ok(())
 }
 
-// AC: CE-08W.1
+// AC: MP-00.8
 #[test]
 fn ends_on_merged() -> TestResult {
     let got = run(vec![
@@ -182,7 +182,7 @@ fn ends_on_merged() -> TestResult {
     Ok(())
 }
 
-// AC: CE-08W.1
+// AC: MP-00.8
 #[test]
 fn ends_on_closed() -> TestResult {
     let got = run(vec![
@@ -199,7 +199,7 @@ fn ends_on_closed() -> TestResult {
     Ok(())
 }
 
-// AC: CE-08W.1
+// AC: MP-00.8
 #[test]
 fn late_checks_delay_green() -> TestResult {
     let all = |bucket| {
@@ -233,7 +233,7 @@ fn late_checks_delay_green() -> TestResult {
     Ok(())
 }
 
-// AC: CE-08W.1
+// AC: MP-00.8
 #[test]
 fn pr_watch_without_a_number_uses_the_branch() -> TestResult {
     let dir = init_repo()?;
@@ -256,7 +256,7 @@ fn pr_watch_without_a_number_uses_the_branch() -> TestResult {
     Ok(())
 }
 
-// AC: CE-08W.3
+// AC: MP-00.8
 #[test]
 fn new_head_starts_afresh() -> TestResult {
     let failing = vec![check("ci", "test", Bucket::Fail)];
@@ -279,7 +279,7 @@ fn new_head_starts_afresh() -> TestResult {
     Ok(())
 }
 
-// AC: CE-08W.3
+// AC: MP-00.8
 #[test]
 fn four_errors_print_nothing_five_print_one_then_the_state() -> TestResult {
     let four = run(vec![
@@ -309,7 +309,7 @@ fn four_errors_print_nothing_five_print_one_then_the_state() -> TestResult {
     Ok(())
 }
 
-// AC: CE-08W.3
+// AC: MP-00.8
 #[test]
 fn a_state_seen_before_an_error_is_printed_again_after_it() -> TestResult {
     let mut polls = vec![Poll::Ok(open(MergeState::Blocked, "a"), pending2())];
@@ -322,7 +322,7 @@ fn a_state_seen_before_an_error_is_printed_again_after_it() -> TestResult {
     Ok(())
 }
 
-// AC: CE-08W.1
+// AC: MP-00.8
 #[test]
 fn a_missing_pull_request_ends_with_not_found() -> TestResult {
     let got = run(vec![Poll::Fail(Error::Missing {
@@ -350,7 +350,7 @@ fn conflicting() -> Poll {
     )
 }
 
-// AC: CE-08W.2
+// AC: MP-00.8
 #[test]
 fn a_conflict_prints_the_files_once() -> TestResult {
     let github = FakeGitHub::new().with_polls(vec![
@@ -381,7 +381,7 @@ fn conflicting_on(head: &str) -> Poll {
     )
 }
 
-// AC: CE-08W.2
+// AC: MP-00.8
 #[test]
 fn a_new_head_that_still_conflicts_prints_its_files_again() -> TestResult {
     let github = FakeGitHub::new().with_polls(vec![
@@ -396,7 +396,7 @@ fn a_new_head_that_still_conflicts_prints_its_files_again() -> TestResult {
     Ok(())
 }
 
-// AC: CE-08W.2
+// AC: MP-00.8
 #[test]
 fn a_git_failure_names_the_step_and_status_only() -> TestResult {
     let github = FakeGitHub::new().with_polls(vec![conflicting(), ended(PrLifecycle::Closed)]);
@@ -413,7 +413,7 @@ fn a_git_failure_names_the_step_and_status_only() -> TestResult {
     Ok(())
 }
 
-// AC: CE-08W.2
+// AC: MP-00.8
 #[test]
 fn a_log_that_failed_to_read_is_read_again_later() -> TestResult {
     let failing = check("ci", "test", Bucket::Fail);
@@ -436,7 +436,7 @@ fn a_log_that_failed_to_read_is_read_again_later() -> TestResult {
     Ok(())
 }
 
-// AC: CE-08W.2
+// AC: MP-00.8
 #[test]
 fn a_status_description_is_cleaned() -> TestResult {
     let mut status = check("", "platforms", Bucket::Fail);
@@ -453,7 +453,7 @@ failed\u{1b}[31m red"
     Ok(())
 }
 
-// AC: CE-08W.2
+// AC: MP-00.8
 #[test]
 fn a_failed_job_log_is_read_once_per_job() -> TestResult {
     let failing = check("ci", "test", Bucket::Fail);
@@ -481,7 +481,7 @@ fn a_failed_job_log_is_read_once_per_job() -> TestResult {
     Ok(())
 }
 
-// AC: CE-08W.2
+// AC: MP-00.8
 #[test]
 fn a_log_that_cannot_be_read_says_so() -> TestResult {
     let github = FakeGitHub::new().with_polls(vec![
@@ -500,7 +500,7 @@ fn a_log_that_cannot_be_read_says_so() -> TestResult {
     Ok(())
 }
 
-// AC: CE-08W.2
+// AC: MP-00.8
 #[test]
 fn a_check_that_is_not_a_job_shows_its_description() -> TestResult {
     let mut status = check("", "platforms", Bucket::Fail);
@@ -520,7 +520,7 @@ fn a_check_that_is_not_a_job_shows_its_description() -> TestResult {
     Ok(())
 }
 
-// AC: CE-08W.2
+// AC: MP-00.8
 #[test]
 fn waiting_for_jann_keeps_watching_and_reports_a_later_conflict() -> TestResult {
     let waiting = |mergeable, merge_state| {
@@ -559,7 +559,7 @@ fn waiting_for_jann_keeps_watching_and_reports_a_later_conflict() -> TestResult 
     Ok(())
 }
 
-// AC: CE-08W.3
+// AC: MP-00.8
 #[test]
 fn a_blip_of_up_to_four_errors_prints_nothing_new() -> TestResult {
     for blips in 1..ERRORS_BEFORE_REPORT {
@@ -573,7 +573,7 @@ fn a_blip_of_up_to_four_errors_prints_nothing_new() -> TestResult {
     Ok(())
 }
 
-// AC: CE-08W.2
+// AC: MP-00.8
 #[test]
 fn every_written_line_is_one_clean_line() -> TestResult {
     let mut bad = check("work\nflow\u{1b}[31m", "na\nme\u{1b}[1m", Bucket::Fail);
@@ -608,7 +608,7 @@ fn every_written_line_is_one_clean_line() -> TestResult {
     Ok(())
 }
 
-// AC: CE-08W.2
+// AC: MP-00.8
 #[test]
 fn cannot_watch_names_our_own_error() {
     let missing = Error::Missing {
@@ -624,7 +624,7 @@ fn cannot_watch_names_our_own_error() {
     );
 }
 
-// AC: CE-08W.1
+// AC: MP-00.8
 #[test]
 fn cannot_watch_keeps_git_stderr_off_the_line() {
     let git = Error::Command {
@@ -639,7 +639,7 @@ fn cannot_watch_keeps_git_stderr_off_the_line() {
     );
 }
 
-// AC: CE-08W.2
+// AC: MP-00.8
 #[test]
 fn a_draft_with_finished_checks_says_to_mark_it_ready() -> TestResult {
     let got = run(vec![
@@ -692,7 +692,6 @@ fn three(a: Bucket, b: Bucket, c: Bucket) -> Vec<CheckState> {
     ]
 }
 
-// AC: CE-08P.1
 #[test]
 fn a_merge_with_running_checks_names_them_and_the_follow_up() -> TestResult {
     let mut status = check("platforms result", "macos", Bucket::Pending);
@@ -712,7 +711,6 @@ fn a_merge_with_running_checks_names_them_and_the_follow_up() -> TestResult {
     Ok(())
 }
 
-// AC: CE-08P.1
 #[test]
 fn a_merge_without_running_checks_prints_the_line_of_today() -> TestResult {
     let got = run(vec![merged_with(passed3())])?;
@@ -723,7 +721,6 @@ fn a_merge_without_running_checks_prints_the_line_of_today() -> TestResult {
     Ok(())
 }
 
-// AC: CE-08P.1
 #[test]
 fn after_merge_reports_progress_failures_and_the_end() -> TestResult {
     let got = run_after_merge(vec![
@@ -747,7 +744,6 @@ fn after_merge_reports_progress_failures_and_the_end() -> TestResult {
     Ok(())
 }
 
-// AC: CE-08P.1
 #[test]
 fn after_merge_with_nothing_running_ends_at_once() -> TestResult {
     let got = run_after_merge(vec![merged_with(passed3())])?;
@@ -757,7 +753,6 @@ fn after_merge_with_nothing_running_ends_at_once() -> TestResult {
     Ok(())
 }
 
-// AC: CE-08P.1
 #[test]
 fn after_merge_on_an_open_pull_request_says_so() -> TestResult {
     let got = run_after_merge(vec![Poll::Ok(open(MergeState::Blocked, "a"), pending2())])?;
@@ -770,7 +765,6 @@ fn after_merge_on_an_open_pull_request_says_so() -> TestResult {
     Ok(())
 }
 
-// AC: CE-08P.1
 #[test]
 fn after_merge_retries_github_errors() -> TestResult {
     let mut polls: Vec<Poll> = (0..5).map(|_| Poll::Fail(gh_error())).collect();

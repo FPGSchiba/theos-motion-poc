@@ -453,7 +453,6 @@ mod tests {
     use super::*;
     use std::fs;
 
-    // AC: CE-08T.3
     #[test]
     fn is_ancestor_and_count_follow_the_history() -> TestResult {
         let dir = init_repo()?;
@@ -751,7 +750,7 @@ mod tests {
         Ok(())
     }
 
-    // AC: CE-08W.2
+    // AC: MP-00.8
     #[test]
     fn merge_tree_lists_the_files_both_sides_changed() -> TestResult {
         let dir = init_repo()?;

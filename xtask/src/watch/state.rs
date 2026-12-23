@@ -250,7 +250,7 @@ mod tests {
         vec![check("test", Bucket::Pass), check("approval", Bucket::Fail)]
     }
 
-    // AC: CE-08W.2
+    // AC: MP-00.8
     #[test]
     fn merged_and_closed() {
         let m = snap(
@@ -272,7 +272,7 @@ mod tests {
         assert_eq!(classify(&m, None).head, "abc");
     }
 
-    // AC: CE-08W.2
+    // AC: MP-00.8
     #[test]
     fn conflicting_is_a_conflict_even_while_waiting() {
         let s = snap(
@@ -285,7 +285,7 @@ mod tests {
         assert_eq!(kind(&s), Kind::Conflict { files: vec![] });
     }
 
-    // AC: CE-08W.2
+    // AC: MP-00.8
     #[test]
     fn a_failed_check_is_a_fail() {
         let s = open(MergeState::Blocked, &[], vec![check("test", Bucket::Fail)]);
@@ -297,7 +297,7 @@ mod tests {
         assert_eq!(behind, Behind::No);
     }
 
-    // AC: CE-08W.2
+    // AC: MP-00.8
     #[test]
     fn a_cancelled_check_is_a_fail() {
         let s = open(
@@ -308,7 +308,7 @@ mod tests {
         assert!(matches!(kind(&s), Kind::Fail { .. }));
     }
 
-    // AC: CE-08W.2
+    // AC: MP-00.8
     #[test]
     fn a_failed_commit_status_is_a_fail() {
         let status = CheckState {
@@ -326,7 +326,7 @@ mod tests {
         assert_eq!(failed[0].description, "gate failed");
     }
 
-    // AC: CE-08W.2
+    // AC: MP-00.8
     #[test]
     fn fail_and_behind_carries_behind_act() {
         let s = open(MergeState::Behind, &[], vec![check("test", Bucket::Fail)]);
@@ -345,21 +345,21 @@ mod tests {
         assert_eq!(behind, Behind::Note);
     }
 
-    // AC: CE-08W.2
+    // AC: MP-00.8
     #[test]
     fn approval_red_while_waiting_is_waiting() {
         let s = open(MergeState::Blocked, &["needs-jann"], waiting_checks());
         assert_eq!(kind(&s), Kind::WaitingForJann { behind: false });
     }
 
-    // AC: CE-08W.2
+    // AC: MP-00.8
     #[test]
     fn approval_red_without_needs_jann_is_a_fail() {
         let s = open(MergeState::Blocked, &[], waiting_checks());
         assert!(matches!(kind(&s), Kind::Fail { .. }));
     }
 
-    // AC: CE-08W.2
+    // AC: MP-00.8
     #[test]
     fn approval_red_with_approved_is_a_fail() {
         let s = open(
@@ -370,14 +370,14 @@ mod tests {
         assert!(matches!(kind(&s), Kind::Fail { .. }));
     }
 
-    // AC: CE-08W.2
+    // AC: MP-00.8
     #[test]
     fn waiting_and_behind_is_waiting_with_a_note() {
         let s = open(MergeState::Behind, &["needs-jann"], waiting_checks());
         assert_eq!(kind(&s), Kind::WaitingForJann { behind: true });
     }
 
-    // AC: CE-08W.2
+    // AC: MP-00.8
     #[test]
     fn waiting_but_unstable_is_pending_not_behind() {
         let s = open(MergeState::Unstable, &["needs-jann"], waiting_checks());
@@ -391,14 +391,14 @@ mod tests {
         );
     }
 
-    // AC: CE-08W.2
+    // AC: MP-00.8
     #[test]
     fn behind_without_waiting_is_behind() {
         let s = open(MergeState::Behind, &[], vec![check("test", Bucket::Pass)]);
         assert_eq!(kind(&s), Kind::Behind);
     }
 
-    // AC: CE-08W.2
+    // AC: MP-00.8
     #[test]
     fn unknown_mergeability_is_pending() {
         let s = snap(
@@ -418,7 +418,7 @@ mod tests {
         );
     }
 
-    // AC: CE-08W.2
+    // AC: MP-00.8
     #[test]
     fn no_checks_is_pending_zero_of_zero() {
         let s = open(MergeState::Clean, &[], vec![]);
@@ -432,7 +432,7 @@ mod tests {
         );
     }
 
-    // AC: CE-08W.2
+    // AC: MP-00.8
     #[test]
     fn a_pending_check_is_pending_with_counts() {
         let s = open(
@@ -454,7 +454,7 @@ mod tests {
         );
     }
 
-    // AC: CE-08W.2
+    // AC: MP-00.8
     #[test]
     fn mergeable_but_blocked_is_pending() {
         let s = open(MergeState::Blocked, &[], vec![check("a", Bucket::Pass)]);
@@ -468,7 +468,7 @@ mod tests {
         );
     }
 
-    // AC: CE-08W.2
+    // AC: MP-00.8
     #[test]
     fn green_needs_one_stable_poll() {
         let s = open(MergeState::Clean, &[], vec![check("a", Bucket::Pass)]);
@@ -483,7 +483,7 @@ mod tests {
         assert_eq!(classify(&s, Some(&s)).kind, Kind::Green { checks: 1 });
     }
 
-    // AC: CE-08W.2
+    // AC: MP-00.8
     #[test]
     fn a_new_check_set_is_not_stable() {
         let before = open(MergeState::Clean, &[], vec![check("a", Bucket::Pass)]);
@@ -502,7 +502,7 @@ mod tests {
         );
     }
 
-    // AC: CE-08W.2
+    // AC: MP-00.8
     #[test]
     fn a_new_head_is_not_stable() {
         let before = open(MergeState::Clean, &[], vec![check("a", Bucket::Pass)]);
@@ -519,7 +519,7 @@ mod tests {
         assert_eq!(classify(&now, Some(&before)).head, "def");
     }
 
-    // AC: CE-08W.2
+    // AC: MP-00.8
     #[test]
     fn a_draft_is_pending() {
         let s = open(MergeState::Draft, &[], vec![check("a", Bucket::Pass)]);
@@ -533,7 +533,7 @@ mod tests {
         );
     }
 
-    // AC: CE-08W.2
+    // AC: MP-00.8
     #[test]
     fn waiting_conditions_on_the_first_poll_are_pending() {
         let s = open(MergeState::Blocked, &["needs-jann"], waiting_checks());
@@ -547,7 +547,7 @@ mod tests {
         );
     }
 
-    // AC: CE-08W.2
+    // AC: MP-00.8
     #[test]
     fn waiting_conditions_with_unknown_mergeability_are_pending() {
         let s = snap(
@@ -567,7 +567,7 @@ mod tests {
         );
     }
 
-    // AC: CE-08W.2
+    // AC: MP-00.8
     #[test]
     fn approval_red_next_to_another_red_check_lists_only_the_other() {
         let s = open(
@@ -582,7 +582,7 @@ mod tests {
         assert_eq!(failed[0].name, "test");
     }
 
-    // AC: CE-08W.2
+    // AC: MP-00.8
     #[test]
     fn a_cancelled_approval_while_waiting_is_not_a_fail_nor_waiting() {
         let s = open(
@@ -603,7 +603,7 @@ mod tests {
         );
     }
 
-    // AC: CE-08W.2
+    // AC: MP-00.8
     #[test]
     fn a_pending_approval_while_waiting_is_pending() {
         let s = open(
@@ -624,7 +624,7 @@ mod tests {
         );
     }
 
-    // AC: CE-08W.2
+    // AC: MP-00.8
     #[test]
     fn green_candidate_with_unknown_mergeability_is_pending() {
         let s = snap(

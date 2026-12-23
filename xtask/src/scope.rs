@@ -199,8 +199,7 @@ mod tests {
         Ok(())
     }
 
-    // AC: CE-08V.1
-    // AC: CE-08C.2
+    // AC: MP-00.3
     #[test]
     fn gate_document_changes_with_non_code_paths_are_the_gate_docs_scope() {
         let umbrella = "docs/specs/00-umbrella.md";
@@ -218,16 +217,14 @@ mod tests {
         }
     }
 
-    // AC: CE-08V.1
-    // AC: CE-08C.2
+    // AC: MP-00.3
     #[test]
     fn non_code_paths_alone_stay_docs_only() {
         let scope = decide(Ok(changes("docs/x", &["docs/status.md"])), &lists());
         assert_eq!(scope, Scope::DocsOnly);
     }
 
-    // AC: CE-08V.1
-    // AC: CE-08C.2
+    // AC: MP-00.3
     #[test]
     fn a_gate_document_with_code_or_the_lists_runs_every_check() {
         for paths in [
@@ -240,8 +237,7 @@ mod tests {
         }
     }
 
-    // AC: CE-08V.1
-    // AC: CE-08C.2
+    // AC: MP-00.3
     #[test]
     fn a_gate_document_on_a_phase_branch_runs_every_check_with_a_note() {
         let scope = decide(
@@ -251,8 +247,7 @@ mod tests {
         assert!(note_of(&scope).contains("phase branch"), "{scope:?}");
     }
 
-    // AC: CE-08V.1
-    // AC: CE-08C.2
+    // AC: MP-00.3
     #[test]
     fn the_gate_docs_scope_runs_exactly_the_gates_own_checks() {
         let every_check = GATE_ORDER
@@ -268,7 +263,6 @@ mod tests {
         }
     }
 
-    // AC: CE-08V.1
     #[test]
     fn test_packages_are_the_gate_package_for_gate_documents_only() {
         assert_eq!(test_packages(&Scope::GateDocs), Packages::Gate);
@@ -277,8 +271,7 @@ mod tests {
         assert_eq!(test_packages(&every_because("x")), Packages::Workspace);
     }
 
-    // AC: CE-08V.1
-    // AC: CE-08C.2
+    // AC: MP-00.3
     #[test]
     fn the_reasons_name_their_scope_and_the_gate_docs_scope_has_no_every_note() {
         let gate_docs = not_needed_reason(&Scope::GateDocs);
@@ -288,8 +281,7 @@ mod tests {
         assert_eq!(every_note(&Scope::GateDocs), None);
     }
 
-    // AC: CE-08V.1
-    // AC: CE-08C.2
+    // AC: MP-00.3
     #[test]
     fn a_committed_gate_document_change_on_a_docs_branch_is_the_gate_docs_scope() -> TestResult {
         let dir = docs_repo()?;
@@ -301,7 +293,7 @@ mod tests {
         Ok(())
     }
 
-    // AC: CE-08C.2
+    // AC: MP-00.3
     #[test]
     fn a_docs_only_scope_runs_only_commit_msg() {
         assert!(runs(&Scope::DocsOnly, Check::CommitMsg));
@@ -311,7 +303,7 @@ mod tests {
         assert!(runs(&every_because("x"), Check::Lints));
     }
 
-    // AC: CE-08C.2
+    // AC: MP-00.3
     #[test]
     fn docs_only_changes_on_a_docs_branch_need_only_commit_msg() {
         let scope = decide(Ok(changes("docs/x", &["docs/a.md", "README.md"])), &lists());
@@ -326,7 +318,7 @@ mod tests {
         }
     }
 
-    // AC: CE-08C.2
+    // AC: MP-00.3
     #[test]
     fn a_phase_branch_runs_every_check_with_a_note() {
         let scope = decide(
@@ -336,14 +328,14 @@ mod tests {
         assert!(note_of(&scope).contains("phase branch"), "{scope:?}");
     }
 
-    // AC: CE-08C.2
+    // AC: MP-00.3
     #[test]
     fn a_malformed_phase_branch_runs_every_check_with_a_note() {
         let scope = decide(Ok(changes("phase/foo", &["docs/x.md"])), &lists());
         assert!(note_of(&scope).contains("phase branch"), "{scope:?}");
     }
 
-    // AC: CE-08C.2
+    // AC: MP-00.3
     #[test]
     fn the_old_probes_are_docs_only_whatever_their_files_are_called() {
         let scope = decide(Ok(changes("docs/x", &["reference/x/Cargo.toml"])), &lists());
@@ -352,7 +344,7 @@ mod tests {
         assert_eq!(scope, every());
     }
 
-    // AC: CE-08C.2
+    // AC: MP-00.3
     #[test]
     fn a_code_path_runs_every_check() {
         let scope = decide(
@@ -362,7 +354,7 @@ mod tests {
         assert_eq!(scope, every());
     }
 
-    // AC: CE-08C.2
+    // AC: MP-00.3
     #[test]
     fn an_unreadable_change_list_runs_every_check() {
         let error = crate::Error::Config {
@@ -373,7 +365,7 @@ mod tests {
         assert!(note_of(&scope).contains("boom-text"), "{scope:?}");
     }
 
-    // AC: CE-08C.2
+    // AC: MP-00.3
     #[test]
     fn no_change_runs_every_check_with_a_note() {
         let scope = decide(Ok(changes("docs/x", &[])), &lists());
@@ -390,7 +382,7 @@ mod tests {
         Ok(dir)
     }
 
-    // AC: CE-08C.2
+    // AC: MP-00.3
     #[test]
     fn a_push_runs_every_check_with_a_note() -> TestResult {
         let dir = docs_repo()?;
@@ -403,7 +395,7 @@ mod tests {
         Ok(())
     }
 
-    // AC: CE-08C.2
+    // AC: MP-00.3
     #[test]
     fn a_manual_or_scheduled_run_runs_every_check_with_a_note() -> TestResult {
         let dir = docs_repo()?;
@@ -412,7 +404,7 @@ mod tests {
         Ok(())
     }
 
-    // AC: CE-08C.2
+    // AC: MP-00.3
     #[test]
     fn uncommitted_code_on_a_docs_branch_runs_every_check() -> TestResult {
         let dir = docs_repo()?;
@@ -467,7 +459,7 @@ mod tests {
         Ok((base, head))
     }
 
-    // AC: CE-08C.2
+    // AC: MP-00.3
     #[test]
     fn a_pull_request_event_decides_from_its_commits() -> TestResult {
         let dir = docs_repo()?;
@@ -490,7 +482,7 @@ mod tests {
         Ok(())
     }
 
-    // AC: CE-08C.2
+    // AC: MP-00.3
     #[test]
     fn a_changed_tracked_code_file_on_a_docs_branch_runs_every_check() -> TestResult {
         let dir = docs_repo()?;
@@ -507,7 +499,7 @@ mod tests {
         Ok(())
     }
 
-    // AC: CE-08C.2
+    // AC: MP-00.3
     #[test]
     fn a_retargeted_pull_request_is_judged_against_main() -> TestResult {
         let dir = docs_repo()?;
@@ -529,7 +521,7 @@ mod tests {
         Ok(())
     }
 
-    // AC: CE-08C.2
+    // AC: MP-00.3
     #[test]
     fn a_pull_request_without_origin_main_runs_every_check_with_a_note() -> TestResult {
         let dir = docs_repo()?;
@@ -542,7 +534,7 @@ mod tests {
         Ok(())
     }
 
-    // AC: CE-08C.2
+    // AC: MP-00.3
     #[test]
     fn a_pull_request_whose_head_is_missing_runs_every_check_with_a_note() -> TestResult {
         let dir = docs_repo()?;

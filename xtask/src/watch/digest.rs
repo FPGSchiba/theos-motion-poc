@@ -137,7 +137,7 @@ mod tests {
         format!("job\tstep\t2026-12-01T12:17:37.5859299Z {text}\n")
     }
 
-    // AC: CE-08W.2
+    // AC: MP-00.8
     #[test]
     fn a_gate_table_gives_its_fail_rows() {
         let found = digest(GATE);
@@ -150,7 +150,7 @@ mod tests {
         assert!(found[6].ends_with("exit code 1."), "{found:?}");
     }
 
-    // AC: CE-08W.2
+    // AC: MP-00.8
     #[test]
     fn a_nextest_failure_gives_the_test_and_its_panic() {
         let found = digest(NEXTEST);
@@ -165,7 +165,7 @@ mod tests {
         );
     }
 
-    // AC: CE-08W.2
+    // AC: MP-00.8
     #[test]
     fn a_cargo_error_gives_the_error_line() {
         let found = digest(CARGO);
@@ -178,7 +178,7 @@ mod tests {
         assert!(!found.iter().any(|l| l.contains("Checking")), "{found:?}");
     }
 
-    // AC: CE-08W.2
+    // AC: MP-00.8
     #[test]
     fn an_api_log_has_a_bom_and_no_tab_prefix() {
         assert!(API.starts_with('\u{feff}'));
@@ -190,7 +190,7 @@ mod tests {
         assert_eq!(digest(bom), ["error: first"]);
     }
 
-    // AC: CE-08W.2
+    // AC: MP-00.8
     #[test]
     fn actions_error_lines_are_kept() {
         let log = format!(
@@ -204,7 +204,7 @@ mod tests {
         );
     }
 
-    // AC: CE-08W.2
+    // AC: MP-00.8
     #[test]
     fn at_most_ten_lines_of_at_most_200_chars() {
         let mut log = String::new();
@@ -219,7 +219,7 @@ mod tests {
         assert_eq!(found[0], "error: problem 0");
     }
 
-    // AC: CE-08W.2
+    // AC: MP-00.8
     #[test]
     fn a_log_with_nothing_found_says_so() {
         assert_eq!(
@@ -229,7 +229,7 @@ mod tests {
         assert_eq!(digest("").len(), 1);
     }
 
-    // AC: CE-08W.2
+    // AC: MP-00.8
     #[test]
     fn colours_and_control_characters_are_removed() {
         let esc = char::from(27);
@@ -245,14 +245,14 @@ mod tests {
         assert_eq!(digest(&log), ["error: bad red text", "##[error]xy"]);
     }
 
-    // AC: CE-08W.2
+    // AC: MP-00.8
     #[test]
     fn a_blank_line_after_a_panic_takes_no_slot() {
         let log = format!("{}{}", line("thread 't' panicked at a.rs:1:1:"), line(""));
         assert_eq!(digest(&log), ["thread 't' panicked at a.rs:1:1:"]);
     }
 
-    // AC: CE-08W.2
+    // AC: MP-00.8
     #[test]
     fn repeated_lines_are_kept_once() {
         let log = format!("{}{}", line("error: x"), line("error: x"));

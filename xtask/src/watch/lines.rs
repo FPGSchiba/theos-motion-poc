@@ -213,7 +213,7 @@ mod tests {
         }
     }
 
-    // AC: CE-08W.2
+    // AC: MP-00.8
     #[test]
     fn merged_and_closed_lines() {
         assert_eq!(
@@ -223,7 +223,7 @@ mod tests {
         assert_eq!(lines(Kind::Closed), ["pr #7 · CLOSED · stop watching"]);
     }
 
-    // AC: CE-08W.2
+    // AC: MP-00.8
     #[test]
     fn conflict_lists_the_files() {
         let files = vec!["a.rs".to_string(), "docs/status.md".to_string()];
@@ -239,7 +239,7 @@ mod tests {
         );
     }
 
-    // AC: CE-08W.2
+    // AC: MP-00.8
     #[test]
     fn fail_lines_carry_the_link_and_the_digest() {
         let digest = |c: &CheckState| vec![format!("FAIL [ {}", c.name), "panicked".to_string()];
@@ -254,7 +254,7 @@ mod tests {
         );
     }
 
-    // AC: CE-08W.2
+    // AC: MP-00.8
     #[test]
     fn a_check_without_a_workflow_shows_its_name_only() {
         let kind = Kind::Fail {
@@ -269,7 +269,7 @@ mod tests {
         );
     }
 
-    // AC: CE-08W.2
+    // AC: MP-00.8
     #[test]
     fn fail_and_behind_prints_also() {
         let act = lines(fail(Behind::Act));
@@ -285,7 +285,7 @@ mod tests {
         );
     }
 
-    // AC: CE-08W.2
+    // AC: MP-00.8
     #[test]
     fn waiting_lines() {
         assert_eq!(
@@ -294,7 +294,7 @@ mod tests {
         );
     }
 
-    // AC: CE-08W.2
+    // AC: MP-00.8
     #[test]
     fn waiting_and_behind_prints_the_note() {
         assert_eq!(
@@ -306,7 +306,7 @@ mod tests {
         );
     }
 
-    // AC: CE-08W.2
+    // AC: MP-00.8
     #[test]
     fn behind_pending_and_green_lines() {
         assert_eq!(
@@ -327,7 +327,7 @@ mod tests {
         );
     }
 
-    // AC: CE-08W.2
+    // AC: MP-00.8
     #[test]
     fn a_draft_pending_line_says_what_to_do() {
         let kind = Kind::Pending {
@@ -352,7 +352,7 @@ mod tests {
         );
     }
 
-    // AC: CE-08W.2
+    // AC: MP-00.8
     #[test]
     fn new_failures_print_only_their_fail_lines() {
         let got = render(
@@ -366,7 +366,7 @@ mod tests {
         );
     }
 
-    // AC: CE-08W.3
+    // AC: MP-00.8
     #[test]
     fn new_head_while_pending_is_one_line() {
         let event = Event::NewHead {
@@ -386,7 +386,7 @@ mod tests {
         );
     }
 
-    // AC: CE-08W.3
+    // AC: MP-00.8
     #[test]
     fn new_head_in_another_state_is_its_own_line() {
         let event = Event::NewHead {
@@ -405,7 +405,6 @@ mod tests {
         );
     }
 
-    // AC: CE-08P.1
     #[test]
     fn a_merge_with_running_checks_names_them_and_the_follow_up() {
         let running = vec![
@@ -420,7 +419,6 @@ mod tests {
         );
     }
 
-    // AC: CE-08P.1
     #[test]
     fn the_after_merge_lines() {
         assert_eq!(
@@ -442,7 +440,7 @@ mod tests {
         );
     }
 
-    // AC: CE-08W.2
+    // AC: MP-00.8
     #[test]
     fn the_github_error_line() {
         assert_eq!(
@@ -451,7 +449,7 @@ mod tests {
         );
     }
 
-    // AC: CE-08W.2
+    // AC: MP-00.8
     #[test]
     fn every_line_starts_with_the_pull_request() {
         let digest = |_: &CheckState| vec!["x".to_string()];

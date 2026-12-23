@@ -31,7 +31,7 @@ fn claude_md_section(claude_md: &str) -> TestResult<&str> {
         .ok_or_else(|| format!("CLAUDE.md has no section \"{HEADING}\"").into())
 }
 
-// AC: CE-08W.4
+// AC: MP-00.8
 #[test]
 fn claude_md_has_the_ci_and_pull_requests_section() -> TestResult {
     let claude_md = read("CLAUDE.md")?;
@@ -58,7 +58,7 @@ fn claude_md_has_the_ci_and_pull_requests_section() -> TestResult {
     Ok(())
 }
 
-// AC: CE-08W.4
+// AC: MP-00.8
 #[test]
 fn the_command_table_names_every_state_that_needs_an_action() -> TestResult {
     let claude_md = read("CLAUDE.md")?;
@@ -88,7 +88,7 @@ fn the_command_table_names_every_state_that_needs_an_action() -> TestResult {
     Ok(())
 }
 
-// AC: CE-08W.4
+// AC: MP-00.8
 #[test]
 fn no_document_says_minutes_are_paid() -> TestResult {
     for file in [
@@ -111,7 +111,7 @@ fn no_document_says_minutes_are_paid() -> TestResult {
     Ok(())
 }
 
-// AC: CE-08W.4
+// AC: MP-00.8
 #[test]
 fn contributing_and_the_skill_name_the_watch() -> TestResult {
     for file in ["CONTRIBUTING.md", ".claude/skills/motion-phase/SKILL.md"] {

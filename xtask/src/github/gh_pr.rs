@@ -327,7 +327,7 @@ mod tests {
         }
     }
 
-    // AC: CE-08W.2
+    // AC: MP-00.8
     #[test]
     fn pr_view_reads_state_mergeability_head_and_labels() -> crate::Result<()> {
         let state = read_pr_state(&ok(VIEW_96), 96)?;
@@ -339,7 +339,7 @@ mod tests {
         Ok(())
     }
 
-    // AC: CE-08W.2
+    // AC: MP-00.8
     #[test]
     fn an_open_mergeable_pull_request_is_read() -> crate::Result<()> {
         let json = r#"{"state":"OPEN","mergeable":"MERGEABLE","mergeStateStatus":"HAS_HOOKS",
@@ -352,7 +352,7 @@ mod tests {
         Ok(())
     }
 
-    // AC: CE-08W.2
+    // AC: MP-00.8
     #[test]
     fn checks_read_every_check_with_its_bucket() -> crate::Result<()> {
         let checks = read_checks(&ok(CHECKS_96), 96)?;
@@ -367,7 +367,7 @@ mod tests {
         Ok(())
     }
 
-    // AC: CE-08W.2
+    // AC: MP-00.8
     #[test]
     fn checks_of_100_have_a_failed_approval_and_a_pending_coverage() -> crate::Result<()> {
         let checks = read_checks(&ok(CHECKS_100), 100)?;
@@ -377,7 +377,7 @@ mod tests {
         Ok(())
     }
 
-    // AC: CE-08W.2
+    // AC: MP-00.8
     #[test]
     fn older_gh_versions_exit_1_or_8_with_the_checks_on_stdout() -> crate::Result<()> {
         for code in [1, 8] {
@@ -391,7 +391,7 @@ mod tests {
         Ok(())
     }
 
-    // AC: CE-08W.2
+    // AC: MP-00.8
     #[test]
     fn an_unknown_bucket_is_pending() -> crate::Result<()> {
         let json = r#"[{"name":"x","bucket":"strange","workflow":"","link":"","description":""}]"#;
@@ -399,7 +399,7 @@ mod tests {
         Ok(())
     }
 
-    // AC: CE-08W.2
+    // AC: MP-00.8
     #[test]
     fn an_unknown_merge_state_is_unknown() -> crate::Result<()> {
         let json = r#"{"state":"OPEN","mergeable":"WHATEVER","mergeStateStatus":"NEW",
@@ -410,7 +410,7 @@ mod tests {
         Ok(())
     }
 
-    // AC: CE-08W.2
+    // AC: MP-00.8
     #[test]
     fn no_checks_reported_is_an_empty_list() -> crate::Result<()> {
         let reply = failure(1, "no checks reported on the 'phase/P53' branch\n");
@@ -418,7 +418,7 @@ mod tests {
         Ok(())
     }
 
-    // AC: CE-08W.1
+    // AC: MP-00.8
     #[test]
     fn no_pull_request_for_a_branch_is_none() -> crate::Result<()> {
         let reply = failure(1, "no pull requests found for branch \"phase/P53\"\n");
@@ -426,14 +426,14 @@ mod tests {
         Ok(())
     }
 
-    // AC: CE-08W.1
+    // AC: MP-00.8
     #[test]
     fn the_pull_request_of_a_branch_is_its_number() -> crate::Result<()> {
         assert_eq!(read_branch_pr(&ok(r#"{"number":100}"#))?, Some(100));
         Ok(())
     }
 
-    // AC: CE-08W.2
+    // AC: MP-00.8
     #[test]
     fn a_missing_pull_request_is_missing() {
         let reply = failure(
@@ -447,7 +447,7 @@ mod tests {
         );
     }
 
-    // AC: CE-08W.2
+    // AC: MP-00.8
     #[test]
     fn exit_status_4_is_a_missing_login() {
         let result = read_checks(&failure(4, "try: gh auth login"), 1);
@@ -457,7 +457,7 @@ mod tests {
         );
     }
 
-    // AC: CE-08W.2
+    // AC: MP-00.8
     #[test]
     fn any_other_failure_names_the_request_and_the_status_only() {
         let result = read_pr_state(&failure(1, "secret text from GitHub"), 96);
@@ -467,11 +467,11 @@ mod tests {
         assert_eq!(message, "gh pr view 96: `gh` exited with status 1");
     }
 
-    // AC: CE-08W.2
+    // AC: MP-00.8
     #[test]
     fn the_job_id_is_read_from_an_actions_link() {
         let job = check(
-            "https://github.com/FPGSchiba/theos-editor/actions/runs/46650393689/job/142652686307",
+            "https://github.com/FPGSchiba/theos-motion-poc/actions/runs/46650393689/job/142652686307",
         );
         assert_eq!(job.job_id(), Some(142_652_686_307));
         assert!(job.is_actions_job());
@@ -480,7 +480,7 @@ mod tests {
         assert!(!other.is_actions_job());
     }
 
-    // AC: CE-08W.2
+    // AC: MP-00.8
     #[test]
     fn the_arguments_of_each_read() -> crate::Result<()> {
         let repo = "owner/repo";
@@ -523,14 +523,14 @@ mod tests {
         Ok(())
     }
 
-    // AC: CE-08W.1
+    // AC: MP-00.8
     #[test]
     fn a_branch_that_looks_like_an_option_is_refused() {
         let result = branch_args("owner/repo", "--web");
         assert!(matches!(result, Err(Error::Parse { .. })), "{result:?}");
     }
 
-    // AC: CE-08W.2
+    // AC: MP-00.8
     #[test]
     fn a_log_link_without_a_job_id_is_refused() {
         let result = log_args("owner/repo", "https://dashboard.gitguardian.com");

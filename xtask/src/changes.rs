@@ -93,7 +93,7 @@ mod tests {
         }
     }
 
-    // AC: CE-08C.2
+    // AC: MP-00.3
     #[test]
     fn a_pull_request_lists_the_paths_since_the_merge_base() -> TestResult {
         let dir = init_repo()?;
@@ -121,7 +121,7 @@ mod tests {
         Ok(())
     }
 
-    // AC: CE-08C.2
+    // AC: MP-00.3
     #[test]
     fn a_rename_out_of_code_counts_both_paths() -> TestResult {
         let dir = init_repo()?;

@@ -2,6 +2,12 @@
 
 Library and binary. The gate tooling (`docs/gate.md`). Run it as `cargo xtask`.
 
+## Origin
+
+This xtask is a copy of the one in theos-editor at commit `857780e`, cut and renamed for this
+repository (`docs/specs/phases/P00-foundation-and-gate.md` §4). Later fixes in the editor are
+carried over by hand.
+
 ## pr-watch
 
 `cargo xtask pr-watch <n> [--interval <seconds>]` watches pull request `n` until it is merged or

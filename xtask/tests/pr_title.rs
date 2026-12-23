@@ -30,7 +30,7 @@ fn stderr(output: &Output) -> String {
     String::from_utf8_lossy(&output.stderr).into_owned()
 }
 
-// AC: CE-08.9
+// AC: MP-00.6
 #[test]
 fn flags_give_the_title_and_the_branch() -> TestResult {
     let dir = tempfile::tempdir()?;
@@ -58,7 +58,7 @@ fn flags_give_the_title_and_the_branch() -> TestResult {
     Ok(())
 }
 
-// AC: CE-08.9
+// AC: MP-00.6
 #[test]
 fn without_a_branch_flag_the_checked_out_branch_is_used() -> TestResult {
     let dir = tempfile::tempdir()?;
@@ -76,7 +76,7 @@ fn without_a_branch_flag_the_checked_out_branch_is_used() -> TestResult {
     Ok(())
 }
 
-// AC: CE-08.9
+// AC: MP-00.6
 #[test]
 fn a_title_only_exists_on_a_pull_request() -> TestResult {
     let dir = tempfile::tempdir()?;
@@ -119,14 +119,14 @@ fn run_on_event(title: &str, head_ref: &str) -> TestResult<Output> {
     )
 }
 
-// AC: CE-08.9
+// AC: MP-00.6
 #[test]
 fn under_github_actions_the_event_gives_the_title_and_the_branch() -> TestResult {
     let pass = run_on_event("feat(sim): records and grammars (P02)", "phase/P02-x")?;
     assert_eq!(pass.status.code(), Some(0), "{pass:?}");
 
     let release = run_on_event("chore(release): v0.1.0", "release-plz-2026-11-01")?;
-    assert_eq!(release.status.code(), Some(0), "{release:?}");
+    assert_eq!(release.status.code(), Some(1), "{release:?}");
 
     let fail = run_on_event("records and grammars", "phase/P02-x")?;
     assert_eq!(fail.status.code(), Some(1), "{fail:?}");

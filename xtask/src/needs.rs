@@ -123,7 +123,7 @@ mod tests {
         Ok(String::from_utf8(out)?)
     }
 
-    // AC: CE-08C.2
+    // AC: MP-00.3
     #[test]
     fn a_docs_only_pull_request_needs_no_check_but_commit_msg() -> TestResult {
         let (dir, base, head) = docs_branch()?;
@@ -142,7 +142,7 @@ mod tests {
         Ok(())
     }
 
-    // AC: CE-08C.2
+    // AC: MP-00.3
     #[test]
     fn a_pull_request_that_changes_code_needs_the_checks() -> TestResult {
         let (dir, base, _) = docs_branch()?;
@@ -155,7 +155,7 @@ mod tests {
         Ok(())
     }
 
-    // AC: CE-08C.2
+    // AC: MP-00.3
     #[test]
     fn a_push_and_a_manual_run_need_every_check() -> TestResult {
         let (dir, base, head) = docs_branch()?;
@@ -172,7 +172,7 @@ mod tests {
         Ok(())
     }
 
-    // AC: CE-08C.2
+    // AC: MP-00.3
     #[test]
     fn a_run_outside_ci_decides_from_the_working_tree() -> TestResult {
         let (dir, _, _) = docs_branch()?;
@@ -183,7 +183,6 @@ mod tests {
         Ok(())
     }
 
-    // AC: CE-08V.1
     #[test]
     fn a_gate_document_needs_the_checks_that_read_it() -> TestResult {
         let (dir, base, _) = docs_branch()?;
@@ -196,7 +195,7 @@ mod tests {
         Ok(())
     }
 
-    // AC: CE-08C.2
+    // AC: MP-00.3
     #[test]
     fn under_ci_a_missing_step_output_file_is_an_error() -> TestResult {
         let (dir, base, head) = docs_branch()?;

@@ -24,9 +24,6 @@ use crate::verdict::{Check, Finding, Verdict};
 use crate::view::{Shared, View};
 use crate::{Error, Result};
 
-/// The repository whose tests this check can see. A phase built in another one demands nothing.
-const OWN_REPO: &str = "theos-editor";
-
 /// A `// AC: <id>[, <id>]*` comment that is directly above a test.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Tag {
@@ -45,9 +42,8 @@ pub struct Tag {
 
 /// Compares the tags with the umbrella spec and writes the table of criteria to `out`.
 ///
-/// Every id of a tag must be in the umbrella. With a `phase` built in this repository every
-/// criterion of the phase also needs a tag that counts; a phase built in another repository
-/// demands nothing, and without a phase only the rules for tags apply.
+/// Every id of a tag must be in the umbrella. With a `phase` every criterion of the phase also
+/// needs a tag that counts; without a phase only the rules for tags apply.
 ///
 /// A table that cannot be written is a note: the report writes to the same `out` right after and
 /// fails there.
@@ -97,17 +93,6 @@ pub fn check(
                 )));
                 (phase.to_string(), Vec::new())
             }
-            Some(info) if info.repo != OWN_REPO => {
-                verdict.notes.push(format!(
-                    "{phase} is built in {}, where its tests are, so no test is demanded here",
-                    info.repo
-                ));
-                let heading = format!(
-                    "{phase} {} ({}); nothing is demanded here",
-                    info.name, info.repo
-                );
-                (heading, Vec::new())
-            }
             Some(info) => {
                 for id in info.acs.iter().filter(|id| !proven(tags, id)) {
                     verdict.findings.push(Finding::new(format!(
@@ -116,12 +101,7 @@ pub fn check(
                          OS"
                     )));
                 }
-                let heading = format!(
-                    "{phase} {} ({}); criteria: {}",
-                    info.name,
-                    info.repo,
-                    info.acs.len()
-                );
+                let heading = format!("{phase} {}; criteria: {}", info.name, info.acs.len());
                 (heading, info.acs.clone())
             }
         },
@@ -386,39 +366,39 @@ mod tests {
         Ok((verdict, table))
     }
 
-    // AC: CE-08.6
+    // AC: MP-00.5
     #[test]
     fn a_phase_criterion_without_a_counting_tag_is_a_finding() -> TestResult {
         let p90 = Some(phase("P90")?);
-        let first = tag("src/a.rs", 3, &["CE-90.1"], Some("one"), true);
+        let first = tag("src/a.rs", 3, &["MP-90.1"], Some("one"), true);
 
         let (verdict, _) = run_check(p90, std::slice::from_ref(&first))?;
         assert_eq!(verdict.check, Check::AcTrace);
         assert_eq!(verdict.findings.len(), 1, "{:?}", verdict.findings);
-        assert!(verdict.findings[0].message.contains("CE-90.2"));
+        assert!(verdict.findings[0].message.contains("MP-90.2"));
 
         // A tag that does not count proves nothing.
-        let ignored = tag("src/a.rs", 9, &["CE-90.2"], Some("two"), false);
+        let ignored = tag("src/a.rs", 9, &["MP-90.2"], Some("two"), false);
         let (verdict, _) = run_check(p90, &[first.clone(), ignored])?;
         assert_eq!(verdict.findings.len(), 1, "{:?}", verdict.findings);
 
         // One tag may prove several criteria.
-        let both = tag("src/a.rs", 3, &["CE-90.1", "CE-90.2"], Some("both"), true);
+        let both = tag("src/a.rs", 3, &["MP-90.1", "MP-90.2"], Some("both"), true);
         let (verdict, _) = run_check(p90, &[both])?;
         assert!(verdict.passed(), "{:?}", verdict.findings);
         Ok(())
     }
 
-    // AC: CE-08.6
+    // AC: MP-00.5
     #[test]
     fn an_unknown_id_is_a_finding_at_its_tag() -> TestResult {
         let tags = [
-            tag("src/a.rs", 3, &["CE-90.1", "CE-90.2"], Some("one"), true),
-            tag("src/b.rs", 7, &["CE-99.9"], Some("two"), true),
+            tag("src/a.rs", 3, &["MP-90.1", "MP-90.2"], Some("one"), true),
+            tag("src/b.rs", 7, &["MP-99.9"], Some("two"), true),
             // Even a test that does not count must name a criterion that exists.
-            tag("src/c.rs", 2, &["CE-98.1"], Some("three"), false),
+            tag("src/c.rs", 2, &["MP-98.1"], Some("three"), false),
             // An id of another phase is known; it just proves nothing for this one.
-            tag("src/d.rs", 4, &["CE-91.1"], Some("four"), true),
+            tag("src/d.rs", 4, &["MP-91.1"], Some("four"), true),
         ];
         for phase in [Some(phase("P90")?), None] {
             let (verdict, _) = run_check(phase, &tags)?;
@@ -431,8 +411,8 @@ mod tests {
                 places,
                 [(Some("src/b.rs"), Some(7)), (Some("src/c.rs"), Some(2))]
             );
-            assert!(verdict.findings[0].message.contains("CE-99.9"));
-            assert!(verdict.findings[1].message.contains("CE-98.1"));
+            assert!(verdict.findings[0].message.contains("MP-99.9"));
+            assert!(verdict.findings[1].message.contains("MP-98.1"));
         }
         Ok(())
     }
@@ -443,21 +423,6 @@ mod tests {
         assert!(verdict.passed(), "{:?}", verdict.findings);
         assert_eq!(verdict.notes.len(), 1, "{:?}", verdict.notes);
         assert_eq!(table, ["ac-trace: no phase; criteria with a tag: 0"]);
-        Ok(())
-    }
-
-    // AC: CE-08.6
-    #[test]
-    fn a_phase_built_in_another_repository_demands_nothing() -> TestResult {
-        let (verdict, table) = run_check(Some(phase("P91")?), &[])?;
-        assert!(verdict.passed(), "{:?}", verdict.findings);
-        assert_eq!(verdict.notes.len(), 1, "{:?}", verdict.notes);
-        assert!(
-            verdict.notes[0].contains("tower-of-theos"),
-            "{:?}",
-            verdict.notes
-        );
-        assert_eq!(table.len(), 1, "{table:?}");
         Ok(())
     }
 
@@ -472,35 +437,35 @@ mod tests {
     #[test]
     fn the_table_lists_every_criterion_with_its_tests() -> TestResult {
         let tags = [
-            tag("src/a.rs", 3, &["CE-90.1"], Some("one"), true),
+            tag("src/a.rs", 3, &["MP-90.1"], Some("one"), true),
             tag(
                 "tests/a.rs",
                 12,
-                &["CE-90.1", "CE-90.2"],
+                &["MP-90.1", "MP-90.2"],
                 Some("shows_a_record"),
                 true,
             ),
-            tag("src/a.rs", 20, &["CE-90.1"], None, true),
-            tag("src/a.rs", 30, &["CE-90.2"], Some("later"), false),
+            tag("src/a.rs", 20, &["MP-90.1"], None, true),
+            tag("src/a.rs", 30, &["MP-90.2"], Some("later"), false),
         ];
         let (verdict, table) = run_check(Some(phase("P90")?), &tags)?;
         assert!(verdict.passed(), "{:?}", verdict.findings);
         assert_eq!(
             table,
             [
-                "ac-trace: P90 Fixture phase (theos-editor); criteria: 2",
-                "CE-90.1   src/a.rs:3 one",
-                "CE-90.1   tests/a.rs:12 shows_a_record",
-                "CE-90.1   src/a.rs:20",
-                "CE-90.2   tests/a.rs:12 shows_a_record",
-                "CE-90.2   src/a.rs:30 later (does not count)",
+                "ac-trace: P90 Fixture phase; criteria: 2",
+                "MP-90.1   src/a.rs:3 one",
+                "MP-90.1   tests/a.rs:12 shows_a_record",
+                "MP-90.1   src/a.rs:20",
+                "MP-90.2   tests/a.rs:12 shows_a_record",
+                "MP-90.2   src/a.rs:30 later (does not count)",
             ]
         );
 
         let (_, table) = run_check(Some(phase("P90")?), &tags[..1])?;
         assert_eq!(
             table.last().map(String::as_str),
-            Some("CE-90.2   no counting test")
+            Some("MP-90.2   no counting test")
         );
 
         // Without a phase the table is every criterion that has a tag.
@@ -509,7 +474,7 @@ mod tests {
             table,
             [
                 "ac-trace: no phase; criteria with a tag: 1",
-                "CE-90.1   src/a.rs:3 one",
+                "MP-90.1   src/a.rs:3 one",
             ]
         );
         Ok(())
@@ -523,14 +488,14 @@ mod tests {
             tag(
                 "a\r::error x.rs",
                 1,
-                &["CE-90.1"],
+                &["MP-90.1"],
                 Some("t\n::error b\r::warning c"),
                 true,
             ),
             tag(
                 "src/\u{2028}::error.rs",
                 2,
-                &["CE-90.2"],
+                &["MP-90.2"],
                 Some("\u{85}::error"),
                 false,
             ),
@@ -539,7 +504,7 @@ mod tests {
         assert!(table.len() >= 3, "{table:?}");
         for line in &table {
             assert!(
-                line.starts_with("ac-trace: ") || line.starts_with("CE-90."),
+                line.starts_with("ac-trace: ") || line.starts_with("MP-90."),
                 "{line:?}"
             );
             assert!(
@@ -548,29 +513,23 @@ mod tests {
             );
         }
 
-        // The umbrella is part of the pull request too, and the name and the repository of the
-        // phase go into the heading of the table and into a note. The parser does not let them
-        // hold a line break or a control character, so no such line can be written.
-        let p90 = "| P90 | Fixture phase | theos-editor | S2 | – |";
-        let p91 = "| P91 | Elsewhere | tower-of-theos | S1 | – |";
-        assert!(UMBRELLA.contains(p90) && UMBRELLA.contains(p91));
+        // The umbrella is part of the pull request too, and the name of the phase goes into the
+        // heading of the table. The parser does not let it hold a line break or a control
+        // character, so no such line can be written.
+        let p90 = "| P90 | Fixture phase | – | 0 |";
+        assert!(UMBRELLA.contains(p90));
         for cell in [
             "A\r::error::x",
             "A\u{2028}::error",
             "A\u{85}::error",
             "A\t::error",
         ] {
-            for hostile in [
-                UMBRELLA.replace(p90, &format!("| P90 | {cell} | theos-editor | S2 | – |")),
-                UMBRELLA.replace(p90, &format!("| P90 | Fixture phase | {cell} | S2 | – |")),
-                UMBRELLA.replace(p91, &format!("| P91 | Elsewhere | {cell} | S1 | – |")),
-            ] {
-                let result = umbrella::parse(&hostile);
-                assert!(
-                    matches!(result, Err(Error::Parse { .. })),
-                    "{cell:?}: {result:?}"
-                );
-            }
+            let hostile = UMBRELLA.replace(p90, &format!("| P90 | {cell} | – | 0 |"));
+            let result = umbrella::parse(&hostile);
+            assert!(
+                matches!(result, Err(Error::Parse { .. })),
+                "{cell:?}: {result:?}"
+            );
         }
         Ok(())
     }
@@ -606,8 +565,8 @@ mod tests {
         assert_eq!(printable("ünï/ć.rs"), "ünï/ć.rs");
     }
 
-    /// A git repository with the fixture umbrella, a file that tags `CE-90.1` and one that tags
-    /// `CE-90.2`, on a branch called `branch`.
+    /// A git repository with the fixture umbrella, a file that tags `MP-90.1` and one that tags
+    /// `MP-90.2`, on a branch called `branch`.
     fn repository(branch: &str) -> TestResult<tempfile::TempDir> {
         let dir = init_repo()?;
         let path = dir.path();
@@ -638,7 +597,7 @@ version = \"0.0.0\"
         )?;
         std::fs::write(
             path.join("src").join("lib.rs"),
-            "// AC: CE-90.1\n#[test]\nfn proves_the_first() {}\n",
+            "// AC: MP-90.1\n#[test]\nfn proves_the_first() {}\n",
         )?;
         commit(path, "chore: start")?;
         git(path, &["switch", "-q", "-c", branch])?;
@@ -658,14 +617,14 @@ version = \"0.0.0\"
         })
     }
 
-    // AC: CE-08.6
+    // AC: MP-00.5
     #[test]
     fn the_phase_comes_from_the_branch_or_from_the_pull_request() -> TestResult {
         let dir = repository("phase/P90-fixture")?;
         let path = dir.path();
         let verdict = run(path, None, &shared(), &mut Vec::new())?;
         assert_eq!(verdict.findings.len(), 1, "{:?}", verdict.findings);
-        assert!(verdict.findings[0].message.contains("CE-90.2"));
+        assert!(verdict.findings[0].message.contains("MP-90.2"));
 
         // The head branch of the pull request wins over the one checked out.
         let verdict = run(
@@ -690,11 +649,11 @@ version = \"0.0.0\"
         let dir = repository("fix/x")?;
         std::fs::write(
             dir.path().join("src").join("lib.rs"),
-            "mod more;\n// AC: CE-90.1\n#[test]\nfn proves_the_first() {}\n",
+            "mod more;\n// AC: MP-90.1\n#[test]\nfn proves_the_first() {}\n",
         )?;
         std::fs::write(
             dir.path().join("src").join("more.rs"),
-            "// AC: CE-99.9\n#[test]\nfn unknown() {}\n",
+            "// AC: MP-99.9\n#[test]\nfn unknown() {}\n",
         )?;
         let verdict = run(dir.path(), None, &shared(), &mut Vec::new())?;
         assert_eq!(verdict.findings.len(), 1, "{:?}", verdict.findings);
@@ -731,7 +690,6 @@ version = \"0.0.0\"
         assert_eq!(tag_of(Some("refs/tags/")), None);
     }
 
-    // AC: CE-08R.6
     #[test]
     fn a_detached_head_at_a_tag_checks_without_a_phase() -> TestResult {
         let dir = repository("phase/P90-fixture")?;

@@ -49,7 +49,7 @@ fn an_error_with_a_context_keeps_the_context_and_the_cause() -> TestResult {
     Ok(())
 }
 
-// AC: CE-08.4
+// AC: MP-00.3
 #[test]
 fn no_line_of_an_error_can_start_a_workflow_command() -> TestResult {
     // A revision name is text the caller controls, and git's complaint repeats it. The branch is
@@ -119,7 +119,7 @@ fn the_pins_are_printed_for_the_install_action() -> TestResult {
     Ok(())
 }
 
-// AC: CE-08W.1
+// AC: MP-00.8
 #[test]
 fn pr_watch_help_names_the_interval() -> TestResult {
     let output = xtask(&["pr-watch", "--help"], |_| {})?;
@@ -129,7 +129,7 @@ fn pr_watch_help_names_the_interval() -> TestResult {
     Ok(())
 }
 
-// AC: CE-08W.3
+// AC: MP-00.8
 #[test]
 fn an_interval_below_ten_seconds_is_refused() -> TestResult {
     let output = xtask(&["pr-watch", "7", "--interval", "9"], |_| {})?;

@@ -2,7 +2,7 @@
 
 #[cfg(test)]
 mod tests {
-    // AC: CE-90.1
+    // AC: MP-90.1
     #[test]
     fn proves_the_first() {}
 }

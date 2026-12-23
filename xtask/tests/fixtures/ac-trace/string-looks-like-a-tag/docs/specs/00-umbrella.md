@@ -2,26 +2,26 @@
 
 ## 3. Phases
 
-| Phase | Name | Repo | Slice | Depends on |
-|---|---|---|---|---|
-| P90 | Fixture phase | theos-editor | S2 | – |
-| P91 | Elsewhere | tower-of-theos | S1 | – |
+| Phase | Name | Depends on | Wave |
+|---|---|---|---|
+| P90 | Fixture phase | – | 0 |
+| P91 | Another phase | P90 | 1 |
 
 ---
 
 ### P90 · Fixture phase
 
-**CE-90 Fixtures**
-- CE-90.1 The first criterion.
-- CE-90.2 The second criterion,
+**MP-90 Fixtures**
+- MP-90.1 The first criterion.
+- MP-90.2 The second criterion,
   which goes on in a second line.
 
-### P91 · Elsewhere (tower-of-theos)
+### P91 · Another phase
 
-- CE-91.1 A criterion that is proven in the other repository.
+- MP-91.1 A criterion of the second phase.
 
 ## 4. Work outside the build
 
 | Item | What |
 |---|---|
-| CE-92 | Not a criterion. |
+| MP-92 | Not a criterion. |

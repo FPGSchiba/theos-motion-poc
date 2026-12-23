@@ -4,17 +4,17 @@
   "label": {
     "id": 9876543210,
     "node_id": "LA_kwDOKexample",
-    "url": "https://api.github.com/repos/FPGSchiba/theos-editor/labels/approved",
+    "url": "https://api.github.com/repos/FPGSchiba/theos-motion-poc/labels/approved",
     "name": "approved",
     "color": "0e8a16",
     "default": false,
     "description": "A maintainer approved a change to a protected path"
   },
   "pull_request": {
-    "url": "https://api.github.com/repos/FPGSchiba/theos-editor/pulls/7",
+    "url": "https://api.github.com/repos/FPGSchiba/theos-motion-poc/pulls/7",
     "id": 1928374650,
     "node_id": "PR_kwDOKexample",
-    "html_url": "https://github.com/FPGSchiba/theos-editor/pull/7",
+    "html_url": "https://github.com/FPGSchiba/theos-motion-poc/pull/7",
     "number": 7,
     "state": "open",
     "locked": false,
@@ -48,7 +48,7 @@
       "sha": "60a2dac1f0b5e3a8c9d47e6b2a1f08d3c5b79e41",
       "repo": {
         "id": 424242424,
-        "full_name": "FPGSchiba/theos-editor",
+        "full_name": "FPGSchiba/theos-motion-poc",
         "default_branch": "main"
       }
     },
@@ -58,7 +58,7 @@
       "sha": "7d646e6b3c1a90f2e48d5b7a6c0e1f39a2d84b57",
       "repo": {
         "id": 424242424,
-        "full_name": "FPGSchiba/theos-editor",
+        "full_name": "FPGSchiba/theos-motion-poc",
         "default_branch": "main"
       }
     },
@@ -71,8 +71,8 @@
   },
   "repository": {
     "id": 424242424,
-    "name": "theos-editor",
-    "full_name": "FPGSchiba/theos-editor",
+    "name": "theos-motion-poc",
+    "full_name": "FPGSchiba/theos-motion-poc",
     "private": false,
     "default_branch": "main"
   },

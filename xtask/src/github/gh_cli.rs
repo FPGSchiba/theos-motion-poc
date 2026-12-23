@@ -928,20 +928,20 @@ mod tests {
     #[test]
     fn remotes_of_github_in_every_form_name_the_repository() {
         for url in [
-            "https://github.com/FPGSchiba/theos-editor.git",
-            "https://github.com/FPGSchiba/theos-editor",
-            "https://github.com/FPGSchiba/theos-editor/",
-            "https://user:secret@github.com/FPGSchiba/theos-editor.git\n",
-            "http://GitHub.com/FPGSchiba/theos-editor.git",
-            "ssh://git@github.com/FPGSchiba/theos-editor.git",
-            "ssh://git@github.com:22/FPGSchiba/theos-editor.git",
-            "git://github.com/FPGSchiba/theos-editor.git",
-            "git@github.com:FPGSchiba/theos-editor.git",
-            "github.com:FPGSchiba/theos-editor",
+            "https://github.com/FPGSchiba/theos-motion-poc.git",
+            "https://github.com/FPGSchiba/theos-motion-poc",
+            "https://github.com/FPGSchiba/theos-motion-poc/",
+            "https://user:secret@github.com/FPGSchiba/theos-motion-poc.git\n",
+            "http://GitHub.com/FPGSchiba/theos-motion-poc.git",
+            "ssh://git@github.com/FPGSchiba/theos-motion-poc.git",
+            "ssh://git@github.com:22/FPGSchiba/theos-motion-poc.git",
+            "git://github.com/FPGSchiba/theos-motion-poc.git",
+            "git@github.com:FPGSchiba/theos-motion-poc.git",
+            "github.com:FPGSchiba/theos-motion-poc",
         ] {
             assert_eq!(
                 repo_of_remote(url).as_deref(),
-                Some("FPGSchiba/theos-editor"),
+                Some("FPGSchiba/theos-motion-poc"),
                 "{url}"
             );
         }

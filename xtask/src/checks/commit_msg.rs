@@ -226,13 +226,13 @@ mod tests {
         std::fs::create_dir_all(&specs)?;
         std::fs::write(
             specs.join("00-umbrella.md"),
-            "| Phase | Name | Repo |\n|---|---|---|\n| P00 | Foundation | theos-editor |\n\n\
-             ### P00 · Foundation\n- CE-08.10 First.\n",
+            "| Phase | Name |\n|---|---|\n| P00 | Foundation |\n\n\
+             ### P00 · Foundation\n- MP-00.10 First.\n",
         )?;
         Ok(dir)
     }
 
-    // AC: CE-08.10
+    // AC: MP-00.6
     #[test]
     fn findings_name_the_commit_by_its_short_sha_and_come_oldest_first() -> TestResult {
         let dir = init_repo()?;
@@ -296,7 +296,7 @@ mod tests {
         Ok(())
     }
 
-    // AC: CE-08.10
+    // AC: MP-00.6
     #[test]
     fn a_pull_request_event_gives_the_range_and_the_branch() -> TestResult {
         let dir = repo_with_umbrella()?;
@@ -315,7 +315,7 @@ mod tests {
         Ok(())
     }
 
-    // AC: CE-08.10
+    // AC: MP-00.6
     #[test]
     fn a_push_event_gives_before_to_after() -> TestResult {
         let dir = repo_with_umbrella()?;
@@ -337,7 +337,7 @@ mod tests {
         Ok(())
     }
 
-    // AC: CE-08.10
+    // AC: MP-00.6
     #[test]
     fn a_push_that_creates_a_branch_passes_with_a_note() -> TestResult {
         // No repository is needed: there is nothing to compare with.
@@ -352,7 +352,7 @@ mod tests {
         Ok(())
     }
 
-    // AC: CE-08.10
+    // AC: MP-00.6
     #[test]
     fn locally_the_range_starts_at_the_merge_base_with_origin_main() -> TestResult {
         let dir = repo_with_umbrella()?;
@@ -415,17 +415,17 @@ mod tests {
         Ok(())
     }
 
-    // AC: CE-08.10
+    // AC: MP-00.6
     #[test]
     fn known_acs_are_the_ids_of_the_umbrella_spec() -> TestResult {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
         let known = known_acs(&root)?;
-        for id in ["CE-08.1", "CE-08.10", "CE-08R.1", "CE-06.1"] {
+        for id in ["MP-00.1", "MP-00.9", "MP-01.1", "MP-02.1"] {
             assert!(known.contains(id), "{id}");
         }
-        assert!(!known.contains("CE-99.9"));
-        // The work outside the build has ids that are not criteria.
-        assert!(!known.contains("CE-02"));
+        assert!(!known.contains("MP-99.9"));
+        // The headings of the groups are not criteria.
+        assert!(!known.contains("MP-00"));
         Ok(())
     }
 
@@ -439,7 +439,7 @@ mod tests {
         std::fs::create_dir_all(&specs)?;
         std::fs::write(
             specs.join("00-umbrella.md"),
-            "| Phase | Name | Repo |\n|---|---|---|\n| P00 | A | theos-editor |\n",
+            "| Phase | Name |\n|---|---|\n| P00 | A |\n",
         )?;
         let result = known_acs(dir.path());
         assert!(matches!(result, Err(Error::Config { .. })), "{result:?}");

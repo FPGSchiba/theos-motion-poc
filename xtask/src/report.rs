@@ -519,11 +519,11 @@ mod tests {
         let mut verdict = Verdict::pass(Check::AcTrace);
         verdict
             .notes
-            .push("CE-08.1\n  workspace_members".to_owned());
+            .push("MP-00.1\n  workspace_members".to_owned());
         let text = table(&[verdict])?;
         assert_eq!(
             text,
-            "pass  ac-trace\n  note: CE-08.1\n    |   workspace_members\n"
+            "pass  ac-trace\n  note: MP-00.1\n    |   workspace_members\n"
         );
         Ok(())
     }
@@ -551,10 +551,10 @@ mod tests {
     #[test]
     fn summary_markdown_puts_notes_in_a_text_block() {
         let mut verdict = Verdict::pass(Check::AcTrace);
-        verdict.notes.push("CE-08.1 -> a_test".to_owned());
+        verdict.notes.push("MP-00.1 -> a_test".to_owned());
         let text = summary_markdown(&[verdict], None);
         assert!(
-            text.contains("#### `ac-trace`\n\n```text\nCE-08.1 -> a_test\n```\n"),
+            text.contains("#### `ac-trace`\n\n```text\nMP-00.1 -> a_test\n```\n"),
             "{text}"
         );
     }
@@ -663,7 +663,6 @@ mod tests {
         Verdict::not_needed(Check::Test, "docs only")
     }
 
-    // AC: CE-08C.1
     #[test]
     fn summary_lists_every_check_with_its_verdict() {
         let clippy = Verdict::with(Check::Clippy, vec![Finding::new("unused")]);

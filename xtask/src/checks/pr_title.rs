@@ -21,9 +21,7 @@ use crate::{Error, Result};
 /// Checks the pull request title `title`, of a pull request from `branch`, against the rules of
 /// `CONTRIBUTING.md` §3.
 ///
-/// A title on `release-plz-*` is a release title, `chore(release): vX.Y.Z` or
-/// `chore(release): vX.Y.Z-rc.N`, and no other title is. Every other title is a Conventional Commit
-/// whose summary ends with ` (PNN)`, ` (gate)` or ` (docs)`, as the branch says: `phase/PNN-…` and
+/// A title is a Conventional Commit whose summary ends with ` (PNN)`, ` (gate)` or ` (docs)`, as the branch says: `phase/PNN-…` and
 /// `spec/PNN-…` end with ` (PNN)`, `gate/…` with ` (gate)`, `docs/…` with ` (docs)` and `fix/…`
 /// with any of the three. A `spec/` title is also `docs(spec): …`. A branch that is `main` or has
 /// any other name fails, because there is nothing to match the title with.
@@ -63,7 +61,7 @@ pub fn run(_root: &Path, ci: Option<&CiEvent>, _out: &mut dyn Write) -> Result<V
     }
 }
 
-/// What a branch asks of a title that is not a release title.
+/// What a branch asks of a title.
 struct Rule {
     /// The number of the pull request, if it is known.
     number: Option<u64>,
@@ -95,7 +93,6 @@ impl fmt::Display for Suffix {
 
 /// Everything wrong with `title` on `branch`, one sentence for each problem.
 fn problems(title: &str, branch: &BranchKind, number: Option<u64>) -> Vec<String> {
-    let release = is_release_title(title);
     let titled_on = |name: String, suffix: Option<Suffix>, spec: bool| {
         titled(
             title,
@@ -108,20 +105,8 @@ fn problems(title: &str, branch: &BranchKind, number: Option<u64>) -> Vec<String
         )
     };
     match branch {
-        BranchKind::Release if release => Vec::new(),
-        BranchKind::Release => vec![
-            "a pull request from a `release-plz-*` branch has a release title, \
-             `chore(release): vX.Y.Z` or `chore(release): vX.Y.Z-rc.N`"
-                .to_owned(),
-        ],
         BranchKind::Main => vec![unknown_branch("main")],
         BranchKind::Other(name) => vec![unknown_branch(name)],
-        _ if release => vec![
-            "a release title is only for the pull requests of the release pipeline, from \
-             `release-plz-*` branches; end this title with ` (PNN)`, ` (gate)` or ` (docs)` \
-             (CONTRIBUTING.md §3)"
-                .to_owned(),
-        ],
         BranchKind::Phase(phase) => titled_on(
             format!("a `phase/{phase}-…` branch"),
             Some(Suffix::Phase(*phase)),
@@ -142,12 +127,12 @@ fn problems(title: &str, branch: &BranchKind, number: Option<u64>) -> Vec<String
 fn unknown_branch(name: &str) -> String {
     format!(
         "the branch `{name}` is not named as CONTRIBUTING.md §1 requires (`spec/PNN-<slug>`, \
-         `phase/PNN-<slug>`, `gate/<slug>`, `docs/<slug>`, `fix/<slug>` or `release-plz-*`), so \
+         `phase/PNN-<slug>`, `gate/<slug>`, `docs/<slug>` or `fix/<slug>`), so \
          the title cannot be matched to it; rename the branch"
     )
 }
 
-/// The problems of a title that is not a release title, on a branch with a rule.
+/// The problems of a title on a branch with a rule.
 fn titled(title: &str, rule: &Rule) -> Vec<String> {
     let header = match parse_header(title) {
         Ok(header) => header,
@@ -208,20 +193,6 @@ fn split_suffix(summary: &str) -> Option<(&str, Suffix)> {
         _ => Suffix::Phase(word.parse().ok()?),
     };
     Some((words, suffix))
-}
-
-/// `chore(release): vX.Y.Z` or `chore(release): vX.Y.Z-rc.N`, with numbers of ASCII digits.
-fn is_release_title(title: &str) -> bool {
-    let digits = |text: &str| !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit());
-    let Some(version) = title.strip_prefix("chore(release): v") else {
-        return false;
-    };
-    let (numbers, candidate) = match version.split_once("-rc.") {
-        Some((numbers, candidate)) => (numbers, Some(candidate)),
-        None => (version, None),
-    };
-    let parts: Vec<&str> = numbers.split('.').collect();
-    parts.len() == 3 && parts.iter().all(|part| digits(part)) && candidate.is_none_or(digits)
 }
 
 #[cfg(test)]
@@ -292,7 +263,7 @@ mod tests {
         run(Path::new("."), ci, &mut Vec::new())
     }
 
-    // AC: CE-08.9
+    // AC: MP-00.6
     #[test]
     fn phase_title_passes() {
         assert_passes(
@@ -304,7 +275,28 @@ mod tests {
         assert_passes("chore: tidy up (P11)", "phase/P11-x");
     }
 
-    // AC: CE-08.9
+    // AC: MP-00.6
+    #[test]
+    fn the_titles_of_this_repo_pass_and_the_others_fail() {
+        assert_passes("feat(sim): doll and world (P02)", "phase/P02-doll");
+        assert_passes("docs(spec): doll and world (P02)", "spec/P02-doll");
+        assert_passes("ci: pin actions (gate)", "gate/pin");
+        assert_passes("docs: results of R1 (docs)", "docs/r1");
+        assert_fails("feat(sim): doll and world", "phase/P02-doll", "(P02)");
+        assert_fails("feat(sim): doll and world (P03)", "phase/P02-doll", "(P02)");
+        assert_fails("Feat: x (gate)", "gate/x", "not allowed");
+        assert_fails("feat(editor): x (gate)", "gate/x", "editor");
+        assert_fails("(P02)", "phase/P02-doll", "");
+        // Release titles are not a thing of this repo.
+        assert_fails("chore(release): v0.1.0", "phase/P02-doll", "");
+        assert_fails(
+            "chore(release): v0.1.0",
+            "release-plz-2026-11-01",
+            "CONTRIBUTING.md §1",
+        );
+    }
+
+    // AC: MP-00.6
     #[test]
     fn spec_title_passes() {
         assert_passes(
@@ -313,7 +305,7 @@ mod tests {
         );
     }
 
-    // AC: CE-08.9
+    // AC: MP-00.6
     #[test]
     fn spec_title_needs_docs_spec() {
         assert_fails("feat(spec): x (P00)", "spec/P00-x", "docs(spec)");
@@ -327,7 +319,7 @@ mod tests {
         assert_passes("docs(spec): x (docs)", "docs/x");
     }
 
-    // AC: CE-08.9
+    // AC: MP-00.6
     #[test]
     fn gate_and_docs_titles_pass() {
         assert_passes("ci(gate): x (gate)", "gate/x");
@@ -339,7 +331,7 @@ mod tests {
         assert_fails("docs: x (P02)", "docs/x", "(docs)");
     }
 
-    // AC: CE-08.9
+    // AC: MP-00.6
     #[test]
     fn fix_titles_take_any_of_the_three_suffixes() {
         for suffix in ["(P02)", "(P00)", "(gate)", "(docs)"] {
@@ -350,68 +342,7 @@ mod tests {
         assert_fails("fix(sim): x (nope)", "fix/x", "(PNN)");
     }
 
-    // AC: CE-08.9
-    #[test]
-    fn release_titles_pass() {
-        for title in [
-            "chore(release): v0.1.0",
-            "chore(release): v0.2.0-rc.1",
-            "chore(release): v10.20.30",
-            "chore(release): v1.0.0-rc.12",
-        ] {
-            assert_passes(title, "release-plz-2026-11-01");
-        }
-    }
-
-    // AC: CE-08.9
-    #[test]
-    fn a_release_branch_needs_a_release_title() {
-        assert_fails(
-            "feat(sim): records (P02)",
-            "release-plz-2026-11-01",
-            "release title",
-        );
-        for title in [
-            "chore(release): v1.0",
-            "chore(release): v1.0.0.0",
-            "chore(release): v1.0.0-rc",
-            "chore(release): v1.0.0-rc.",
-            "chore(release): v1.0.0-rc.x",
-            "chore(release): v1.0.0-rc.1.2",
-            "chore(release): v1.0.0-beta.1",
-            "chore(release): v1..0",
-            "chore(release): 1.0.0",
-            "chore(release): V1.0.0",
-            "chore(release): v1.0.0 ",
-            "chore(release): v1.0.0 (gate)",
-            "chore(release):v1.0.0",
-            "chore(release)!: v1.0.0",
-            "chore: v1.0.0",
-            "chore(release): v\u{661}.0.0",
-            "chore(release): v1.0.0\n",
-            "",
-        ] {
-            assert_fails(title, "release-plz-2026-11-01", "release title");
-        }
-    }
-
-    // AC: CE-08.9
-    #[test]
-    fn a_release_title_is_only_for_a_release_branch() {
-        for branch in [
-            "phase/P02-x",
-            "spec/P02-x",
-            "gate/x",
-            "docs/x",
-            "fix/x",
-            "main",
-            "feature/x",
-        ] {
-            assert_fails("chore(release): v0.1.0", branch, "release-plz-");
-        }
-    }
-
-    // AC: CE-08.9
+    // AC: MP-00.6
     #[test]
     fn not_conventional_fails() {
         assert_fails(
@@ -430,7 +361,7 @@ mod tests {
         }
     }
 
-    // AC: CE-08.9
+    // AC: MP-00.6
     #[test]
     fn the_rules_for_a_commit_header_apply_to_the_title() {
         assert_fails("feature(sim): x (P02)", "phase/P02-x", "`feature`");
@@ -443,7 +374,7 @@ mod tests {
         assert_eq!(verdict.findings.len(), 3, "{:?}", verdict.findings);
     }
 
-    // AC: CE-08.9
+    // AC: MP-00.6
     #[test]
     fn the_squash_subject_with_the_pull_request_number_is_held_to_the_limit() {
         // GitHub appends ` (#N)` to the squash subject, and `commit-msg` judges it on `main`.
@@ -462,7 +393,7 @@ mod tests {
         assert_passes(&seventy, "phase/P02-x");
     }
 
-    // AC: CE-08.9
+    // AC: MP-00.6
     #[test]
     fn a_pull_request_number_with_more_digits_counts_its_length() {
         // ` (#1234)` is 8 characters: 64 + 8 = 72 passes, 65 + 8 = 73 fails.
@@ -470,14 +401,14 @@ mod tests {
         assert!(!check_numbered(&title_with_summary(65), "phase/P02-x", 1234).passed());
     }
 
-    // AC: CE-08.9
+    // AC: MP-00.6
     #[test]
     fn a_title_over_the_limit_is_said_once() {
         let verdict = check_numbered(&title_with_summary(80), "phase/P02-x", 7);
         assert_eq!(verdict.findings.len(), 1, "{:?}", verdict.findings);
     }
 
-    // AC: CE-08.9
+    // AC: MP-00.6
     #[test]
     fn a_full_stop_before_the_suffix_fails() {
         // The suffix ends the summary, so the full stop is hidden from a check of its last
@@ -509,7 +440,7 @@ mod tests {
         assert_passes("feat(sim): add thing.rs (P02)", "phase/P02-x");
     }
 
-    // AC: CE-08.9
+    // AC: MP-00.6
     #[test]
     fn missing_suffix_fails() {
         assert_fails("feat(sim): records", "phase/P02-x", "(P02)");
@@ -536,7 +467,7 @@ mod tests {
         }
     }
 
-    // AC: CE-08.9
+    // AC: MP-00.6
     #[test]
     fn suffix_must_match_branch() {
         assert_fails("feat(sim): x (P03)", "phase/P02-x", "(P02)");
@@ -546,7 +477,7 @@ mod tests {
         assert_fails("feat(sim): x (P03)", "phase/P02-x", "(P03)");
     }
 
-    // AC: CE-08.9
+    // AC: MP-00.6
     #[test]
     fn unknown_branch_fails() {
         assert_fails("feat(sim): x (P02)", "feature/x", "CONTRIBUTING.md §1");
@@ -558,7 +489,7 @@ mod tests {
         assert_fails("feat(sim): x (P02)", "feature/x", "`feature/x`");
     }
 
-    // AC: CE-08.9
+    // AC: MP-00.6
     #[test]
     fn a_pull_request_event_gives_the_title_and_the_branch() -> Result<()> {
         let good = pull_request("feat(sim): records (P02)", "phase/P02-x");
@@ -569,14 +500,12 @@ mod tests {
         // The branch is the head of the pull request, not the branch checked out here.
         let wrong_phase = pull_request("feat(sim): records (P02)", "phase/P03-x");
         assert!(!run_with(Some(&wrong_phase))?.passed());
-        let release = pull_request("chore(release): v0.1.0", "release-plz-2026-11-01");
-        assert!(run_with(Some(&release))?.passed());
         let bad_title = pull_request("records", "fix/x");
         assert!(!run_with(Some(&bad_title))?.passed());
         Ok(())
     }
 
-    // AC: CE-08.9
+    // AC: MP-00.6
     #[test]
     fn without_a_pull_request_there_is_no_title_to_check() {
         let push = CiEvent::Push(PushEvent {

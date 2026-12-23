@@ -121,14 +121,14 @@ mod tests {
         }
     }
 
-    // AC: CE-08W.1
+    // AC: MP-00.8
     #[test]
     fn the_first_state_is_always_printed() {
         let s = st("abc", pending(0, 0));
         assert_eq!(events(None, &s), vec![Event::State(s)]);
     }
 
-    // AC: CE-08W.1
+    // AC: MP-00.8
     #[test]
     fn an_unchanged_state_prints_nothing() {
         let s = st("abc", Kind::Green { checks: 3 });
@@ -143,7 +143,7 @@ mod tests {
         assert_eq!(events(Some(&c), &c2), vec![]);
     }
 
-    // AC: CE-08W.1
+    // AC: MP-00.8
     #[test]
     fn a_changed_state_prints_once() {
         let a = st("abc", pending(1, 2));
@@ -152,7 +152,7 @@ mod tests {
         assert_eq!(events(Some(&b), &b), vec![]);
     }
 
-    // AC: CE-08W.1
+    // AC: MP-00.8
     #[test]
     fn pending_prints_when_the_count_changes() {
         let a = st("abc", pending(1, 3));
@@ -163,7 +163,7 @@ mod tests {
         assert_eq!(events(Some(&a), &a), vec![]);
     }
 
-    // AC: CE-08W.2
+    // AC: MP-00.8
     #[test]
     fn pending_prints_when_the_draft_flag_changes() {
         let draft = |draft| {
@@ -183,7 +183,7 @@ mod tests {
         assert_eq!(events(Some(&draft(true)), &draft(true)), vec![]);
     }
 
-    // AC: CE-08W.2
+    // AC: MP-00.8
     #[test]
     fn a_new_failure_while_failing_prints_only_it() {
         let a = st("abc", fail(&["test"], Behind::No));
@@ -195,7 +195,7 @@ mod tests {
         assert_eq!(events(Some(&b), &b), vec![]);
     }
 
-    // AC: CE-08W.2
+    // AC: MP-00.8
     #[test]
     fn fewer_failures_print_nothing_and_behind_changes_print_the_state() {
         let a = st("abc", fail(&["test", "lint"], Behind::No));
@@ -205,7 +205,7 @@ mod tests {
         assert_eq!(events(Some(&b), &c), vec![Event::State(c)]);
     }
 
-    // AC: CE-08W.2
+    // AC: MP-00.8
     #[test]
     fn waiting_prints_when_behind_changes() {
         let a = st("abc", Kind::WaitingForJann { behind: false });
@@ -213,7 +213,7 @@ mod tests {
         assert_eq!(events(Some(&a), &b), vec![Event::State(b)]);
     }
 
-    // AC: CE-08W.3
+    // AC: MP-00.8
     #[test]
     fn new_head_forgets_failures() {
         let a = st("abc1234567", fail(&["test"], Behind::No));
@@ -229,7 +229,7 @@ mod tests {
         assert_eq!(events(Some(&b), &c), vec![Event::State(c)]);
     }
 
-    // AC: CE-08W.3
+    // AC: MP-00.8
     #[test]
     fn a_short_head_is_used_whole() {
         let a = st("a", pending(0, 0));

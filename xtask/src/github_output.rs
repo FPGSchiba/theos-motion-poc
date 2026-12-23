@@ -48,7 +48,7 @@ mod tests {
         assert!(not_set().to_string().contains("$GITHUB_OUTPUT is not set"));
     }
 
-    // AC: CE-08C.2
+    // AC: MP-00.3
     #[test]
     fn the_answer_goes_to_the_step_outputs() -> TestResult {
         let dir = tempfile::tempdir()?;
@@ -59,7 +59,7 @@ mod tests {
         Ok(())
     }
 
-    // AC: CE-08C.2
+    // AC: MP-00.3
     #[test]
     fn an_output_that_cannot_be_written_is_an_error() {
         let file = Path::new("no-such-folder").join("output");

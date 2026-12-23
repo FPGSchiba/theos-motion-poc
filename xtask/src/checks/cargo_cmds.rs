@@ -1,7 +1,7 @@
 //! The checks that are one or two cargo commands: `fmt`, `clippy`, `test`, `docs` and `deny`.
 //!
 //! The commands are `docs/gate.md` §1, with `--locked` where cargo takes it. The same lists run
-//! locally and in CI, which is what makes the verdicts the same (CE-08.4). Cargo and the tools
+//! locally and in CI, which is what makes the verdicts the same (MP-00.3). Cargo and the tools
 //! write their own output to the terminal; a command that exits non-zero is one finding that
 //! names it.
 
@@ -186,7 +186,7 @@ mod tests {
         }
     }
 
-    // AC: CE-08.4
+    // AC: MP-00.3
     #[test]
     fn commands_match_gate_md() {
         assert_eq!(fmt(), [cmd(&["fmt", "--all", "--check"], &[])]);
@@ -207,7 +207,7 @@ mod tests {
         );
     }
 
-    // AC: CE-08.4
+    // AC: MP-00.3
     #[test]
     fn test_and_other_commands_match_gate_md() {
         for (ci, profile) in [(true, "ci"), (false, "default")] {
@@ -273,7 +273,6 @@ mod tests {
         );
     }
 
-    // AC: CE-08V.1
     #[test]
     fn test_for_the_gate_package_runs_xtask_only() {
         for (ci, profile) in [(true, "ci"), (false, "default")] {

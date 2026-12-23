@@ -2,7 +2,7 @@
 //!
 //! The gate calls the same per-check runners as the subcommands do, with no override flags, and
 //! the CI jobs run the gate itself, each with its `--only` or `--skip`, so a check gives the same
-//! verdict locally as in its CI job (CE-08.4). Each runner reads the GitHub Actions event when
+//! verdict locally as in its CI job (MP-00.3). Each runner reads the GitHub Actions event when
 //! there is one and the repository otherwise. The gate leaves out the checks that need a pull
 //! request (`pr-title`, `pr-body`, `approval`) and the settings check, which needs GitHub.
 //! Before any check, [`scope`] decides whether the change needs them at all.
@@ -313,7 +313,7 @@ mod tests {
         checks.iter().map(|check| check.name()).collect()
     }
 
-    // AC: CE-08.4
+    // AC: MP-00.3
     #[test]
     fn gate_runs_every_ci_check_except_pr_only() {
         let after_tools: Vec<Check> = GATE_ORDER
@@ -544,7 +544,6 @@ mod tests {
         }
     }
 
-    // AC: CE-08C.1
     #[test]
     fn only_and_skip_choose_the_checks_after_tools() {
         assert_eq!(Selection::default().checks(), GATE_ORDER);
@@ -564,7 +563,6 @@ mod tests {
         assert_eq!(expected.first(), Some(&Check::Tools));
     }
 
-    // AC: CE-08C.1
     #[test]
     fn the_ci_jobs_cover_the_gate_once() {
         let jobs = [
@@ -607,7 +605,7 @@ mod tests {
             .collect())
     }
 
-    // AC: CE-08C.2
+    // AC: MP-00.3
     #[test]
     fn needs_answers_as_the_gate_decides_for_every_check() -> TestResult {
         for scope in [
@@ -630,7 +628,7 @@ mod tests {
         Ok(())
     }
 
-    // AC: CE-08C.2
+    // AC: MP-00.3
     #[test]
     fn docs_only_runs_commit_msg_and_marks_the_rest_not_needed() -> TestResult {
         let mut ran = Vec::new();
@@ -660,7 +658,6 @@ mod tests {
         Ok(())
     }
 
-    // AC: CE-08V.1
     #[test]
     fn gate_docs_runs_its_checks_and_marks_clippy_not_needed_with_its_reason() -> TestResult {
         let mut ran = Vec::new();
@@ -683,7 +680,6 @@ mod tests {
         Ok(())
     }
 
-    // AC: CE-08V.1
     #[test]
     fn only_a_gate_package_test_verdict_carries_the_note() {
         let noted = note_packages(Verdict::pass(Check::Test), Packages::Gate);
@@ -698,7 +694,7 @@ mod tests {
         assert_eq!(other.notes, Vec::<String>::new());
     }
 
-    // AC: CE-08C.2
+    // AC: MP-00.3
     #[test]
     fn docs_only_in_a_test_job_runs_nothing() -> TestResult {
         let mut out = Vec::new();
@@ -777,7 +773,6 @@ mod tests {
         Ok(())
     }
 
-    // AC: CE-08C.1
     #[test]
     fn pr_runs_no_other_check() -> TestResult {
         let root = Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -805,7 +800,6 @@ mod tests {
         Ok(())
     }
 
-    // AC: CE-08C.1
     #[test]
     fn pr_runs_title_and_body_in_one_table() -> TestResult {
         // Outside a pull request neither check can read its input: both are failing verdicts.
