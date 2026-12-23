@@ -6,7 +6,7 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
 
 | Phase | Name | Wave | State | Spec PR | Build PR |
 |---|---|---|---|---|---|
-| P00 | Foundation and gate | 0 | spec-pr | #2 | |
+| P00 | Foundation and gate | 0 | in-progress | #2 | |
 | P01 | Contracts | 0 | todo | | |
 | P02 | Doll and world | 1 | todo | | |
 | P03 | Clip pipeline | 1 | todo | | |
@@ -24,7 +24,7 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
 
 | Phase | Worktree | Branch | Owns | Uses |
 |---|---|---|---|---|
-| P00 (spec) | `.worktrees/P00-foundation-and-gate-spec` | `spec/P00-foundation-and-gate` | `docs/specs/phases/P00-foundation-and-gate.md`, `docs/decisions/0004-copy-and-trim-the-gate.md` | theos-editor `857780e` (read-only) |
+| P00 | `.worktrees/P00-foundation-and-gate` | `phase/P00-foundation-and-gate` | root config files, `.cargo/`, `.config/`, `.github/`, `crates/.gitkeep`, `gate/`, `xtask/`, `tests/`, `docs/gate.md`, `docs/plans/P00-foundation-and-gate.md` | theos-editor `857780e` (read-only) |
 
 ## Result questions
 
