@@ -1,0 +1,26 @@
+[project]
+name = "theos-motion-poc"
+version = "0.1.0"
+description = "Learned, physically simulated character motion with Rapier and PPO"
+requires-python = ">=3.14,<3.15"
+dependencies = []
+
+[tool.uv]
+package = false
+
+[dependency-groups]
+dev = [
+    "ruff==0.17.8",
+    "pytest==9.2.0",
+]
+
+[tool.ruff]
+line-length = 100
+extend-exclude = ["reference", "xtask/tests/fixtures"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "PGH004"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+norecursedirs = ["fixtures"]
