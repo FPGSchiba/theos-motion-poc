@@ -1,0 +1,33 @@
+# Compares the ruleset, the settings and the labels of the repository on GitHub with gate/, weekly
+# and on demand. It only reads. What the workflow token cannot see is reported as not checked;
+# `cargo xtask github check` on Jann's machine sees everything.
+name: settings
+
+on:
+  schedule:
+    - cron: "0 5 * * 1"
+  workflow_dispatch:
+
+env:
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+  CARGO_PROFILE_TEST_DEBUG: line-tables-only
+
+permissions:
+  contents: read
+
+jobs:
+  settings:
+    name: settings
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      issues: read # the labels
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/xtask
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: target/xtask-bin/debug/xtask --root . github check

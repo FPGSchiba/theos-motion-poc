@@ -32,6 +32,7 @@ unicode-normalization.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true
+yaml-rust2.workspace = true
 
 [lints]
 workspace = true
