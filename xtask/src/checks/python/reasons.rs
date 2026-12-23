@@ -6,15 +6,14 @@
 //! - A `skip`, `skipif` or `xfail` mark and a call of `pytest.skip` or `pytest.xfail` has a
 //!   reason that is not `None` or an empty string. Any other expression is not judged.
 
-use std::fs;
 use std::path::Path;
 
 use super::suppressions::suppressions;
+use crate::Result;
 use crate::python_source::ast::visitor::{Visitor, walk_expr};
 use crate::python_source::ast::{Arguments, Expr};
-use crate::python_source::{PythonSource, parse, python_files};
+use crate::python_source::{PythonSource, sources};
 use crate::verdict::Finding;
-use crate::{Error, Result};
 
 /// Something of pytest that skips a test or expects it to fail.
 struct Marker {
@@ -63,10 +62,8 @@ const MARKERS: [Marker; 5] = [
 /// Fails when the files cannot be listed or read.
 pub(super) fn findings(root: &Path) -> Result<Vec<Finding>> {
     let mut findings = Vec::new();
-    for path in python_files(root)? {
-        let full = root.join(&path);
-        let bytes = fs::read(&full).map_err(|source| Error::Io { path: full, source })?;
-        match parse(&path, &bytes) {
+    for (path, source) in sources(root)? {
+        match source {
             Ok(source) => findings.extend(in_source(&path, &source)),
             Err(finding) => findings.push(finding),
         }
@@ -164,7 +161,10 @@ fn has_reason(marker: &Marker, arguments: &Arguments) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
+
     use super::*;
+    use crate::python_source::parse;
 
     type TestResult<T = ()> = std::result::Result<T, Box<dyn std::error::Error>>;
 

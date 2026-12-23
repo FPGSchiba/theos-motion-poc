@@ -261,6 +261,61 @@ fn the_command_line_takes_the_phase() -> TestResult {
     Ok(())
 }
 
+/// The exit code and the output of `ac-trace --phase P90` on the fixture `python-proof`, whose
+/// Python file is changed by `edit` first.
+fn trace_python(edit: impl Fn(&str) -> String) -> TestResult<(Option<i32>, String)> {
+    let dir = copy_fixture("python-proof")?;
+    let file = dir.path().join("tests").join("test_second.py");
+    fs::write(&file, edit(&fs::read_to_string(&file)?))?;
+    let output = xtask_ac_trace(dir.path(), &["--phase", "P90"])?;
+    Ok((output.status.code(), String::from_utf8(output.stdout)?))
+}
+
+// AC: MP-00.5
+#[test]
+fn a_python_test_proves_an_ac() -> TestResult {
+    let (code, table) = trace_python(str::to_owned)?;
+    assert_eq!(code, Some(0), "{table}");
+    assert!(
+        table.contains("MP-90.2   tests/test_second.py:4 test_the_second\n"),
+        "{table}"
+    );
+
+    let (code, table) = trace_python(|text| text.replace("# AC: MP-90.2\n", ""))?;
+    assert_eq!(code, Some(1), "{table}");
+    assert!(table.contains("MP-90.2   no counting test\n"), "{table}");
+    for form in ["`// AC: MP-90.2`", "`# AC: MP-90.2`"] {
+        assert!(table.contains(form), "{form}: {table}");
+    }
+    Ok(())
+}
+
+// AC: MP-00.5
+#[test]
+fn a_python_tag_with_an_unknown_id_fails() -> TestResult {
+    let (code, table) = trace_python(|text| text.replace("MP-90.2", "MP-90.2, MP-99.9"))?;
+    assert_eq!(code, Some(1), "{table}");
+    assert!(table.contains("the tag names `MP-99.9`"), "{table}");
+    assert!(table.contains("tests/test_second.py:4"), "{table}");
+    Ok(())
+}
+
+// AC: MP-00.5
+#[test]
+fn a_python_file_that_does_not_parse_fails() -> TestResult {
+    let dir = copy_fixture("python-proof")?;
+    fs::write(dir.path().join("broken.py"), "x = 1\ndef secret(:\n")?;
+    let mut out = Vec::new();
+    let shared = Shared::with(ViewOptions::FIXTURE);
+    let verdict = ac_trace::run_phase(dir.path(), None, &shared, &mut out)?;
+    assert_eq!(verdict.findings.len(), 1, "{:?}", verdict.findings);
+    let finding = &verdict.findings[0];
+    assert_eq!(finding.file.as_deref(), Some("broken.py"));
+    assert_eq!(finding.line, Some(2));
+    assert!(!finding.message.contains("secret"), "{finding:?}");
+    Ok(())
+}
+
 #[test]
 fn the_command_without_a_phase_needs_a_branch() -> TestResult {
     // The copy is not a git repository, so there is no branch to take the phase from.

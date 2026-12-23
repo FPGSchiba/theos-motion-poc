@@ -5,6 +5,7 @@
 //! ([`ast`]), no type of ruff leaves this module.
 
 use std::collections::BTreeMap;
+use std::fs;
 use std::path::Path;
 
 pub use ruff_python_ast as ast;
@@ -16,9 +17,9 @@ use ruff_python_parser::{Parsed, parse_module};
 use ruff_source_file::LineIndex;
 use ruff_text_size::{Ranged, TextSize};
 
-use crate::Result;
 use crate::files::{extension, is_fixture, is_outside, repo_files};
 use crate::verdict::Finding;
+use crate::{Error, Result};
 
 /// The module whose names [`PythonSource::pytest_name`] knows.
 const PYTEST: &str = "pytest";
@@ -59,13 +60,33 @@ pub fn python_files(root: &Path) -> Result<Vec<String>> {
     Ok(files)
 }
 
+/// What [`parse`] makes of a file: the file, or the finding that says why it cannot be read.
+pub type ParseResult = std::result::Result<PythonSource, Finding>;
+
+/// Every file of [`python_files`], by its path, as [`parse`] reads it.
+///
+/// # Errors
+///
+/// Fails when the files cannot be listed or read.
+pub fn sources(root: &Path) -> Result<Vec<(String, ParseResult)>> {
+    python_files(root)?
+        .into_iter()
+        .map(|path| {
+            let full = root.join(&path);
+            let bytes = fs::read(&full).map_err(|source| Error::Io { path: full, source })?;
+            let source = parse(&path, &bytes);
+            Ok((path, source))
+        })
+        .collect()
+}
+
 /// Reads `bytes` as the Python file `path`.
 ///
 /// # Errors
 ///
 /// A file that is not UTF-8 or does not parse is a finding at the line of the first error. Its
 /// message never quotes the text.
-pub fn parse(path: &str, bytes: &[u8]) -> std::result::Result<PythonSource, Finding> {
+pub fn parse(path: &str, bytes: &[u8]) -> ParseResult {
     let text = std::str::from_utf8(bytes).map_err(|error| {
         let line = lines_in(&bytes[..error.valid_up_to()]);
         Finding::at(path, line, "this file is not UTF-8")
@@ -185,7 +206,6 @@ impl StatementVisitor<'_> for PytestNames {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::fs;
 
     type TestResult<T = ()> = std::result::Result<T, Box<dyn std::error::Error>>;
 

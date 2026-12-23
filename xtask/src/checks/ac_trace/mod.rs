@@ -1,30 +1,32 @@
 //! The `ac-trace` check: every acceptance criterion of the phase has a test that proves it, and
 //! every tag names a criterion that exists (`docs/gate.md` §4).
 //!
-//! A test proves criteria by a `// AC: <id>[, <id>]*` comment directly above it
-//! ([`rust_tags`]). The core is [`check`]: the umbrella spec, the phase and the tags in, a verdict
-//! and a table of criteria out. [`run`] and [`run_phase`] gather the tags from the repository and
-//! the phase from the branch.
+//! A test proves criteria by a `// AC: <id>[, <id>]*` comment directly above it, or `# AC: …` in
+//! Python ([`rust_tags`], [`python_tags`]). The core is [`check`]: the umbrella spec, the phase and
+//! the tags in, a verdict and a table of criteria out. [`run`] and [`run_phase`] gather the tags
+//! from the repository and the phase from the branch.
 //!
 //! The table is for people. Its lines come from the pull request (paths and test names), and
 //! the runner reads a line that starts with `::` as a workflow command, so every line starts with
 //! fixed text and the text from sources has its control characters replaced.
 
+pub mod python_tags;
 pub mod rust_tags;
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::Write;
 use std::path::Path;
 
 use crate::branch::{BranchKind, Phase, parse_branch, phase_of};
 use crate::ci::CiEvent;
 use crate::git::Git;
+use crate::python_source;
 use crate::umbrella::{self, Umbrella};
 use crate::verdict::{Check, Finding, Verdict};
 use crate::view::{Shared, View};
 use crate::{Error, Result};
 
-/// A `// AC: <id>[, <id>]*` comment that is directly above a test.
+/// A `// AC: <id>[, <id>]*` comment, or `# AC: …` in Python, that is directly above a test.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Tag {
     /// The file, repo-relative with `/`.
@@ -35,7 +37,7 @@ pub struct Tag {
     pub ids: Vec<String>,
     /// The name of the test function.
     pub test: Option<String>,
-    /// Whether the test proves its criteria: it is not ignored, and no `cfg` can
+    /// Whether the test proves its criteria: it is not ignored or skipped, and no `cfg` can
     /// switch it off.
     pub counts: bool,
 }
@@ -96,9 +98,9 @@ pub fn check(
             Some(info) => {
                 for id in info.acs.iter().filter(|id| !proven(tags, id)) {
                     verdict.findings.push(Finding::new(format!(
-                        "{id} of {phase} has no test that counts: put `// AC: {id}` directly above \
-                         a test that is not ignored and not behind a `cfg` other than the target \
-                         OS"
+                        "{id} of {phase} has no test that counts: put `// AC: {id}` (Rust) or \
+                         `# AC: {id}` (Python) directly above a test that is not ignored or \
+                         skipped and not behind a `cfg` other than the target OS"
                     )));
                 }
                 let heading = format!("{phase} {}; criteria: {}", info.name, info.acs.len());
@@ -169,7 +171,8 @@ fn printable(text: &str) -> String {
 /// Runs the check on the repository at `root`, for the phase of the branch.
 ///
 /// The branch is the head branch of a pull request event, or else the one that is checked out;
-/// only `phase/PNN-…` has a phase. The Rust tests come from the workspace view of `shared`.
+/// only `phase/PNN-…` has a phase. The Rust tests come from the workspace view of `shared`, the
+/// Python tests from the files of the repository.
 ///
 /// # Errors
 ///
@@ -239,7 +242,7 @@ pub fn run_phase(
     out: &mut dyn Write,
 ) -> Result<Verdict> {
     let umbrella = umbrella::load(root)?;
-    let (tags, mut findings) = scan_files(shared.view(root)?);
+    let (tags, mut findings) = scan_files(root, shared.view(root)?)?;
     let mut verdict = check(&umbrella, phase, &tags, out);
     // The problems with tags come first, in file order, then the ones about ids and criteria.
     findings.append(&mut verdict.findings);
@@ -251,8 +254,13 @@ pub fn run_phase(
 ///
 /// The Rust files are those of the workspace `view`, which compile in some target; the findings
 /// of the view (files that do not parse) come first. A tag in a file that no test target compiles
-/// is dangling.
-fn scan_files(view: &View) -> (Vec<Tag>, Vec<Finding>) {
+/// is dangling. The Python files are those of [`python_source::sources`]; one that does not parse
+/// is a finding.
+///
+/// # Errors
+///
+/// Fails when the Python files cannot be listed or read.
+fn scan_files(root: &Path, view: &View) -> Result<(Vec<Tag>, Vec<Finding>)> {
     let mut tags = Vec::new();
     let mut findings = view.findings.clone();
     let test_files = view.test_files();
@@ -261,7 +269,86 @@ fn scan_files(view: &View) -> (Vec<Tag>, Vec<Finding>) {
         tags.extend(found);
         findings.extend(problems);
     }
+    for (path, source) in python_source::sources(root)? {
+        match source {
+            Ok(source) => {
+                let (found, problems) = python_tags::scan(&path, &source);
+                tags.extend(found);
+                findings.extend(problems);
+            }
+            Err(finding) => findings.push(finding),
+        }
+    }
+    Ok((tags, findings))
+}
+
+/// A test function.
+struct Test {
+    name: String,
+    /// Whether it proves the criteria of its tags.
+    counts: bool,
+}
+
+/// A line comment of a source file.
+struct TagLine<'a> {
+    /// The line, counting from 1.
+    line: u32,
+    text: &'a str,
+    /// Whether nothing else is on the line.
+    alone: bool,
+}
+
+/// The tags among the `comments` of `file`, and the malformed and dangling ones.
+///
+/// A comment starts with `prefix`. `tests` are the tests of the file, each by the line it starts
+/// at. The tags of a test are in the run of comments, each alone on its line, that ends directly
+/// above it; for any other tag `why` says what is wrong.
+fn resolve(
+    file: &str,
+    prefix: &str,
+    comments: &[TagLine<'_>],
+    tests: &BTreeMap<u32, Test>,
+    why: &str,
+) -> (Vec<Tag>, Vec<Finding>) {
+    let owners = owners(tests, comments);
+    let mut tags = Vec::new();
+    let mut findings = Vec::new();
+    for comment in comments {
+        match classify(comment.text, prefix) {
+            Comment::Other => {}
+            Comment::Malformed => findings.push(malformed(file, comment.line, prefix)),
+            Comment::Tag(ids) => match owners.get(&comment.line) {
+                Some(test) => tags.push(Tag {
+                    file: file.to_owned(),
+                    line: comment.line,
+                    ids,
+                    test: Some(test.name.clone()),
+                    counts: test.counts,
+                }),
+                None => findings.push(dangling(file, comment.line, why)),
+            },
+        }
+    }
     (tags, findings)
+}
+
+/// The test each comment line is above, for the lines of the run of comments (alone on their
+/// line) that ends directly above the test.
+fn owners<'a>(tests: &'a BTreeMap<u32, Test>, comments: &[TagLine<'_>]) -> BTreeMap<u32, &'a Test> {
+    let alone: BTreeSet<u32> = comments
+        .iter()
+        .filter(|comment| comment.alone)
+        .map(|comment| comment.line)
+        .collect();
+    let mut owners = BTreeMap::new();
+    for (start, test) in tests {
+        let mut line = *start;
+        while line > 1 && alone.contains(&(line - 1)) {
+            line -= 1;
+            owners.insert(line, test);
+        }
+    }
+    owners
 }
 
 /// What a line is, as far as tags are concerned.
@@ -274,24 +361,24 @@ enum Comment {
     Other,
 }
 
-/// Sorts a source line into a tag, a malformed tag or something else.
+/// Sorts a source line into a tag, a malformed tag or something else. Comments start with
+/// `prefix`: `//` or `#`.
 ///
 /// A tag line is exactly `// AC: <id>[, <id>]*`, with white space allowed around it. Any other
 /// comment that starts with `AC` as a word, such as `//AC: x` or `// AC - x`, is malformed;
 /// `// ACs …` is not, and neither are doc comments (`///`).
-fn classify(line: &str) -> Comment {
-    let Some(after_slashes) = line.trim_start().strip_prefix("//") else {
+fn classify(line: &str, prefix: &str) -> Comment {
+    let Some(after_prefix) = line.trim().strip_prefix(prefix) else {
         return Comment::Other;
     };
-    let Some(after_ac) = after_slashes.trim_start().strip_prefix("AC") else {
+    let Some(after_ac) = after_prefix.trim_start().strip_prefix("AC") else {
         return Comment::Other;
     };
     if after_ac.starts_with(|c: char| c.is_alphanumeric() || c == '_') {
         return Comment::Other;
     }
-    let ids: Option<Vec<String>> = line
-        .trim()
-        .strip_prefix("// AC: ")
+    let ids: Option<Vec<String>> = after_prefix
+        .strip_prefix(" AC: ")
         .map(|list| list.split(", ").map(str::to_owned).collect());
     match ids {
         Some(ids) if ids.iter().all(|id| is_tag_id(id)) => Comment::Tag(ids),
@@ -309,12 +396,15 @@ fn is_tag_id(id: &str) -> bool {
 }
 
 /// The finding for a comment that looks like a tag and is not one.
-fn malformed(file: &str, line: u32) -> Finding {
+fn malformed(file: &str, line: u32, prefix: &str) -> Finding {
     Finding::at(
         file,
         line,
-        "this comment starts like a tag but is not one: a tag is exactly `// AC: <id>`, or \
-         `// AC: <id>, <id>` for several, with one space after `//` and after `:`",
+        format!(
+            "this comment starts like a tag but is not one: a tag is exactly `{prefix} AC: <id>`, \
+             or `{prefix} AC: <id>, <id>` for several, with one space after `{prefix}` and after \
+             `:`"
+        ),
     )
 }
 

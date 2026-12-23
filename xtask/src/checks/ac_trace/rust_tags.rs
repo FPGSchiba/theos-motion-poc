@@ -24,11 +24,18 @@ use syn::spanned::Spanned;
 use syn::visit::Visit;
 use syn::{AttrStyle, Attribute, ItemFn, ItemMod, Meta};
 
-use super::{Comment, Tag, classify, dangling, malformed};
+use super::{Tag, TagLine, Test, resolve};
 use crate::checks::lints::CfgNames;
 use crate::checks::lints::cfg_names::judge;
 use crate::verdict::Finding;
-use crate::view::{LineComment, Source, has_ident, line_comments, line_of};
+use crate::view::{Source, has_ident, line_comments, line_of};
+
+/// Why a tag of a file that a test target compiles is dangling.
+const NO_TEST: &str = "no test follows: a tag must be in the run of `//` comment lines, each \
+alone on its line, that ends directly above a test's first attribute or doc comment";
+
+/// Why every tag of any other file is dangling.
+const NO_TEST_TARGET: &str = "the file is one that no test target compiles";
 
 /// Finds the tags in the Rust file `source`; `in_test_target` says whether a test target compiles
 /// it.
@@ -49,43 +56,20 @@ pub fn scan(source: &Source, in_test_target: bool) -> (Vec<Tag>, Vec<Finding>) {
     };
     finder.visit_file(file);
     let comments = line_comments(&source.text, tokens);
-    let owners = finder.owners(&comments);
-    let mut tags = Vec::new();
-    let mut findings = Vec::new();
-    for comment in &comments {
-        match classify(&comment.text) {
-            Comment::Other => {}
-            Comment::Malformed => findings.push(malformed(&source.path, comment.line)),
-            Comment::Tag(ids) => match (owners.get(&comment.line), in_test_target) {
-                (_, false) => findings.push(dangling(
-                    &source.path,
-                    comment.line,
-                    "the file is one that no test target compiles",
-                )),
-                (Some(test), true) => tags.push(Tag {
-                    file: source.path.clone(),
-                    line: comment.line,
-                    ids,
-                    test: Some(test.name.clone()),
-                    counts: test.counts,
-                }),
-                (None, true) => findings.push(dangling(
-                    &source.path,
-                    comment.line,
-                    "no test follows: a tag must be in the run of `//` comment lines, each \
-                     alone on its line, that ends directly above a test's first attribute or \
-                     doc comment",
-                )),
-            },
-        }
-    }
-    (tags, findings)
-}
-
-/// A test function.
-struct Test {
-    name: String,
-    counts: bool,
+    let lines: Vec<TagLine<'_>> = comments
+        .iter()
+        .map(|comment| TagLine {
+            line: comment.line,
+            text: &comment.text,
+            alone: comment.alone,
+        })
+        .collect();
+    let (tests, why) = if in_test_target {
+        (finder.tests, NO_TEST)
+    } else {
+        (BTreeMap::new(), NO_TEST_TARGET)
+    };
+    resolve(&source.path, "//", &lines, &tests, why)
 }
 
 /// The tests of a file, by the line of their first outer attribute or doc comment.
@@ -95,26 +79,6 @@ struct TestFinder {
     /// How many enclosing files, modules and functions carry a `cfg` that some build does not
     /// satisfy.
     switched_off: usize,
-}
-
-impl TestFinder {
-    /// The test each comment line is above, for the lines of the run of comments (alone on their
-    /// line) that ends directly above the test.
-    fn owners(&self, comments: &[LineComment]) -> BTreeMap<u32, &Test> {
-        let alone: BTreeMap<u32, bool> = comments
-            .iter()
-            .map(|comment| (comment.line, comment.alone))
-            .collect();
-        let mut owners = BTreeMap::new();
-        for (start, test) in &self.tests {
-            let mut line = *start;
-            while line > 1 && alone.get(&(line - 1)) == Some(&true) {
-                line -= 1;
-                owners.insert(line, test);
-            }
-        }
-        owners
-    }
 }
 
 impl<'ast> Visit<'ast> for TestFinder {
