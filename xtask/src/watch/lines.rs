@@ -1,6 +1,6 @@
-//! The exact lines the watch prints (spec section 5.3). Their wording is an interface: Claude
-//! Code's Monitor turns each line into a notification, and P54 and future skills match on the
-//! state word.
+//! The exact lines the watch prints (`docs/specs/phases/P00-foundation-and-gate.md` §5.10). Their
+//! wording is an interface: Claude Code's Monitor turns each line into a notification, and the
+//! `CLAUDE.md` table of commands matches on the state word.
 //!
 //! Every line starts with `pr #<n> · `, except the digest lines of a failed check, which are the
 //! digest text indented by 4 spaces and belong to the `FAIL` line above them.

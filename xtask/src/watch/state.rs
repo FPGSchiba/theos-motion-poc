@@ -1,4 +1,4 @@
-//! The state of a snapshot (spec section 5.3): the first rule that applies.
+//! The state of a snapshot (`docs/specs/phases/P00-foundation-and-gate.md` §5.10): the first rule that applies.
 
 use super::lines::check_name;
 use super::snapshot::Snapshot;

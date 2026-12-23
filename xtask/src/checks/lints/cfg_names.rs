@@ -3,13 +3,13 @@
 //!
 //! Each check builds the workspace under its own cfgs: clippy sets `clippy`, a profile sets
 //! `debug_assertions` and `panic`, `miri` sets `miri`, and a `build.rs` can set any name. Code
-//! under `#[cfg(not(clippy))]` is never seen by clippy, while it ships. `unexpected_cfgs` at `forbid` already
-//! refuses every name that rustc and cargo do not know; this rule refuses the known names that
-//! differ between the builds the checks make. It is an allowlist: the bare `names` of the file
-//! (`test`, `doc`, `unix`, `windows`) and the `keys` that take a value (`feature`, `target_os`, …,
-//! which rustc checks), combined with `all`, `any` and `not`. A predicate of any other shape,
-//! such as a literal (`cfg(false)` hides code from every check) or a path with `::`, is a
-//! finding too.
+//! under `#[cfg(not(clippy))]` is never seen by clippy, while it ships. `unexpected_cfgs` at
+//! `forbid` already refuses every name that rustc and cargo do not know; this rule refuses the
+//! known names that differ between the builds the checks make. It is an allowlist: the bare `names`
+//! of the file (`test`, `doc`, `unix`, `windows`) and the `keys` that take a value (`feature`,
+//! `target_os`, …, which rustc checks), combined with `all`, `any` and `not`. A predicate of any
+//! other shape, such as a literal (`cfg(false)` hides code from every check) or a path with `::`,
+//! is a finding too.
 //!
 //! The attributes come from `syn`: the syntax tree holds every attribute that is code, including
 //! the `cfg` nested in a `cfg_attr`, and the tokens of a macro invocation or definition are read

@@ -3,8 +3,9 @@
 //!
 //! `approval` and the scope decision of `cargo xtask gate` share this one diff reader (renames,
 //! sorting). The scope measures from `origin/main`; `approval` measures from the event's base. A
-//! rename counts as the old path and the new path ([`Git::diff_name_only_no_renames`]), so moving a file out of a folder still touches that
-//! folder. Paths are repo-relative, `/`-separated (as git writes them), sorted and unique.
+//! rename counts as the old path and the new path ([`Git::diff_name_only_no_renames`]), so moving a
+//! file out of a folder still touches that folder. Paths are repo-relative, `/`-separated (as git
+//! writes them), sorted and unique.
 
 use crate::Result;
 use crate::ci::PullRequestEvent;

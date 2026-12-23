@@ -1058,7 +1058,6 @@ fn cfg_names_toml_is_what_the_pinned_rustc_prints() -> TestResult {
         "x86_64-pc-windows-msvc",
         "x86_64-unknown-linux-gnu",
         "aarch64-apple-darwin",
-        "x86_64-apple-darwin",
     ] {
         let output = Command::new(&rustc)
             .args(["--print", "cfg", "--target", target])

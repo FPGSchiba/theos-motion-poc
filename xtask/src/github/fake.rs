@@ -458,12 +458,12 @@ mod tests {
                 Poll::Ok(open_pr("a"), vec![check.clone()]),
                 Poll::Fail(failed("gh pr view 5", "down")),
             ])
-            .with_branch_pr("phase/P53", Some(5))
+            .with_branch_pr("phase/P02", Some(5))
             .with_failed_log("link", Ok("log".to_owned()));
         assert_eq!(gh.pr_state(5)?.head, "a");
         assert_eq!(gh.checks(5)?, [check]);
         assert!(gh.pr_state(5).is_err());
-        assert_eq!(gh.branch_pr("phase/P53")?, Some(5));
+        assert_eq!(gh.branch_pr("phase/P02")?, Some(5));
         assert_eq!(gh.branch_pr("other")?, None);
         assert_eq!(gh.failed_log("link")?, "log");
         assert_eq!(gh.calls().len(), 6);

@@ -56,24 +56,6 @@ impl Git {
         Ok(lines(&self.run(&["rev-list", range])?))
     }
 
-    /// Whether `ancestor` is an ancestor of `descendant`, or the same commit
-    /// (`git merge-base --is-ancestor`: exit 0 is yes, 1 is no).
-    ///
-    /// # Errors
-    ///
-    /// Fails when either revision is unknown or git cannot run.
-    pub fn is_ancestor(&self, ancestor: &str, descendant: &str) -> Result<bool> {
-        refuse_option(ancestor)?;
-        refuse_option(descendant)?;
-        let args = ["merge-base", "--is-ancestor", ancestor, descendant];
-        let output = self.output(&args)?;
-        match output.status.code() {
-            Some(0) => Ok(true),
-            Some(1) => Ok(false),
-            _ => Self::stdout_of(&args, &output).map(|_| false),
-        }
-    }
-
     /// The number of commits in `range` (`git rev-list --count`).
     ///
     /// # Errors
@@ -182,40 +164,6 @@ impl Git {
         }
         let id = Self::stdout_of(&lookup, &found)?;
         Ok(Some(self.run(&["cat-file", "blob", id.trim()])?))
-    }
-
-    /// Every file tracked at `rev` under `paths`, as `(path, blob id)` pairs in git's order
-    /// (`git ls-tree -r -z <rev> -- <paths…>`). The paths are relative to the root, with `/`; a
-    /// folder ends with `/` and `.` is the root. A path that names nothing lists nothing, and so
-    /// do no paths at all (without paths git would list everything).
-    ///
-    /// # Errors
-    ///
-    /// Fails when `rev` is unknown or git cannot run.
-    pub fn ls_tree(&self, rev: &str, paths: &[String]) -> Result<Vec<(String, String)>> {
-        refuse_option(rev)?;
-        if paths.is_empty() {
-            return Ok(Vec::new());
-        }
-        let mut args = vec!["ls-tree", "-r", "-z", rev, "--"];
-        args.extend(paths.iter().map(String::as_str));
-        let listing = self.run(&args)?;
-        split_nul(&listing)
-            .iter()
-            .map(|entry| {
-                // `<mode> SP <type> SP <id> TAB <path>`
-                entry
-                    .split_once('\t')
-                    .and_then(|(meta, path)| {
-                        let id = meta.rsplit(' ').next()?;
-                        Some((path.to_owned(), id.to_owned()))
-                    })
-                    .ok_or_else(|| Error::Parse {
-                        what: "git ls-tree output".to_owned(),
-                        message: format!("unexpected entry `{entry}`"),
-                    })
-            })
-            .collect()
     }
 
     /// Fetches the head of pull request `number` from `origin`, which makes its commits available
@@ -454,21 +402,13 @@ mod tests {
     use std::fs;
 
     #[test]
-    fn is_ancestor_and_count_follow_the_history() -> TestResult {
+    fn count_follows_the_history() -> TestResult {
         let dir = init_repo()?;
         let path = dir.path();
         let first = commit(path, "feat: first")?;
         let second = commit(path, "feat: second")?;
         let third = commit(path, "feat: third")?;
-        git(path, &["switch", "-q", "-c", "side", &first])?;
-        let side = commit(path, "fix: on the side")?;
         let repo = Git::new(path);
-        assert!(repo.is_ancestor(&first, &third)?);
-        assert!(repo.is_ancestor(&third, &third)?);
-        assert!(!repo.is_ancestor(&third, &first)?);
-        assert!(!repo.is_ancestor(&side, &third)?);
-        let unknown = "0123456789012345678901234567890123456789";
-        assert!(repo.is_ancestor(unknown, &third).is_err());
         assert_eq!(repo.count(&format!("{first}..{third}"))?, 2);
         assert_eq!(repo.count(&format!("{second}..{third}"))?, 1);
         assert_eq!(repo.count(&format!("{third}..{third}"))?, 0);
@@ -842,36 +782,6 @@ mod tests {
             repo.conflicting_files("HEAD", "--x"),
             Err(Error::Parse { .. })
         ));
-        Ok(())
-    }
-
-    #[test]
-    fn git_ls_tree_lists_the_blobs_under_paths() -> TestResult {
-        let dir = init_repo()?;
-        let path = dir.path();
-        fs::create_dir_all(path.join("a/b"))?;
-        fs::create_dir_all(path.join("ab"))?;
-        fs::write(path.join("a/b/one.txt"), "1\n")?;
-        fs::write(path.join("a/two.txt"), "2\n")?;
-        fs::write(path.join("ab/three.txt"), "3\n")?;
-        fs::write(path.join("top.txt"), "t\n")?;
-        commit(path, "feat: files")?;
-        let id = |file: &str| git(path, &["rev-parse", &format!("HEAD:{file}")]);
-
-        let repo = Git::new(path);
-        let listed = repo.ls_tree("HEAD", &["a/".to_owned(), "top.txt".to_owned()])?;
-        assert_eq!(
-            listed,
-            [
-                ("a/b/one.txt".to_owned(), id("a/b/one.txt")?),
-                ("a/two.txt".to_owned(), id("a/two.txt")?),
-                ("top.txt".to_owned(), id("top.txt")?),
-            ]
-        );
-        assert_eq!(repo.ls_tree("HEAD", &["missing".to_owned()])?, []);
-        assert_eq!(repo.ls_tree("HEAD", &[])?, []);
-        assert_eq!(repo.ls_tree("HEAD", &[".".to_owned()])?.len(), 4);
-        assert!(repo.ls_tree("-p", &["a/".to_owned()]).is_err());
         Ok(())
     }
 }

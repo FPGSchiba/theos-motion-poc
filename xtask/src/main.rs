@@ -140,10 +140,11 @@ enum Command {
     Approval,
     /// Run every check that needs no pull request, in order, and print one verdict table.
     ///
-    /// Runs `tools`, `fmt`, `lints`, `commit-msg`, `clippy`, `docs`, `deny`, `test` and
-    /// `ac-trace` with the same code as their subcommands (the CI jobs run this command too), and
-    /// goes on after a check fails. It leaves out `pr-title`, `pr-body` and `approval`. When a tool is not the pinned version, nothing but `tools` runs, because
-    /// versions decide verdicts. Exit code 1 when any check failed.
+    /// Runs `tools`, `fmt`, `lints`, `commit-msg`, `clippy`, `docs`, `deny`, `test` and `ac-trace`
+    /// with the same code as their subcommands (the CI jobs run this command too), and goes on
+    /// after a check fails. It leaves out `pr-title`, `pr-body` and `approval`. When a tool is not
+    /// the pinned version, nothing but `tools` runs, because versions decide verdicts. Exit code 1
+    /// when any check failed.
     ///
     /// `--only` and `--skip` choose checks (`tools` is always the first check); when a pull
     /// request or the working tree changes only paths no check reads, every selected check but
@@ -192,13 +193,13 @@ struct PrWatchArgs {
 
 #[derive(Subcommand)]
 enum GithubAction {
-    /// Compare the repository on GitHub with `gate/ruleset-*.json` and `gate/repo-settings.toml`
-    /// and report every difference.
+    /// Compare the repository on GitHub with `gate/ruleset-main.json` and
+    /// `gate/repo-settings.toml` and report every difference.
     ///
     /// Only reads. `gh` takes its token from `GH_TOKEN`, or else uses the login it has stored.
     /// Settings that the token cannot read are reported as not checked.
     Check,
-    /// Change the repository on GitHub to match `gate/ruleset-*.json` and
+    /// Change the repository on GitHub to match `gate/ruleset-main.json` and
     /// `gate/repo-settings.toml`: create or replace the ruleset, patch the merge settings and
     /// set the labels.
     ///

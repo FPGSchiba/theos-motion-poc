@@ -115,7 +115,7 @@ mod tests {
             parse_branch("phase/P02-records-and-grammars"),
             BranchKind::Phase(p02)
         );
-        assert_eq!(parse_branch("spec/P10-prose-editor"), BranchKind::Spec(p10));
+        assert_eq!(parse_branch("spec/P10-imitation"), BranchKind::Spec(p10));
         assert_eq!(parse_branch("gate/x"), BranchKind::Gate);
         assert_eq!(parse_branch("docs/x"), BranchKind::Docs);
         assert_eq!(parse_branch("fix/x"), BranchKind::Fix);

@@ -1,9 +1,9 @@
 //! Which paths no check reads: `gate/code-paths.toml` (`docs/gate.md` §1).
 //!
-//! A path is non-code when it matches `non_code` and not `always_code`. Everything else is code,
-//! so a new path counts as code until someone lists it. `non_code` matches exactly, `always_code`
-//! ignores letter case, because the tool configs it names are found in any case. The old probes under `reference/` ([`is_outside`]) are never
-//! code, whatever `always_code` says.
+//! A path is non-code when it matches `non_code` and not `always_code`. Everything else is code, so
+//! a new path counts as code until someone lists it. `non_code` matches exactly, `always_code`
+//! ignores letter case, because the tool configs it names are found in any case. The old probes
+//! under `reference/` ([`is_outside`]) are never code, whatever `always_code` says.
 //!
 //! `gate_docs` is a third list: the documents only the gate's own checks and tests read. Each
 //! entry stays in `always_code`, so every other rule still treats it as code. It matches exactly.
@@ -100,8 +100,9 @@ impl CodePaths {
     }
 
     /// Whether no check reads `path` (repo-relative, with `/`): it is outside every check
-    /// ([`is_outside`]), or it matches `non_code` and not `always_code`. The lists file itself is always code, so a pull request cannot make its
-    /// own change to the lists skip the tests that guard them.
+    /// ([`is_outside`]), or it matches `non_code` and not `always_code`. The lists file itself is
+    /// always code, so a pull request cannot make its own change to the lists skip the tests that
+    /// guard them.
     #[must_use]
     pub fn is_non_code(&self, path: &str) -> bool {
         is_outside(path)

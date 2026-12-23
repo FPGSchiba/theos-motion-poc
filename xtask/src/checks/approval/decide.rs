@@ -1,5 +1,5 @@
 //! What `approval` does with a protected pull request: a verdict, and the changes to make on
-//! GitHub (`docs/specs/phases/P00-foundation-and-gate.md` §5.7).
+//! GitHub (`docs/gate.md` §5).
 //!
 //! [`decide`] is a pure function of what was found: the protected paths touched, the event, the
 //! labels as they are now, the fingerprint recorded when Jann added `approved`, and the current

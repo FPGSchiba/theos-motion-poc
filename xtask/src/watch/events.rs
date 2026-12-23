@@ -1,4 +1,4 @@
-//! The events between two polls (spec section 5.3, "What gets printed"): a pure diff of two
+//! The events between two polls (`docs/specs/phases/P00-foundation-and-gate.md` §5.10): a pure diff of two
 //! states. No event means nothing is printed.
 
 use super::state::{Kind, State};

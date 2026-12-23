@@ -413,7 +413,7 @@ mod tests {
     // AC: MP-00.8
     #[test]
     fn no_checks_reported_is_an_empty_list() -> crate::Result<()> {
-        let reply = failure(1, "no checks reported on the 'phase/P53' branch\n");
+        let reply = failure(1, "no checks reported on the 'phase/P02' branch\n");
         assert_eq!(read_checks(&reply, 96)?, Vec::<CheckState>::new());
         Ok(())
     }
@@ -421,7 +421,7 @@ mod tests {
     // AC: MP-00.8
     #[test]
     fn no_pull_request_for_a_branch_is_none() -> crate::Result<()> {
-        let reply = failure(1, "no pull requests found for branch \"phase/P53\"\n");
+        let reply = failure(1, "no pull requests found for branch \"phase/P02\"\n");
         assert_eq!(read_branch_pr(&reply)?, None);
         Ok(())
     }
@@ -509,8 +509,8 @@ mod tests {
             ])
         );
         assert_eq!(
-            branch_args(repo, "phase/P53")?,
-            strings(&["pr", "view", "phase/P53", "-R", repo, "--json", "number"])
+            branch_args(repo, "phase/P02")?,
+            strings(&["pr", "view", "phase/P02", "-R", repo, "--json", "number"])
         );
         assert_eq!(
             log_args(repo, "https://github.com/o/r/actions/runs/5/job/77")?,

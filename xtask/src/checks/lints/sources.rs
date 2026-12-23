@@ -3,10 +3,10 @@
 //!
 //! What ships is read and reviewed in `crates/<name>/src/**` and `xtask/src/**`, so code that a
 //! library or a binary compiles from anywhere else, through `#[path]`, `include!` or a `path` in
-//! the manifest, would be easy to miss. The view says which files each artifact compiled (dep-info), so the rule needs no reading of paths: a file of
-//! such an artifact that is not under `<manifest_dir>/src/` is a finding. A build script may be
-//! its own `src_path` (`build.rs`). Test targets, examples and benchmarks do not ship
-//! and may compile anything.
+//! the manifest, would be easy to miss. The view says which files each artifact compiled
+//! (dep-info), so the rule needs no reading of paths: a file of such an artifact that is not under
+//! `<manifest_dir>/src/` is a finding. A build script may be its own `src_path` (`build.rs`). Test
+//! targets, examples and benchmarks do not ship and may compile anything.
 //!
 //! `include!` in the files of those artifacts is a finding too: what it compiles is a file
 //! that no path says, and `include_str!` and `include_bytes!`, which read data, stay allowed. The
