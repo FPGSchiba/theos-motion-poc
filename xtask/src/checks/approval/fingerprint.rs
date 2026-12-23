@@ -3,9 +3,9 @@
 //! It is the SHA-256 of `git diff --raw --no-renames --no-abbrev <merge-base> <head>`: one line per
 //! changed path with the mode and the full object id on both sides. So it moves with every byte
 //! of every file the pull request changes, with every mode and with every binary, and with
-//! nothing else: a rebase onto a newer `main`, or a merge from `main`, leaves the lines of the
-//! pull request's own changes as they were. `git patch-id` is not used because it ignores
-//! whitespace by default.
+//! nothing else: a rebase onto a newer `main`, or a merge from `main`, leaves the lines as they
+//! were, unless `main` changed a file that the pull request changes too. `git patch-id` is not used
+//! because it ignores whitespace by default.
 
 use std::fmt::Write as _;
 

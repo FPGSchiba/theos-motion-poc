@@ -39,8 +39,9 @@
 //!   the checks that read code share.
 //! - [`code_paths`]: the paths no check reads and the ones the `python` check reads
 //!   (`gate/code-paths.toml`).
-//! - [`scope`]: whether a run needs every check or, for a change that touches no code, only
-//!   `commit-msg`, and whether it needs the `python` check.
+//! - [`scope`]: whether a run needs every check, the gate's own checks for a change to gate
+//!   documents or, for a change that touches no code, only `commit-msg` and `data-licences`, and
+//!   whether it needs the `python` check.
 //! - [`needs`]: `cargo xtask needs`, whether a run needs any of some checks, which CI asks
 //!   before it installs what they need.
 //! - [`github_output`]: the step output file of GitHub Actions that `needs` writes its answer

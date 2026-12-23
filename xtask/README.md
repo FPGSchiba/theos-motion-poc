@@ -33,6 +33,7 @@ the branch, until it is merged or closed (default interval 30 s, minimum 10 s). 
 it watches the checks of a merged pull request until they finish. It prints one line per change of
 state, shaped `pr #<n> · <STATE> · <next action>`, with the states `MERGED`, `CLOSED`, `CONFLICT`,
 `FAIL`, `WAITING FOR JANN`, `BEHIND`, `PENDING` and `GREEN`, and `GITHUB ERROR` after 5 failed
-polls. It exits 0 when the pull request is merged or closed, and 1 when it cannot be watched, for
-example because it does not exist or `gh` is not logged in. Sessions run it under Claude Code's
-Monitor tool (`CLAUDE.md`, "CI and pull requests").
+polls. It exits 0 when the pull request is merged or closed, 1 when it cannot be watched, for
+example because it does not exist or `gh` is not logged in, or when `--after-merge` finds it still
+open, and 2 on an error, for example when its output cannot be written. Sessions run it under Claude
+Code's Monitor tool (`CLAUDE.md`, "CI and pull requests").
