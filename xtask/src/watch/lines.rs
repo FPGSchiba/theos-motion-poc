@@ -15,6 +15,9 @@ const FIX_ACTION: &str = "fix, check locally, push";
 /// What to do about a failed check of a merged pull request.
 pub const FIX_AFTER_MERGE_ACTION: &str = "fix on a new branch from main";
 
+/// The words that stand where a state would while GitHub does not answer.
+pub const GITHUB_ERROR: &str = "GITHUB ERROR";
+
 /// The lines of one event. `digest` gives the digest lines of a failed check.
 #[must_use]
 pub fn render(pr: u64, event: &Event, digest: &dyn Fn(&CheckState) -> Vec<String>) -> Vec<String> {
@@ -51,7 +54,7 @@ pub fn render(pr: u64, event: &Event, digest: &dyn Fn(&CheckState) -> Vec<String
 pub fn github_error(pr: u64, failures: u32, error: &str) -> String {
     line(
         pr,
-        &format!("GITHUB ERROR · failed {failures} times in a row: {error} · retrying"),
+        &format!("{GITHUB_ERROR} · failed {failures} times in a row: {error} · retrying"),
     )
 }
 

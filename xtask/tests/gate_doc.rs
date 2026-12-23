@@ -6,9 +6,11 @@ use std::error::Error;
 use std::fs;
 use std::path::Path;
 
+use xtask::checks::cargo_cmds::Packages;
 use xtask::markdown::{self, Table};
-use xtask::scope::{PythonNeed, RunScope, Scope};
+use xtask::scope::{PythonNeed, RunScope, Scope, test_packages};
 use xtask::verdict::{Check, GATE_ORDER, PR_ONLY};
+use xtask::watch::lines::GITHUB_ERROR;
 use xtask::watch::state::STATE_WORDS;
 
 type TestResult<T = ()> = Result<T, Box<dyn Error>>;
@@ -76,9 +78,8 @@ fn the_table_of_checks_lists_every_check_once() -> TestResult {
     Ok(())
 }
 
-/// A row of the not-needed table that starts with `start`: the globs after its colon, and what
-/// runs.
-fn change_row(start: &str) -> TestResult<(Vec<String>, String)> {
+/// The two cells of the row of the not-needed table that starts with `start`.
+fn change_cells(start: &str) -> TestResult<(String, String)> {
     let table = table(&["Change", "Runs"])?;
     let row = table
         .rows
@@ -88,8 +89,23 @@ fn change_row(start: &str) -> TestResult<(Vec<String>, String)> {
     let [change, runs] = &row[..] else {
         return Err("a row does not have two cells".into());
     };
+    Ok((change.clone(), runs.clone()))
+}
+
+/// The row that starts with `start`: the globs after its colon, and what runs.
+fn change_row(start: &str) -> TestResult<(Vec<String>, String)> {
+    let (change, runs) = change_cells(start)?;
     let (_, globs) = change.split_once(": ").ok_or("the row lists no paths")?;
-    Ok((globs.split(", ").map(str::to_owned).collect(), runs.clone()))
+    Ok((globs.split(", ").map(str::to_owned).collect(), runs))
+}
+
+/// The checks of the gate that a run leaves out.
+fn left_out(scope: Scope, python: PythonNeed) -> Vec<Check> {
+    let run = RunScope { scope, python };
+    GATE_ORDER
+        .into_iter()
+        .filter(|check| !run.runs(*check))
+        .collect()
 }
 
 // AC: MP-00.2, MP-00.7
@@ -133,6 +149,28 @@ fn the_not_needed_table_names_the_checks_that_run() -> TestResult {
     Ok(())
 }
 
+// AC: MP-00.2, MP-00.7
+#[test]
+fn any_other_change_runs_every_check_but_python_without_python_paths() -> TestResult {
+    let every = || Scope::Every { note: None };
+    let (_, runs) = change_cells("Anything else")?;
+    assert_eq!(runs, "every check");
+    assert_eq!(left_out(every(), PythonNeed::Needed), []);
+    let (_, runs) = change_cells("No Python path")?;
+    assert!(runs.contains("without python"), "{runs}");
+    assert_eq!(left_out(every(), PythonNeed::NotNeeded), [Check::Python]);
+    Ok(())
+}
+
+// AC: MP-00.2
+#[test]
+fn a_change_of_gate_documents_tests_xtask_only() -> TestResult {
+    let (_, runs) = change_cells("Those and gate documents")?;
+    assert!(runs.contains("test for xtask only"), "{runs}");
+    assert_eq!(test_packages(&Scope::GateDocs), Packages::Gate);
+    Ok(())
+}
+
 // AC: MP-00.8
 #[test]
 fn the_pr_watch_paragraph_names_every_word_the_watch_prints() -> TestResult {
@@ -147,7 +185,7 @@ fn the_pr_watch_paragraph_names_every_word_the_watch_prints() -> TestResult {
         .collect();
     let printed: BTreeSet<String> = STATE_WORDS
         .into_iter()
-        .chain(["GITHUB ERROR"])
+        .chain([GITHUB_ERROR])
         .map(str::to_owned)
         .collect();
     assert_eq!(documented, printed);

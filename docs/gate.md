@@ -17,7 +17,7 @@ reports "not needed" with the reason and counts as passed, so a required check i
 
 | Check | Job | What it runs |
 |---|---|---|
-| `tools` | `gate` | the installed tools have the versions of `gate/tools.toml`; opens every run of the gate, in every job, and looks only at the tools of the checks that run; when it fails, no other check runs |
+| `tools` | `gate` | the tools of the checks that run have the versions of `gate/tools.toml`; runs first, also in the jobs `test` and `python`, unless the change does not need it (below); when it fails, no other check runs |
 | `fmt` | `gate` | `cargo fmt --all --check` |
 | `clippy` | `gate` | `cargo clippy --workspace --all-targets --locked -- -D warnings` |
 | `docs` | `gate` | `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked` |
@@ -94,9 +94,10 @@ def test_onnx_export_matches_torch() -> None: ...
 
 Several: `// AC: MP-02.1, MP-02.3`. Criteria are defined only in `docs/specs/00-umbrella.md`.
 
-A Python test proves a criterion only under `tests/`, the folder pytest runs. It does not count
-while it, its class or its file carries the mark `skip`, `skipif`, `xfail` or `needs`, or calls
-`pytest.skip()`, `pytest.xfail()` or `pytest.importorskip()` directly in its body.
+A Python test proves a criterion only in a file `test_*.py` or `*_test.py` under `tests/`, the
+folder pytest runs. It does not count while it, its class or its file carries the mark `skip`,
+`skipif`, `xfail` or `needs`, or calls `pytest.skip()`, `pytest.xfail()` or
+`pytest.importorskip()` directly in its body.
 
 ## 5. Protected paths — Jann approves
 
@@ -111,7 +112,7 @@ label `approved`; the check re-runs and auto-merge completes. Only Jann adds `ap
 
 An approval belongs to the content Jann saw. After any push that changes the pull request's own
 diff, in a protected path or not, CI removes `approved`, and Jann adds it again after review. A
-merge of `main` that leaves the diff alone keeps it.
+merge of `main` keeps it, unless `main` changed a file that the pull request changes too.
 
 ## 6. Merging
 

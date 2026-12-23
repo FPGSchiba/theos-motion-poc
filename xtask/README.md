@@ -21,17 +21,18 @@ carried over by hand.
 | `pr-watch [<n>]` | watches a pull request, see below |
 | `github check`, `github apply` | compares the settings of the repository with `gate/`, or changes them; `apply` only after Jann has agreed |
 
-A command exits with 0 when it passed, 1 when it found something and 2 when it could not run.
-`cargo xtask <command> --help` has the details. A new check is one module in `src/checks/`, one
-variant of `Check` in `src/verdict.rs` and one row in `docs/gate.md` §1.
+A command exits with 0 when it passed, 1 when it found something and 2 when it could not run;
+`pr-watch` has its own codes, below. `cargo xtask <command> --help` has the details. A new check is
+one module in `src/checks/`, one variant of `Check` in `src/verdict.rs` and one row in
+`docs/gate.md` §1.
 
 ## pr-watch
 
 `cargo xtask pr-watch [<n>] [--interval <seconds>]` watches pull request `n`, by default the one of
 the branch, until it is merged or closed (default interval 30 s, minimum 10 s). With `--after-merge`
 it watches the checks of a merged pull request until they finish. It prints one line per change of
-state, shaped `pr #<n> · <STATE> · <next action>`, with the states `MERGED`, `CLOSED`, `CONFLICT`, `FAIL`,
-`WAITING FOR JANN`, `BEHIND`, `PENDING` and `GREEN`, and `GITHUB ERROR` after 5 failed polls. It
-exits 0 when the pull request is merged or closed, and 1 when it cannot be found or `gh` is not
-logged in. Sessions run it under Claude Code's Monitor tool (`CLAUDE.md`, "CI and pull
-requests").
+state, shaped `pr #<n> · <STATE> · <next action>`, with the states `MERGED`, `CLOSED`, `CONFLICT`,
+`FAIL`, `WAITING FOR JANN`, `BEHIND`, `PENDING` and `GREEN`, and `GITHUB ERROR` after 5 failed
+polls. It exits 0 when the pull request is merged or closed, and 1 when it cannot be watched, for
+example because it does not exist or `gh` is not logged in. Sessions run it under Claude Code's
+Monitor tool (`CLAUDE.md`, "CI and pull requests").
