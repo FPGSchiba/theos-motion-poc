@@ -81,10 +81,11 @@ pub struct Outcome {
 /// no check was skipped as docs-only if the scope gives a reason.
 ///
 /// The scope is decided once ([`scope::for_run`]): when the change touches only paths no check
-/// reads, every selected check but `commit-msg` and `data-licences` is not needed and is not run; when it touches no
-/// Python, `python` is not. A check that fails does not stop the others, and a check that cannot
-/// run is a failing verdict that carries the error. Only a failing `tools` check stops the gate, as
-/// the module documentation says: the checks after it are not run, and its verdict notes which.
+/// reads, every selected check but `commit-msg` and `data-licences` is not needed and is not run;
+/// when it touches no Python, `python` is not. A check that fails does not stop the others, and a
+/// check that cannot run is a failing verdict that carries the error. Only a failing `tools` check
+/// stops the gate, as the module documentation says: the checks after it are not run, and its
+/// verdict notes which.
 ///
 /// # Errors
 ///

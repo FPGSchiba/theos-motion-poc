@@ -1,5 +1,6 @@
 //! Which checks a run needs: every one, only `commit-msg` and `data-licences` for a docs-only
-//! change, or the gate's own checks for a change to non-code paths and gate documents (`docs/gate.md` §1).
+//! change, or the gate's own checks for a change to non-code paths and gate documents
+//! (`docs/gate.md` §1).
 //! `python` has one more rule: it runs only when a Python file or a file of the Python project
 //! changed, on a `phase/` branch too.
 //!
@@ -45,7 +46,7 @@ pub enum Scope {
     /// Every check runs, but `python` only when the change needs it ([`PythonNeed`]); `note` says
     /// why when the reason is not a change to code.
     Every {
-        /// Why every check runs, when it is not because the change touches code.
+        /// Why no check is left out as docs-only, when it is not because the change touches code.
         note: Option<String>,
     },
     /// Only `commit-msg` and `data-licences` run: the change touches no path a check reads.
@@ -99,8 +100,8 @@ fn not_needed_reason(scope: &Scope) -> &'static str {
     }
 }
 
-/// Why every check runs under `scope`, when it says so; the gate prints it and shows it in the
-/// job summary.
+/// Why `scope` leaves out no check, when it says so (`python` may still not be needed, see
+/// [`PythonNeed`]); the gate prints it and shows it in the job summary.
 #[must_use]
 pub fn every_note(scope: &Scope) -> Option<String> {
     match scope {
@@ -110,8 +111,8 @@ pub fn every_note(scope: &Scope) -> Option<String> {
 }
 
 /// Whether `check` runs under `scope`: every check does, but for a change that touches no code
-/// only `commit-msg` and `data-licences` (which looks at what git tracks, whatever changed), and for one that touches gate documents the checks of
-/// [`GATE_DOCS_CHECKS`].
+/// only `commit-msg` and `data-licences` (which looks at what git tracks, whatever changed), and
+/// for one that touches gate documents the checks of [`GATE_DOCS_CHECKS`].
 fn runs(scope: &Scope, check: Check) -> bool {
     match scope {
         Scope::Every { .. } => true,
