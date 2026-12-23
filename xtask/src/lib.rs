@@ -17,6 +17,8 @@
 //!   everywhere.
 //! - [`markdown`] and [`repo_path`]: the one place that reads Markdown, and lexical paths from
 //!   the text other tools print.
+//! - [`python_source`]: the one place that reads Python: its comments, its syntax tree and what
+//!   its names mean in `pytest`.
 //! - [`github`]: the labels and comments of a pull request, and the ruleset, settings and labels
 //!   of the repository, through the `gh` command line; [`github::settings`] keeps the latter as
 //!   files in `gate/` and compares them with the live repository.
@@ -61,6 +63,7 @@ pub mod globs;
 pub mod markdown;
 pub mod needs;
 pub mod process;
+pub mod python_source;
 pub mod repo_path;
 pub mod report;
 pub mod scope;
