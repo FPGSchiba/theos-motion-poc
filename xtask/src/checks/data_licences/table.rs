@@ -161,6 +161,8 @@ fn path_problem(path: &str) -> Option<&'static str> {
         Some("the path is absolute; write it relative to `data/`")
     } else if path.split('/').any(|part| part == "..") {
         Some("the path leaves `data/` with `..`")
+    } else if path.split('/').any(|part| part.is_empty() || part == ".") {
+        Some("the path has an empty or `.` part; write it as `folder/file`")
     } else {
         None
     }

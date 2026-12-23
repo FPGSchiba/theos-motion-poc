@@ -1,5 +1,5 @@
-//! Which checks a run needs: every one, only `commit-msg` for a docs-only change,
-//! or the gate's own checks for a change to non-code paths and gate documents (`docs/gate.md` §1).
+//! Which checks a run needs: every one, only `commit-msg` and `data-licences` for a docs-only
+//! change, or the gate's own checks for a change to non-code paths and gate documents (`docs/gate.md` §1).
 //! `python` has one more rule: it runs only when a Python file or a file of the Python project
 //! changed, on a `phase/` branch too.
 //!
@@ -18,20 +18,22 @@ use crate::verdict::Check;
 
 /// Why a skipped check is not needed under [`Scope::DocsOnly`], for the verdict table.
 pub const NOT_NEEDED_REASON: &str = "the change touches only paths of the non-code list of \
-gate/code-paths.toml, which no check reads (docs/gate.md §1)";
+gate/code-paths.toml, which no check but `commit-msg` and `data-licences` reads (docs/gate.md §1)";
 
 /// Why a skipped check is not needed under [`Scope::GateDocs`], for the verdict table.
 pub const GATE_DOCS_REASON: &str = "the change touches only non-code paths and gate documents, \
-which only the gate's own checks and tests read (docs/gate.md §1)";
+which only the gate's own checks and tests and `data-licences` read (docs/gate.md §1)";
 
 /// Why the `python` check is not needed under [`PythonNeed::NotNeeded`], for the verdict table.
 pub const NO_PYTHON_REASON: &str = "the change touches no path of the list `python` of \
 gate/code-paths.toml: no Python file and no file of the Python project (docs/gate.md §1)";
 
-/// The checks that run under [`Scope::GateDocs`]: the ones that read a gate document.
-pub const GATE_DOCS_CHECKS: [Check; 5] = [
+/// The checks that run under [`Scope::GateDocs`]: the ones that read a gate document, and
+/// `data-licences`, which every change needs (a motion file can be added under any path).
+pub const GATE_DOCS_CHECKS: [Check; 6] = [
     Check::Tools,
     Check::CommitMsg,
+    Check::DataLicences,
     Check::Lints,
     Check::AcTrace,
     Check::Test,
@@ -46,7 +48,7 @@ pub enum Scope {
         /// Why every check runs, when it is not because the change touches code.
         note: Option<String>,
     },
-    /// Only `commit-msg` runs: the change touches no path a check reads.
+    /// Only `commit-msg` and `data-licences` run: the change touches no path a check reads.
     DocsOnly,
     /// Only the checks of the gate's own package run: the change touches non-code paths and gate
     /// documents, which only the gate's checks and tests read.
@@ -108,12 +110,12 @@ pub fn every_note(scope: &Scope) -> Option<String> {
 }
 
 /// Whether `check` runs under `scope`: every check does, but for a change that touches no code
-/// only `commit-msg`, and for one that touches gate documents the checks of
+/// only `commit-msg` and `data-licences` (which looks at what git tracks, whatever changed), and for one that touches gate documents the checks of
 /// [`GATE_DOCS_CHECKS`].
 fn runs(scope: &Scope, check: Check) -> bool {
     match scope {
         Scope::Every { .. } => true,
-        Scope::DocsOnly => check == Check::CommitMsg,
+        Scope::DocsOnly => matches!(check, Check::CommitMsg | Check::DataLicences),
         Scope::GateDocs => GATE_DOCS_CHECKS.contains(&check),
     }
 }
@@ -330,7 +332,12 @@ mod tests {
         for check in every_check {
             let expected = matches!(
                 check,
-                Check::Tools | Check::CommitMsg | Check::Lints | Check::AcTrace | Check::Test
+                Check::Tools
+                    | Check::CommitMsg
+                    | Check::DataLicences
+                    | Check::Lints
+                    | Check::AcTrace
+                    | Check::Test
             );
             assert_eq!(runs(&Scope::GateDocs, *check), expected, "{}", check.name());
         }
@@ -368,8 +375,10 @@ mod tests {
 
     // AC: MP-00.3
     #[test]
-    fn a_docs_only_scope_runs_only_commit_msg() {
+    fn a_docs_only_scope_runs_only_commit_msg_and_data_licences() {
         assert!(runs(&Scope::DocsOnly, Check::CommitMsg));
+        assert!(runs(&Scope::DocsOnly, Check::DataLicences));
+        assert!(runs(&Scope::GateDocs, Check::DataLicences));
         assert!(!runs(&Scope::DocsOnly, Check::Clippy));
         assert!(!runs(&Scope::DocsOnly, Check::Lints));
         assert!(runs(&every(), Check::Clippy));

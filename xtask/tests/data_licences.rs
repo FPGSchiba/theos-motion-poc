@@ -201,7 +201,8 @@ fn names_with_spaces_bars_and_umlauts_match_the_table() -> TestResult {
 #[test]
 fn a_directory_that_is_not_a_work_tree_is_an_error() -> TestResult {
     let dir = tempfile::tempdir()?;
-    assert!(data_licences::run(dir.path()).is_err());
+    let error = data_licences::run(dir.path()).err().ok_or("no error")?;
+    assert!(error.to_string().contains("git"), "{error}");
     Ok(())
 }
 

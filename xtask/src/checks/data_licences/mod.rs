@@ -55,7 +55,7 @@ fn check_with(tracked: &[String], table: Option<&str>, files: &[DataFile]) -> Ve
         match parsed.entries.get(&key) {
             None => findings.push(finding(
                 &path,
-                "the file has no entry in `data/LICENSES.md`",
+                "the file has no entry in `data/LICENSES.md`; write the name relative to `data/`, with `/`, in backticks",
             )),
             Some(entry) => {
                 listed.insert(key);
@@ -77,7 +77,9 @@ fn check_with(tracked: &[String], table: Option<&str>, files: &[DataFile]) -> Ve
     let absent = parsed.entries.len().saturating_sub(listed.len());
     if absent > 0 {
         verdict.notes.push(format!(
-            "{absent} entries of `data/LICENSES.md` have no file on this machine"
+            "{absent} {} of `data/LICENSES.md` {} no file on this machine",
+            if absent == 1 { "entry" } else { "entries" },
+            if absent == 1 { "has" } else { "have" }
         ));
     }
     verdict
@@ -99,7 +101,7 @@ fn tracked_findings(tracked: &[String]) -> Vec<Finding> {
     sorted
         .into_iter()
         .filter_map(|path| {
-            if path.starts_with("data/") && path != LICENCES_FILE {
+            if path == "data" || (path.starts_with("data/") && path != LICENCES_FILE) {
                 Some(finding(
                     path,
                     "git tracks a file in `data/`: motion data is never committed (umbrella G8)",
@@ -130,16 +132,11 @@ fn is_motion_file(path: &str) -> bool {
 ///
 /// # Errors
 ///
-/// Fails when `root` is not a git work tree, git cannot list the tracked files, or `data/` or the
-/// table cannot be read.
+/// Fails when git cannot list the tracked files (also when `root` is not a git work tree), or
+/// `data/` or the table cannot be read.
 pub fn run(root: &Path) -> Result<Verdict> {
-    let git = Git::new(root);
-    if !git.is_inside_work_tree() {
-        return Err(Error::Missing {
-            what: "a git work tree at the root: the check asks git what is tracked".to_owned(),
-        });
-    }
-    let tracked = git.tracked_files()?;
+    // Git's own error says why the root cannot be listed, a missing work tree included.
+    let tracked = Git::new(root).tracked_files()?;
     let table = read_table(root)?;
     let scan = files::scan(root)?;
     let mut verdict = check_with(&tracked, table.as_deref(), &scan.files);
@@ -407,6 +404,48 @@ mod tests {
             "{:?}",
             messages(&verdict)
         );
+    }
+
+    // AC: MP-00.9
+    #[test]
+    fn a_tracked_path_named_data_is_a_finding() {
+        let verdict = check(&["data".to_owned()], &table(&[]), &[]);
+        assert_eq!(
+            files_of(&verdict),
+            [Some("data")],
+            "{:?}",
+            messages(&verdict)
+        );
+    }
+
+    // AC: MP-00.9
+    #[test]
+    fn the_no_entry_finding_says_how_to_write_a_name_and_one_entry_is_not_plural() {
+        let verdict = check(&[], &table(&[row("gone.bvh", HASH)]), &[]);
+        assert_eq!(
+            verdict.notes,
+            ["1 entry of `data/LICENSES.md` has no file on this machine"]
+        );
+        let verdict = check(&[], &table(&[]), &[data_file("a.bvh", HASH)]);
+        assert!(
+            verdict.findings[0].message.contains("backticks"),
+            "{:?}",
+            messages(&verdict)
+        );
+    }
+
+    // AC: MP-00.9
+    #[test]
+    fn paths_with_empty_or_dot_parts_are_malformed() {
+        for path in ["./b.bvh", "a//b.bvh", "a/", "a/./b.bvh", "."] {
+            let verdict = check(&[], &table(&[row(path, HASH)]), &[]);
+            assert_eq!(
+                verdict.findings.len(),
+                1,
+                "{path}: {:?}",
+                messages(&verdict)
+            );
+        }
     }
 
     // AC: MP-00.9

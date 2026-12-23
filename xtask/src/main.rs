@@ -157,14 +157,15 @@ enum Command {
     /// Run every check that needs no pull request, in order, and print one verdict table.
     ///
     /// Runs `tools`, `fmt`, `lints`, `commit-msg`, `clippy`, `docs`, `deny`, `test`, `ac-trace`,
-    /// `python` and `data-licences` with the same code as their subcommands (the CI jobs run this command too), and
-    /// goes on after a check fails. It leaves out `pr-title`, `pr-body` and `approval`. When a tool
-    /// is not the pinned version, nothing but `tools` runs, because versions decide verdicts. Exit
-    /// code 1 when any check failed.
+    /// `python` and `data-licences` with the same code as their subcommands (the CI jobs run this
+    /// command too), and goes on after a check fails. It leaves out `pr-title`, `pr-body` and
+    /// `approval`. When a tool is not the pinned version, nothing but `tools` runs, because
+    /// versions decide verdicts. Exit code 1 when any check failed.
     ///
     /// `--only` and `--skip` choose checks (`tools` is always the first check); when a pull
     /// request or the working tree changes only paths no check reads, every selected check but
-    /// `commit-msg` is reported as not needed, except on a `phase/` branch (`docs/gate.md` §1).
+    /// `commit-msg` and `data-licences` is reported as not needed, except on a `phase/` branch
+    /// (`docs/gate.md` §1).
     /// `python` is not needed on any branch when no Python file and no Python project file
     /// changed.
     Gate {

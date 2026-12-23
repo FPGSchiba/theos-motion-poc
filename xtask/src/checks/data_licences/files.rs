@@ -1,8 +1,9 @@
 //! The files in `data/` on this machine, at any depth, with their SHA-256.
 //!
-//! A link to a file counts as the file. A link to a folder is a finding and is not followed, so a
-//! link cannot make the check read outside `data/`. A name that is not UTF-8 is a finding too, as
-//! no table entry can name it. Findings name the path and nothing else.
+//! `data` itself may be a link to a folder, which is followed: worktrees can share their data. Below
+//! it, a link to a file counts as the file, and a link to a folder is a finding and is not
+//! followed. A name that is not UTF-8, a file that is not a regular file and a path that cannot be
+//! read are findings too, and the scan goes on. Findings name the path and nothing else.
 
 use std::fmt::Write as _;
 use std::fs::{self, File};
@@ -19,6 +20,9 @@ pub const DATA_DIR: &str = "data";
 
 /// The one file of `data/` that is not data.
 const LICENCES_NAME: &str = "LICENSES.md";
+
+const UNREADABLE: &str = "the path cannot be read, so its hash cannot be checked";
+const NOT_REGULAR: &str = "the path is not a regular file (a pipe, a device or a socket)";
 
 /// How much of a file is read at a time: clips can be large.
 const CHUNK: usize = 64 * 1024;
@@ -45,7 +49,7 @@ pub struct Scan {
 ///
 /// # Errors
 ///
-/// Fails when a folder cannot be read or a file cannot be opened or read.
+/// Fails only when `data/` itself cannot be read.
 pub fn scan(root: &Path) -> Result<Scan> {
     let mut scan = Scan::default();
     let dir = root.join(DATA_DIR);
@@ -58,18 +62,27 @@ pub fn scan(root: &Path) -> Result<Scan> {
 }
 
 /// Reads the folder `dir`, whose path relative to `data/` is `prefix` (empty or ending in `/`).
+///
+/// What cannot be read below `data/` is a finding for that path, so one bad file does not hide the
+/// findings about the others. A failure to read `data/` itself is an error.
 fn walk(dir: &Path, prefix: &str, scan: &mut Scan) -> Result<()> {
-    let io = |source| Error::Io {
-        path: dir.to_path_buf(),
-        source,
+    let listed = fs::read_dir(dir)
+        .and_then(Iterator::collect::<std::io::Result<Vec<_>>>)
+        .map_err(|source| Error::Io {
+            path: dir.to_path_buf(),
+            source,
+        });
+    let mut entries = match listed {
+        Ok(entries) => entries,
+        Err(error) if prefix.is_empty() => return Err(error),
+        Err(_) => {
+            scan.findings
+                .push(problem(prefix.trim_end_matches('/'), UNREADABLE));
+            return Ok(());
+        }
     };
-    let mut entries = fs::read_dir(dir)
-        .map_err(io)?
-        .collect::<std::io::Result<Vec<_>>>()
-        .map_err(io)?;
     entries.sort_by_key(fs::DirEntry::file_name);
     for entry in entries {
-        let path = entry.path();
         let Some(name) = entry.file_name().to_str().map(str::to_owned) else {
             let lossy = format!("{prefix}{}", entry.file_name().to_string_lossy());
             scan.findings.push(problem(
@@ -79,39 +92,47 @@ fn walk(dir: &Path, prefix: &str, scan: &mut Scan) -> Result<()> {
             continue;
         };
         let relative = format!("{prefix}{name}");
-        let kind = entry.file_type().map_err(io)?;
+        let path = entry.path();
+        let Ok(kind) = entry.file_type() else {
+            scan.findings.push(problem(&relative, UNREADABLE));
+            continue;
+        };
         if kind.is_dir() {
             walk(&path, &format!("{relative}/"), scan)?;
         } else if kind.is_file() {
-            add_file(&path, relative, scan)?;
+            add_file(&path, relative, scan);
         } else if kind.is_symlink() {
             match fs::metadata(&path) {
-                Ok(target) if target.is_file() => add_file(&path, relative, scan)?,
+                Ok(target) if target.is_file() => add_file(&path, relative, scan),
                 Ok(target) if target.is_dir() => scan.findings.push(problem(
                     &relative,
                     "the path is a link to a folder, which is not followed: list the files itself",
                 )),
-                Ok(_) => {}
+                Ok(_) => scan.findings.push(problem(&relative, NOT_REGULAR)),
                 Err(_) => scan.findings.push(problem(
                     &relative,
                     "the path is a link that cannot be followed",
                 )),
             }
+        } else {
+            scan.findings.push(problem(&relative, NOT_REGULAR));
         }
     }
     Ok(())
 }
 
-fn add_file(path: &Path, relative: String, scan: &mut Scan) -> Result<()> {
+fn add_file(path: &Path, relative: String, scan: &mut Scan) {
     if relative == LICENCES_NAME {
-        return Ok(());
+        return;
     }
-    let sha256 = sha256_of(path)?;
-    scan.files.push(DataFile {
-        path: relative,
-        sha256,
-    });
-    Ok(())
+    match sha256_of(path) {
+        Ok(sha256) => scan.files.push(DataFile {
+            path: relative,
+            sha256,
+        }),
+        // The operating system's text quotes the path, so it is left out.
+        Err(_) => scan.findings.push(problem(&relative, UNREADABLE)),
+    }
 }
 
 fn problem(relative: &str, message: &str) -> Finding {
@@ -240,6 +261,59 @@ mod tests {
         let scan = scan(dir.path())?;
         assert!(scan.files.is_empty());
         assert_eq!(scan.findings.len(), 1);
+        Ok(())
+    }
+
+    // AC: MP-00.9
+    #[cfg(unix)]
+    #[test]
+    fn a_data_link_to_a_folder_is_followed() -> TestResult {
+        use std::os::unix::fs::symlink;
+        let dir = tempfile::tempdir()?;
+        let shared = dir.path().join("shared");
+        fs::create_dir_all(&shared)?;
+        fs::write(shared.join("f.bin"), "abc")?;
+        symlink(&shared, dir.path().join("data"))?;
+        let scan = scan(dir.path())?;
+        let paths: Vec<&str> = scan.files.iter().map(|f| f.path.as_str()).collect();
+        assert_eq!(paths, ["f.bin"]);
+        Ok(())
+    }
+
+    // AC: MP-00.9
+    #[cfg(unix)]
+    #[test]
+    fn a_pipe_is_a_finding_and_an_unreadable_file_hides_nothing() -> TestResult {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir()?;
+        let data = dir.path().join("data");
+        fs::create_dir_all(&data)?;
+        let made = std::process::Command::new("mkfifo")
+            .arg(data.join("pipe"))
+            .status()?;
+        assert!(made.success(), "mkfifo failed");
+        fs::write(data.join("locked.bin"), "abc")?;
+        fs::set_permissions(data.join("locked.bin"), fs::Permissions::from_mode(0o000))?;
+        fs::write(data.join("ok.bin"), "abc")?;
+        let scan = scan(dir.path())?;
+        let readable = File::open(data.join("locked.bin")).is_ok();
+        let flagged: Vec<(Option<&str>, &str)> = scan
+            .findings
+            .iter()
+            .map(|f| (f.file.as_deref(), f.message.as_str()))
+            .collect();
+        let paths: Vec<&str> = scan.files.iter().map(|f| f.path.as_str()).collect();
+        assert!(
+            flagged.contains(&(Some("data/pipe"), NOT_REGULAR)),
+            "{flagged:?}"
+        );
+        assert!(paths.contains(&"ok.bin"), "{paths:?}");
+        if !readable {
+            assert!(
+                flagged.contains(&(Some("data/locked.bin"), UNREADABLE)),
+                "{flagged:?}"
+            );
+        }
         Ok(())
     }
 }

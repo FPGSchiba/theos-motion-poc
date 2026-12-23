@@ -81,7 +81,7 @@ pub struct Outcome {
 /// no check was skipped as docs-only if the scope gives a reason.
 ///
 /// The scope is decided once ([`scope::for_run`]): when the change touches only paths no check
-/// reads, every selected check but `commit-msg` is not needed and is not run; when it touches no
+/// reads, every selected check but `commit-msg` and `data-licences` is not needed and is not run; when it touches no
 /// Python, `python` is not. A check that fails does not stop the others, and a check that cannot
 /// run is a failing verdict that carries the error. Only a failing `tools` check stops the gate, as
 /// the module documentation says: the checks after it are not run, and its verdict notes which.
@@ -704,14 +704,14 @@ mod tests {
             },
             &mut out,
         )?;
-        assert_eq!(ran, [Check::CommitMsg]);
+        assert_eq!(ran, [Check::CommitMsg, Check::DataLicences]);
         assert_eq!(outcome.every_because, None);
         let verdicts = outcome.verdicts;
         assert_eq!(checks_of(&verdicts), GATE_ORDER);
         for verdict in &verdicts {
             assert_eq!(
                 verdict.is_not_needed(),
-                verdict.check != Check::CommitMsg,
+                !matches!(verdict.check, Check::CommitMsg | Check::DataLicences),
                 "{}",
                 verdict.check.name()
             );

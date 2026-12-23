@@ -195,6 +195,24 @@ mod tests {
         Ok(())
     }
 
+    // AC: MP-00.9
+    #[test]
+    fn data_licences_is_needed_for_a_change_of_docs_only() -> TestResult {
+        for added in ["docs/a.BVH", "reference/a.fbx"] {
+            let (dir, base, _) = docs_branch()?;
+            let path = dir.path();
+            write(path, added, "x\n")?;
+            let head = commit(path, "docs: a")?;
+            let event = pull_request("opened", &base, &head);
+            assert_eq!(
+                answer(path, Some(&event), &[Check::DataLicences])?,
+                "true\n"
+            );
+            assert_eq!(answer(path, Some(&event), &[Check::Clippy])?, "false\n");
+        }
+        Ok(())
+    }
+
     // AC: MP-00.7
     #[test]
     fn python_is_needed_only_when_python_changed() -> TestResult {
