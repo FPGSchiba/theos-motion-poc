@@ -17,11 +17,12 @@ reports "not needed" with the reason and counts as passed, so a required check i
 
 | Check | Job | What it runs |
 |---|---|---|
+| `tools` | `gate` | the installed tools have the versions of `gate/tools.toml`; opens every run of the gate, in every job, and looks only at the tools of the checks that run; when it fails, no other check runs |
 | `fmt` | `gate` | `cargo fmt --all --check` |
 | `clippy` | `gate` | `cargo clippy --workspace --all-targets --locked -- -D warnings` |
 | `docs` | `gate` | `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked` |
 | `deny` | `gate` | `cargo deny --locked check` (licences, advisories, bans, sources) |
-| `lints` | `gate` | `[workspace.lints]` equals `gate/lints.toml`; no `allow` or `warn` attribute; a reason on every `#[expect]` and `#[ignore]`; no unknown `cfg` |
+| `lints` | `gate` | `[workspace.lints]` equals `gate/lints.toml` and every crate inherits it; `clippy.toml` and `.config/nextest.toml` equal their copies in `gate/`, and there is no rustfmt configuration, no second clippy or cargo configuration and no file `rust-toolchain`; library and binary code comes only from the `src/` of its crate; no `allow` or `warn` attribute; a reason on every `#[expect]` and `#[ignore]`; no unknown `cfg`, and only the names of `gate/cfg-names.toml` |
 | `ac-trace` | `gate` | every AC of the PR's phase has at least one test tagged `AC: <id>`, Rust or Python; no tag names an unknown AC |
 | `commit-msg` | `gate` | every commit of the PR is a Conventional Commit (`CONTRIBUTING.md` §2) |
 | `data-licences` | `gate` | no motion data is tracked by git; every file in `data/` has a matching entry in `data/LICENSES.md` |
@@ -34,6 +35,20 @@ reports "not needed" with the reason and counts as passed, so a required check i
 
 The required status checks on `main` are the jobs `gate`, `test`, `python`, `pr` and `approval`.
 
+**When a check is not needed.** `gate/code-paths.toml` decides, and every uncertain case runs more,
+not less. The table covers the checks of the jobs `gate`, `test` and `python`; `pr` and `approval`
+always run.
+
+| Change | Runs |
+|---|---|
+| Only non-code paths: `docs/**`, `reference/**`, `README.md`, `CLAUDE.md`, `.claude/**` | `commit-msg`, `data-licences` |
+| Those and gate documents: `docs/specs/00-umbrella.md`, `docs/gate.md` | `tools`, `commit-msg`, `data-licences`, `lints`, `ac-trace`, and `test` for xtask only |
+| Anything else; any `phase/` branch; a push to `main`; a manual or weekly run | every check |
+| No Python path: `**/*.py`, `**/*.pyi`, `**/pyproject.toml`, `uv.lock`, `.python-version`, `**/ruff.toml`, `**/.ruff.toml` | what the rows above say, without `python`, on a `phase/` branch too, but not on a push, a manual or a weekly run |
+
+Python files and the configuration files of the tools count as code in every folder but
+`reference/`, where nothing is checked except that it holds no motion data.
+
 **Platforms.** The workflow `platforms` runs `clippy`, `test` and `python` on Windows and on macOS
 (Apple silicon) for every pull request that touches code, and weekly. It is not required, because a
 runner may queue; a red OS check that the change caused is fixed like any failure.
@@ -43,7 +58,9 @@ schedule, as in theos-editor. Every check of a pull request that touches code sh
 15 minutes with the caches of `main` restored; this is an aim, not a check.
 
 **PR watch.** `cargo xtask pr-watch <n>` follows a pull request's checks and mergeability and prints
-one of `GREEN`, `FAIL`, `BEHIND`, `CONFLICT`, `WAITING FOR JANN`, `MERGED`.
+one of `GREEN`, `FAIL`, `BEHIND`, `CONFLICT`, `WAITING FOR JANN`, `MERGED`, `PENDING` (not
+finished) and `CLOSED` (closed without a merge), and `GITHUB ERROR` while GitHub does not answer.
+`GREEN` and `WAITING FOR JANN` need every required check to have appeared.
 
 ## 2. Lints (`gate/lints.toml`, mirrored into `Cargo.toml`)
 
@@ -52,9 +69,9 @@ As in theos-editor: `unsafe_code = "forbid"`, `missing_docs = "deny"`, `unexpect
 `clippy::unwrap_used`, `expect_used`, `panic`, `todo`, `unimplemented`, `dbg_macro`, `print_stdout`,
 `print_stderr`, `allow_attributes`, `allow_attributes_without_reason`, `ignore_without_reason`,
 `exit`, `mem_forget` (use `#[expect(…, reason = "…")]` where one is justified; binaries' `main` may
-print). Python: `ruff` with the rule sets `E`, `F`, `W`, `I`, `B`, `UP`, `SIM`, `RUF` and
-`pyproject.toml` as the only place for its settings. P00 writes the final lists; later changes need
-approval.
+print). Python: `ruff` with the rule sets `E`, `F`, `W`, `I`, `B`, `UP`, `SIM`, `RUF`, the rule
+`PGH004` and `pyproject.toml` as the only place for its settings. P00 writes the final lists; later
+changes need approval.
 
 ## 3. Thresholds
 
@@ -77,6 +94,10 @@ def test_onnx_export_matches_torch() -> None: ...
 
 Several: `// AC: MP-02.1, MP-02.3`. Criteria are defined only in `docs/specs/00-umbrella.md`.
 
+A Python test proves a criterion only under `tests/`, the folder pytest runs. It does not count
+while it, its class or its file carries the mark `skip`, `skipif`, `xfail` or `needs`, or calls
+`pytest.skip()`, `pytest.xfail()` or `pytest.importorskip()` directly in its body.
+
 ## 5. Protected paths — Jann approves
 
 - `CLAUDE.md`, `.claude/**`, `CONTRIBUTING.md`
@@ -87,6 +108,10 @@ Several: `// AC: MP-02.1, MP-02.3`. Criteria are defined only in `docs/specs/00-
 
 Flow: CI adds the label `needs-jann` to such a PR and `approval` fails. Jann reviews and adds the
 label `approved`; the check re-runs and auto-merge completes. Only Jann adds `approved`.
+
+An approval belongs to the content Jann saw. After any push that changes the pull request's own
+diff, in a protected path or not, CI removes `approved`, and Jann adds it again after review. A
+merge of `main` that leaves the diff alone keeps it.
 
 ## 6. Merging
 

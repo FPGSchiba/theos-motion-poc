@@ -110,11 +110,7 @@ fn every_check_of_the_gate_document_runs_in_the_job_it_names() -> TestResult {
     // P01 builds this check.
     documented.remove("results");
 
-    let mut running = job_of_each_check()?;
-    if !documented.contains_key(Check::Tools.name()) {
-        running.remove(Check::Tools.name());
-    }
-    assert_eq!(documented, running);
+    assert_eq!(documented, job_of_each_check()?);
     Ok(())
 }
 
