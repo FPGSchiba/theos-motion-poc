@@ -34,6 +34,9 @@ const LICENCES_FILE: &str = "data/LICENSES.md";
 /// The extensions of motion files, in lower case.
 const MOTION_EXTENSIONS: [&str; 5] = ["bvh", "fbx", "c3d", "amc", "asf"];
 
+/// The files that Finder and the Windows Explorer write into the folders they show.
+const SYSTEM_FILES: [&str; 3] = [".DS_Store", "Thumbs.db", "desktop.ini"];
+
 /// Checks `tracked` (the files git tracks, repo-relative with `/`), `table` (the content of
 /// `data/LICENSES.md`) and `files` (the files of `data/` on this machine).
 #[must_use]
@@ -53,10 +56,7 @@ fn check_with(tracked: &[String], table: Option<&str>, files: &[DataFile]) -> Ve
         let key = table::key(&file.path);
         let path = format!("data/{}", file.path);
         match parsed.entries.get(&key) {
-            None => findings.push(finding(
-                &path,
-                "the file has no entry in `data/LICENSES.md`; write the name relative to `data/`, with `/`, in backticks",
-            )),
+            None => findings.push(finding(&path, no_entry(&file.path))),
             Some(entry) => {
                 listed.insert(key);
                 if let Some(expected) = &entry.sha256
@@ -83,6 +83,17 @@ fn check_with(tracked: &[String], table: Option<&str>, files: &[DataFile]) -> Ve
         ));
     }
     verdict
+}
+
+/// What to do about the file at `path`, which has no entry in the table.
+fn no_entry(path: &str) -> &'static str {
+    let name = path.rsplit('/').next().unwrap_or(path);
+    if SYSTEM_FILES.contains(&name) {
+        "the operating system wrote this file, it is not motion data: delete it"
+    } else {
+        "the file has no entry in `data/LICENSES.md`; write the name relative to `data/`, with \
+         `/`, in backticks"
+    }
 }
 
 fn finding(file: &str, message: impl Into<String>) -> Finding {
@@ -432,6 +443,24 @@ mod tests {
             "{:?}",
             messages(&verdict)
         );
+    }
+
+    // AC: MP-00.9
+    #[test]
+    fn a_file_the_system_wrote_is_a_finding_that_says_to_delete_it() {
+        for path in [".DS_Store", "walks/Thumbs.db", "a/b/desktop.ini"] {
+            let verdict = check(&[], &table(&[]), &[data_file(path, HASH)]);
+            assert_eq!(verdict.findings.len(), 1, "{path}");
+            let message = &verdict.findings[0].message;
+            assert!(message.contains("delete it"), "{path}: {message}");
+            assert!(!message.contains("backticks"), "{path}: {message}");
+        }
+        // Only these exact names.
+        for path in ["DS_Store", "a.DS_Store", "Thumbs.db/a.bvh", "thumbs.db"] {
+            let verdict = check(&[], &table(&[]), &[data_file(path, HASH)]);
+            let message = &verdict.findings[0].message;
+            assert!(message.contains("backticks"), "{path}: {message}");
+        }
     }
 
     // AC: MP-00.9
