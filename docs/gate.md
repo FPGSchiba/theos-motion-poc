@@ -24,7 +24,7 @@ reports "not needed" with the reason and counts as passed, so a required check i
 | `deny` | `gate` | `cargo deny --locked check` (licences, advisories, bans, sources) |
 | `lints` | `gate` | `[workspace.lints]` equals `gate/lints.toml` and every crate inherits it; `clippy.toml` and `.config/nextest.toml` equal their copies in `gate/`, and there is no rustfmt configuration, no second clippy or cargo configuration and no file `rust-toolchain`; library and binary code comes only from the `src/` of its crate; no `allow` or `warn` attribute; a reason on every `#[expect]` and `#[ignore]`; no unknown `cfg`, and only the names of `gate/cfg-names.toml` |
 | `ac-trace` | `gate` | every AC of the PR's phase has at least one test tagged `AC: <id>`, Rust or Python; no tag names an unknown AC |
-| `commit-msg` | `gate` | every commit of the PR is a Conventional Commit (`CONTRIBUTING.md` §2) |
+| `commit-msg` | `gate` | every commit of the PR is a Conventional Commit (`CONTRIBUTING.md` §2); the PR title has a `!` exactly when a commit has a `BREAKING CHANGE:` footer |
 | `data-licences` | `gate` | no motion data is tracked by git; every file in `data/` has a matching entry in `data/LICENSES.md` |
 | `results` | `gate` | every file in `docs/results/` validates against the results contract (from P01 on) |
 | `test` | `test` | `cargo nextest run --workspace --locked`, then `cargo test --doc --workspace --locked` |

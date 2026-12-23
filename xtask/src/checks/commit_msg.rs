@@ -2,7 +2,9 @@
 //! (`CONTRIBUTING.md` §2, `docs/gate.md` §1).
 //!
 //! The core is [`check`]: a range of commits, the branch they are on and the known acceptance
-//! criteria in, a verdict out. [`run`] gathers those from the GitHub event or from git.
+//! criteria in, a verdict out. [`run`] gathers those from the GitHub event or from git. For a pull
+//! request it also compares the title with the commits, because the squash commit takes its header
+//! from the title and its body, with the footers, from the commits.
 
 use std::collections::BTreeSet;
 use std::io::Write;
@@ -10,7 +12,9 @@ use std::path::Path;
 
 use crate::branch::{BranchKind, parse_branch};
 use crate::ci::CiEvent;
-use crate::conventional::{header_problems, message_problems, parse_message};
+use crate::conventional::{
+    has_breaking_footer, header_problems, message_problems, parse_header, parse_message,
+};
 use crate::git::Git;
 use crate::umbrella;
 use crate::verdict::{Check, Finding, Verdict};
@@ -39,6 +43,18 @@ pub fn check(
     branch: &BranchKind,
     known_acs: &BTreeSet<String>,
 ) -> Result<Verdict> {
+    Ok(check_commits(&commits_of(git, range)?, branch, known_acs))
+}
+
+/// A commit that a person wrote.
+struct Commit {
+    sha: String,
+    message: String,
+}
+
+/// The commits of `range`, oldest first, without merge commits: "Update branch" makes them, and
+/// squash merging keeps them off `main`.
+fn commits_of(git: &Git, range: &CommitRange) -> Result<Vec<Commit>> {
     let CommitRange::Between { base, head } = range;
     if base.is_empty() || head.is_empty() {
         // `..head` would silently mean `HEAD..head`.
@@ -46,23 +62,27 @@ pub fn check(
             what: "both ends of the commit range".to_owned(),
         });
     }
-    let mut commits = git.rev_list(&format!("{base}..{head}"))?;
+    let mut commits = Vec::new();
     // `rev_list` is newest first; people read a branch from its first commit.
-    commits.reverse();
+    for sha in git.rev_list(&format!("{base}..{head}"))?.into_iter().rev() {
+        if git.parents(&sha)?.len() < 2 {
+            let message = git.message(&sha)?;
+            commits.push(Commit { sha, message });
+        }
+    }
+    Ok(commits)
+}
+
+fn check_commits(commits: &[Commit], branch: &BranchKind, known_acs: &BTreeSet<String>) -> Verdict {
     let mut verdict = Verdict::pass(Check::CommitMsg);
     if commits.is_empty() {
         verdict
             .notes
             .push("there are no commits to check".to_owned());
     }
-    for sha in &commits {
-        // A merge commit is not written by a person: "Update branch" makes them, and squash
-        // merging keeps them off `main`.
-        if git.parents(sha)?.len() >= 2 {
-            continue;
-        }
+    for Commit { sha, message } in commits {
         let file = sha.get(..SHORT_SHA).unwrap_or(sha).to_owned();
-        for problem in problems(&git.message(sha)?, branch, known_acs) {
+        for problem in problems(message, branch, known_acs) {
             verdict.findings.push(Finding {
                 file: Some(file.clone()),
                 line: None,
@@ -70,7 +90,34 @@ pub fn check(
             });
         }
     }
-    Ok(verdict)
+    verdict
+}
+
+/// What is wrong when the `!` of the pull request title and the `BREAKING CHANGE:` footers of its
+/// `commits` do not agree: the squash commit would have one without the other, and fail this check
+/// on `main`. A title that does not parse is for `pr-title`.
+///
+/// The finding does not quote the title or a commit. It asks for a push, because a job that is run
+/// again sees the title of the old event.
+fn title_problem(title: &str, commits: &[Commit]) -> Option<Finding> {
+    let header = parse_header(title).ok()?;
+    let footer = commits
+        .iter()
+        .filter_map(|commit| parse_message(&commit.message).ok())
+        .any(|message| has_breaking_footer(&message));
+    let problem = match (header.breaking, footer) {
+        (true, false) => {
+            "the pull request title has a `!`, but no commit has a `BREAKING CHANGE:` footer to \
+             say what breaks: add a commit with `!` and the footer, or take the `!` out of the \
+             title and push again"
+        }
+        (false, true) => {
+            "the pull request title has no `!`, but a commit has a `BREAKING CHANGE:` footer: add \
+             the `!` before the colon of the title and push again"
+        }
+        (true, true) | (false, false) => return None,
+    };
+    Some(Finding::new(problem))
 }
 
 /// How many characters of a commit id name it in a finding.
@@ -96,7 +143,7 @@ pub(crate) fn problems(
 /// when there is none.
 ///
 /// A pull request is checked from the base to the head of the event, with the head's branch
-/// name. A push is checked from the tip before to the tip after, and a push that creates a branch
+/// name, and its title is compared with the commits. A push is checked from the tip before to the tip after, and a push that creates a branch
 /// passes with a note, because there is no earlier tip. Otherwise the range starts at the merge
 /// base with `origin/main`.
 ///
@@ -130,7 +177,14 @@ pub fn run(root: &Path, ci: Option<&CiEvent>, _out: &mut dyn Write) -> Result<Ve
         Some(CiEvent::PullRequest(pull_request)) => parse_branch(&pull_request.head_ref),
         _ => branch_kind(&git, None)?,
     };
-    check(&git, &range, &branch, &known_acs(root)?)
+    let commits = commits_of(&git, &range)?;
+    let mut verdict = check_commits(&commits, &branch, &known_acs(root)?);
+    if let Some(CiEvent::PullRequest(pull_request)) = ci {
+        verdict
+            .findings
+            .extend(title_problem(&pull_request.title, &commits));
+    }
+    Ok(verdict)
 }
 
 /// What git writes for "no commit" in the `before` of a push that creates a branch.
@@ -312,6 +366,88 @@ mod tests {
 
         let on_fix = pull_request(&base, &head, "fix/x");
         assert!(run_in(path, Some(&on_fix))?.passed());
+        Ok(())
+    }
+
+    /// The pull request event of [`pull_request`] with another title.
+    fn titled(title: &str, base: &str, head: &str) -> CiEvent {
+        match pull_request(base, head, "fix/x") {
+            CiEvent::PullRequest(event) => CiEvent::PullRequest(PullRequestEvent {
+                title: title.to_owned(),
+                ..event
+            }),
+            other => other,
+        }
+    }
+
+    const BREAKING: &str = "feat(cli)!: rename the flag\n\nBREAKING CHANGE: `--a` is now `--b`";
+
+    // AC: MP-00.6
+    #[test]
+    fn a_breaking_commit_needs_a_breaking_title() -> TestResult {
+        let dir = repo_with_umbrella()?;
+        let path = dir.path();
+        let base = commit(path, "chore: base")?;
+        commit(path, BREAKING)?;
+        let head = commit(path, "fix(cli): secretword")?;
+
+        let plain = titled("feat(cli): secretword (gate)", &base, &head);
+        let verdict = run_in(path, Some(&plain))?;
+        assert_eq!(verdict.findings.len(), 1, "{:?}", verdict.findings);
+        let finding = &verdict.findings[0];
+        assert_eq!(finding.file, None);
+        assert!(finding.message.contains("title has no `!`"), "{finding:?}");
+        assert!(!finding.message.contains("secretword"), "{finding:?}");
+
+        let breaking = titled("feat(cli)!: rename the flag (gate)", &base, &head);
+        let verdict = run_in(path, Some(&breaking))?;
+        assert!(verdict.passed(), "{:?}", verdict.findings);
+        Ok(())
+    }
+
+    // AC: MP-00.6
+    #[test]
+    fn a_breaking_title_needs_a_breaking_commit() -> TestResult {
+        let dir = repo_with_umbrella()?;
+        let path = dir.path();
+        let base = commit(path, "chore: base")?;
+        let head = commit(path, "fix(cli): fine")?;
+
+        let breaking = titled("feat(cli)!: secretword (gate)", &base, &head);
+        let verdict = run_in(path, Some(&breaking))?;
+        assert_eq!(verdict.findings.len(), 1, "{:?}", verdict.findings);
+        let finding = &verdict.findings[0];
+        assert_eq!(finding.file, None);
+        assert!(finding.message.contains("title has a `!`"), "{finding:?}");
+        assert!(!finding.message.contains("secretword"), "{finding:?}");
+        Ok(())
+    }
+
+    // AC: MP-00.6
+    #[test]
+    fn the_footer_of_a_merge_commit_does_not_make_the_title_breaking() -> TestResult {
+        let dir = repo_with_umbrella()?;
+        let path = dir.path();
+        let base = commit(path, "chore: base")?;
+        git(path, &["switch", "-q", "-c", "side"])?;
+        commit(path, "fix(cli): fine")?;
+        git(path, &["switch", "-q", "main"])?;
+        git(path, &["merge", "-q", "--no-ff", "-m", BREAKING, "side"])?;
+        let head = git(path, &["rev-parse", "HEAD"])?;
+        let verdict = run_in(path, Some(&titled("feat(cli): fine (gate)", &base, &head)))?;
+        assert!(verdict.passed(), "{:?}", verdict.findings);
+        Ok(())
+    }
+
+    // AC: MP-00.6
+    #[test]
+    fn a_title_that_does_not_parse_is_left_to_pr_title() -> TestResult {
+        let dir = repo_with_umbrella()?;
+        let path = dir.path();
+        let base = commit(path, "chore: base")?;
+        let head = commit(path, BREAKING)?;
+        let verdict = run_in(path, Some(&titled("Renamed the flag", &base, &head)))?;
+        assert!(verdict.passed(), "{:?}", verdict.findings);
         Ok(())
     }
 

@@ -251,12 +251,17 @@ fn line_length_problems(message: &Message, problems: &mut Vec<String>) {
     }
 }
 
-fn breaking_problems(message: &Message, problems: &mut Vec<String>) {
-    let footer = message
+/// Whether the message has a `BREAKING CHANGE` or `BREAKING-CHANGE` footer.
+#[must_use]
+pub fn has_breaking_footer(message: &Message) -> bool {
+    message
         .footers
         .iter()
-        .any(|(key, _)| key == "BREAKING CHANGE" || key == "BREAKING-CHANGE");
-    match (message.header.breaking, footer) {
+        .any(|(key, _)| key == "BREAKING CHANGE" || key == "BREAKING-CHANGE")
+}
+
+fn breaking_problems(message: &Message, problems: &mut Vec<String>) {
+    match (message.header.breaking, has_breaking_footer(message)) {
         (true, false) => problems.push(
             "the header has a `!` but there is no `BREAKING CHANGE:` footer to say what breaks"
                 .to_owned(),
