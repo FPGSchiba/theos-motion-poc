@@ -10,7 +10,6 @@ non_code = [
     "docs/**",
     "reference/**",
     "README.md",
-    "CLAUDE.md",
     ".claude/**",
 ]
 
@@ -20,6 +19,8 @@ non_code = [
 always_code = [
     "docs/specs/00-umbrella.md",
     "docs/gate.md",
+    "CLAUDE.md",
+    ".claude/skills/motion-phase/SKILL.md",
     "**/Cargo.toml",
     "**/Cargo.lock",
     "**/rust-toolchain",
@@ -44,6 +45,8 @@ always_code = [
 gate_docs = [
     "docs/specs/00-umbrella.md",
     "docs/gate.md",
+    "CLAUDE.md",
+    ".claude/skills/motion-phase/SKILL.md",
 ]
 
 # The Python files and the files that configure the Python project. The `python` check runs only when

@@ -2,26 +2,17 @@
 //! how a session watches a pull request. Read through `xtask::markdown`, so a change of layout
 //! does not matter, only of content.
 
-use std::error::Error;
-use std::fs;
-use std::path::Path;
+mod common;
 
+use std::error::Error;
+
+use common::read;
 use xtask::markdown;
 use xtask::watch::state::STATE_WORDS;
 
 type TestResult<T = ()> = Result<T, Box<dyn Error>>;
 
 const HEADING: &str = "CI and pull requests";
-
-fn root() -> TestResult<&'static Path> {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .ok_or_else(|| "xtask has no parent folder".into())
-}
-
-fn read(file: &str) -> TestResult<String> {
-    Ok(fs::read_to_string(root()?.join(file))?)
-}
 
 fn claude_md_section(claude_md: &str) -> TestResult<&str> {
     markdown::sections(claude_md, 2)

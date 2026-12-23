@@ -7,6 +7,8 @@
 
 mod caches;
 mod ci;
+#[path = "../common/mod.rs"]
+mod common;
 mod platforms;
 mod security;
 mod support;

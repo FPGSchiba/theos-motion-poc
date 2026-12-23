@@ -45,11 +45,7 @@ pub fn root() -> TestResult<PathBuf> {
         .to_path_buf())
 }
 
-/// The text of a file of the repository, given by its path from the root with `/`.
-pub fn read(relative: &str) -> TestResult<String> {
-    fs::read_to_string(root()?.join(relative))
-        .map_err(|error| format!("{relative}: {error}").into())
-}
+pub use crate::common::read;
 
 /// The one YAML document of a file of the repository.
 pub fn parse(relative: &str) -> TestResult<Yaml> {

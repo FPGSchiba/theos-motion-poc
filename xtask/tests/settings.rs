@@ -3,9 +3,10 @@
 //! `docs/gate.md` §1 and §6 saying the same; the others read the comparison on small changes of
 //! a live repository that starts out equal to the files.
 
+mod common;
+
 use std::collections::BTreeSet;
 use std::error::Error;
-use std::fs;
 use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
@@ -75,7 +76,7 @@ fn ruleset_contexts_equal_gate_md_checks() -> TestResult {
     }
     assert_eq!(contexts.len(), checks.len(), "a context is listed twice");
 
-    let gate_md = fs::read_to_string(root.join("docs").join("gate.md"))?;
+    let gate_md = common::read("docs/gate.md")?;
     let required = required_contexts_from_gate_md(&gate_md);
     assert_eq!(contexts, required);
     let expected: BTreeSet<String> = ["gate", "test", "python", "pr", "approval"]

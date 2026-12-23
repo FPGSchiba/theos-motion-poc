@@ -41,8 +41,8 @@ always run.
 
 | Change | Runs |
 |---|---|
-| Only non-code paths: `docs/**`, `reference/**`, `README.md`, `CLAUDE.md`, `.claude/**` | `commit-msg`, `data-licences` |
-| Those and gate documents: `docs/specs/00-umbrella.md`, `docs/gate.md` | `tools`, `commit-msg`, `data-licences`, `lints`, `ac-trace`, and `test` for xtask only |
+| Only non-code paths, without the gate documents of the next row: `docs/**`, `reference/**`, `README.md`, `.claude/**` | `commit-msg`, `data-licences` |
+| Those and gate documents: `docs/specs/00-umbrella.md`, `docs/gate.md`, `CLAUDE.md`, `.claude/skills/motion-phase/SKILL.md` | `tools`, `commit-msg`, `data-licences`, `lints`, `ac-trace`, and `test` for xtask only |
 | Anything else; any `phase/` branch; a push to `main`; a manual or weekly run | every check |
 | No Python path: `**/*.py`, `**/*.pyi`, `**/pyproject.toml`, `uv.lock`, `.python-version`, `**/ruff.toml`, `**/.ruff.toml` | what the rows above say, without `python`, on a `phase/` branch too, but not on a push, a manual or a weekly run |
 
@@ -95,9 +95,9 @@ def test_onnx_export_matches_torch() -> None: ...
 Several: `// AC: MP-02.1, MP-02.3`. Criteria are defined only in `docs/specs/00-umbrella.md`.
 
 A Python test proves a criterion only in a file `test_*.py` or `*_test.py` under `tests/`, the
-folder pytest runs. It does not count while it, its class or its file carries the mark `skip`,
-`skipif`, `xfail` or `needs`, or calls `pytest.skip()`, `pytest.xfail()` or
-`pytest.importorskip()` directly in its body.
+folder pytest runs, and not in a folder `fixtures`, which pytest skips. It does not count while it,
+its class or its file carries the mark `skip`, `skipif`, `xfail` or `needs`, or calls
+`pytest.skip()`, `pytest.xfail()` or `pytest.importorskip()` directly in its body.
 
 ## 5. Protected paths — Jann approves
 

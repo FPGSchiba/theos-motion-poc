@@ -162,6 +162,8 @@ mod tests {
         for path in [
             "docs/specs/00-umbrella.md",
             "docs/gate.md",
+            "CLAUDE.md",
+            ".claude/skills/motion-phase/SKILL.md",
             "CONTRIBUTING.md",
             ".github/workflows/ci.yml",
             ".github/pull_request_template.md",
@@ -204,8 +206,8 @@ mod tests {
             "docs/plans/P00-foundation-and-gate.md",
             "reference/README.md",
             "README.md",
-            "CLAUDE.md",
-            ".claude/skills/motion-phase/SKILL.md",
+            ".claude/skills/other/SKILL.md",
+            ".claude/skills/motion-phase/notes.md",
             "docs/results/r1.png",
         ] {
             assert!(paths.is_non_code(path), "{path}");
@@ -254,17 +256,21 @@ python = []",
     #[test]
     fn the_gate_documents_are_listed() -> Result<()> {
         let paths = real()?;
-        assert_eq!(
-            paths.gate_docs(),
-            ["docs/specs/00-umbrella.md", "docs/gate.md"]
-        );
-        for path in ["docs/specs/00-umbrella.md", "docs/gate.md"] {
+        let documents = [
+            "docs/specs/00-umbrella.md",
+            "docs/gate.md",
+            "CLAUDE.md",
+            ".claude/skills/motion-phase/SKILL.md",
+        ];
+        assert_eq!(paths.gate_docs(), documents);
+        for path in documents {
             assert!(paths.is_gate_doc(path), "{path}");
         }
         for path in [
             "docs/status.md",
             "docs/specs/phases/P00-foundation-and-gate.md",
             "CONTRIBUTING.md",
+            ".claude/skills/other/SKILL.md",
             "docs/GATE.md",
         ] {
             assert!(!paths.is_gate_doc(path), "{path}");

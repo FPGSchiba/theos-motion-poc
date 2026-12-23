@@ -183,15 +183,24 @@ mod tests {
         Ok(())
     }
 
+    // AC: MP-00.3
     #[test]
     fn a_gate_document_needs_the_checks_that_read_it() -> TestResult {
-        let (dir, base, _) = docs_branch()?;
-        let path = dir.path();
-        write(path, "docs/specs/00-umbrella.md", "u\n")?;
-        let head = commit(path, "docs: umbrella")?;
-        let event = pull_request("opened", &base, &head);
-        assert_eq!(answer(path, Some(&event), &[Check::Test])?, "true\n");
-        assert_eq!(answer(path, Some(&event), &[Check::Clippy])?, "false\n");
+        for document in [
+            "docs/specs/00-umbrella.md",
+            "docs/gate.md",
+            "CLAUDE.md",
+            ".claude/skills/motion-phase/SKILL.md",
+        ] {
+            let (dir, base, _) = docs_branch()?;
+            let path = dir.path();
+            write(path, document, "u\n")?;
+            let head = commit(path, "docs: change")?;
+            let event = pull_request("opened", &base, &head);
+            let answer = |check| answer(path, Some(&event), &[check]);
+            assert_eq!(answer(Check::Test)?, "true\n", "{document}");
+            assert_eq!(answer(Check::Clippy)?, "false\n", "{document}");
+        }
         Ok(())
     }
 

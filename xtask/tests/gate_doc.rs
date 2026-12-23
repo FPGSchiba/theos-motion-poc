@@ -1,11 +1,12 @@
 //! `docs/gate.md` describes the gate as it is built: its tables and lists are compared with the
 //! code and the files they describe. Read through `xtask::markdown`, so only the content matters.
 
+mod common;
+
 use std::collections::BTreeSet;
 use std::error::Error;
-use std::fs;
-use std::path::Path;
 
+use common::read;
 use xtask::checks::cargo_cmds::Packages;
 use xtask::markdown::{self, Table};
 use xtask::scope::{PythonNeed, RunScope, Scope, test_packages};
@@ -16,13 +17,6 @@ use xtask::watch::state::STATE_WORDS;
 type TestResult<T = ()> = Result<T, Box<dyn Error>>;
 
 const GATE_DOC: &str = "docs/gate.md";
-
-fn read(file: &str) -> TestResult<String> {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .ok_or("xtask has no parent folder")?;
-    Ok(fs::read_to_string(root.join(file))?)
-}
 
 /// The body of section `number` of the gate document.
 fn section(number: u8) -> TestResult<String> {

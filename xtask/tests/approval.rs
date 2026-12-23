@@ -2,6 +2,8 @@
 //! the protected paths and tables a pull request touches, and the fingerprint of its changes.
 //! The last test keeps `gate/protected-paths.toml` and `docs/gate.md` §5 saying the same.
 
+mod common;
+
 use std::collections::BTreeSet;
 use std::error::Error;
 use std::fs;
@@ -658,7 +660,7 @@ fn strings(table: &toml::Table, key: &str) -> TestResult<BTreeSet<String>> {
 #[test]
 fn protected_paths_toml_is_the_list_of_gate_md_section_5() -> TestResult {
     let root = repo_root()?;
-    let gate_md = fs::read_to_string(root.join("docs").join("gate.md"))?.replace("\r\n", "\n");
+    let gate_md = common::read("docs/gate.md")?.replace("\r\n", "\n");
     let in_gate_md = read_section_5(section(&gate_md, "5.").ok_or("docs/gate.md has no §5")?)?;
     assert!(
         !in_gate_md.protected.is_empty()

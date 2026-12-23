@@ -1,5 +1,7 @@
 //! `commit-msg` over temporary git repositories, made with the `git` command line.
 
+mod common;
+
 use std::collections::BTreeSet;
 use std::error::Error;
 use std::path::Path;
@@ -430,10 +432,7 @@ fn list_differences(what: &str, document: &BTreeSet<&str>, code: &[&str]) -> Vec
 // AC: MP-00.6
 #[test]
 fn types_and_scopes_equal_contributing_md_section_2() -> TestResult {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .ok_or("xtask has no parent folder")?;
-    let text = std::fs::read_to_string(root.join("CONTRIBUTING.md"))?.replace("\r\n", "\n");
+    let text = common::read("CONTRIBUTING.md")?.replace("\r\n", "\n");
     let section = text
         .split("\n## 2. Commits")
         .nth(1)

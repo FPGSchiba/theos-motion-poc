@@ -283,6 +283,8 @@ mod tests {
             vec![umbrella],
             vec![umbrella, "docs/status.md"],
             vec!["docs/gate.md", "README.md"],
+            vec!["CLAUDE.md"],
+            vec![".claude/skills/motion-phase/SKILL.md", "docs/status.md"],
             vec![
                 "docs/gate.md",
                 "docs/specs/phases/P00-foundation-and-gate.md",
