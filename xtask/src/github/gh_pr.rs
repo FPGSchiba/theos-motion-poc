@@ -22,11 +22,11 @@ const CHECK_FIELDS: &str = "name,bucket,workflow,link";
 
 /// What a run of `gh` did.
 #[derive(Debug)]
-pub(super) struct Reply {
+pub(crate) struct Reply {
     /// The exit code, or `None` when `gh` was ended by a signal.
-    pub(super) code: Option<i32>,
-    pub(super) stdout: String,
-    pub(super) stderr: String,
+    pub(crate) code: Option<i32>,
+    pub(crate) stdout: String,
+    pub(crate) stderr: String,
 }
 
 impl From<Output> for Reply {
@@ -199,7 +199,7 @@ fn bucket(text: &str) -> Bucket {
     }
 }
 
-fn read_pr_state(reply: &Reply, pr: u64) -> Result<PrState> {
+pub(crate) fn read_pr_state(reply: &Reply, pr: u64) -> Result<PrState> {
     let request = format!("gh pr view {pr}");
     if !reply.succeeded() {
         return Err(classify(&request, Some(pr), reply));
@@ -217,7 +217,7 @@ fn read_pr_state(reply: &Reply, pr: u64) -> Result<PrState> {
 /// Older `gh` versions exit 8 for pending and 1 for failing checks even with `--json`, so an
 /// exit code of 1 or 8 counts when stdout holds the checks. A pull request without checks makes
 /// `gh` fail with a message; that is an empty list.
-fn read_checks(reply: &Reply, pr: u64) -> Result<Vec<CheckState>> {
+pub(crate) fn read_checks(reply: &Reply, pr: u64) -> Result<Vec<CheckState>> {
     let request = format!("gh pr checks {pr}");
     if !reply.succeeded() && reply.stderr.contains("no checks reported") {
         return Ok(Vec::new());
@@ -287,15 +287,9 @@ pub(super) fn failed_log(repo: &str, job_link: &str) -> Result<String> {
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
-
     use super::*;
     use crate::Error;
     use crate::github::{Bucket, CheckState, MergeState, Mergeable, PrLifecycle};
-    use crate::watch::events::Event;
-    use crate::watch::lines::render;
-    use crate::watch::snapshot::Snapshot;
-    use crate::watch::state::{STATE_WORDS, classify};
 
     const VIEW_96: &str = include_str!("../../tests/fixtures/pr-watch/pr-view-96.json");
     const CHECKS_96: &str = include_str!("../../tests/fixtures/pr-watch/pr-checks-96.json");
@@ -377,97 +371,6 @@ mod tests {
         let bucket = |name: &str| checks.iter().find(|c| c.name == name).map(|c| c.bucket);
         assert_eq!(bucket("approval"), Some(Bucket::Fail));
         assert_eq!(bucket("test"), Some(Bucket::Pending));
-        Ok(())
-    }
-
-    /// The lines of the watch for two polls in a row that got the same built answers of `gh`: a
-    /// pull request in `state` with `labels`, and the checks of this repository, all passed but
-    /// for those in `buckets`.
-    fn watched(
-        state: [&str; 3],
-        labels: &[&str],
-        buckets: &[(&str, &str)],
-    ) -> crate::Result<(&'static str, Vec<String>)> {
-        let [state, mergeable, merge_state] = state;
-        let labels: Vec<_> = labels.iter().map(|name| json!({"name": name})).collect();
-        let view = json!({
-            "state": state,
-            "mergeable": mergeable,
-            "mergeStateStatus": merge_state,
-            "headRefOid": "eeed382b49e58347c16506be6e6fee64a16af8a6",
-            "labels": labels,
-        });
-        let checks: Vec<_> = [
-            ("ci", "gate"),
-            ("ci", "test"),
-            ("ci", "python"),
-            ("pr", "pr"),
-            ("approval", "approval"),
-            ("platforms", "windows"),
-            ("platforms", "macos"),
-        ]
-        .iter()
-        .map(|(workflow, name)| {
-            let bucket = buckets.iter().find(|(check, _)| check == name);
-            json!({
-                "workflow": workflow,
-                "name": name,
-                "bucket": bucket.map_or("pass", |(_, bucket)| bucket),
-                "link": "https://github.com/o/r/actions/runs/1/job/2",
-            })
-        })
-        .collect();
-        let snapshot = Snapshot {
-            pr: read_pr_state(&ok(&view.to_string()), 7)?,
-            checks: read_checks(&ok(&json!(checks).to_string()), 7)?,
-        };
-        let state = classify(&snapshot, Some(&snapshot));
-        let word = state.kind.word();
-        Ok((word, render(7, &Event::State(state), &|_| Vec::new())))
-    }
-
-    // AC: MP-00.8
-    #[test]
-    fn an_answer_of_gh_for_every_state() -> crate::Result<()> {
-        let blocked = ["OPEN", "MERGEABLE", "BLOCKED"];
-        let mut seen = Vec::new();
-        for (expected, state, labels, buckets) in [
-            ("MERGED", ["MERGED", "UNKNOWN", "UNKNOWN"], &[][..], &[][..]),
-            ("CLOSED", ["CLOSED", "UNKNOWN", "UNKNOWN"], &[], &[]),
-            ("CONFLICT", ["OPEN", "CONFLICTING", "DIRTY"], &[], &[]),
-            ("FAIL", blocked, &[], &[("python", "fail")]),
-            (
-                "WAITING FOR JANN",
-                blocked,
-                &["needs-jann"],
-                &[("approval", "fail")],
-            ),
-            ("BEHIND", ["OPEN", "MERGEABLE", "BEHIND"], &[], &[]),
-            ("PENDING", blocked, &[], &[("test", "pending")]),
-            ("GREEN", ["OPEN", "MERGEABLE", "CLEAN"], &[], &[]),
-        ] {
-            let (word, lines) = watched(state, labels, buckets)?;
-            assert_eq!(word, expected);
-            assert!(
-                lines[0].starts_with(&format!("pr #7 · {expected}")),
-                "{lines:?}"
-            );
-            seen.push(word);
-        }
-        assert_eq!(seen, STATE_WORDS);
-        Ok(())
-    }
-
-    // AC: MP-00.8
-    #[test]
-    fn a_failed_os_check_is_named_by_workflow_and_job() -> crate::Result<()> {
-        // The OS checks are not required: GitHub calls the pull request unstable, not blocked.
-        let state = ["OPEN", "MERGEABLE", "UNSTABLE"];
-        let (word, lines) = watched(state, &[], &[("windows", "fail"), ("macos", "cancel")])?;
-        assert_eq!(word, "FAIL");
-        assert_eq!(lines.len(), 2, "{lines:?}");
-        assert!(lines[0].starts_with("pr #7 · FAIL platforms / windows · "));
-        assert!(lines[1].starts_with("pr #7 · FAIL platforms / macos · "));
         Ok(())
     }
 

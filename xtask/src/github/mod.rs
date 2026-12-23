@@ -15,7 +15,7 @@ use serde_json::Value;
 use crate::{Error, Result};
 
 pub mod gh_cli;
-mod gh_pr;
+pub(crate) mod gh_pr;
 pub mod settings;
 
 #[cfg(test)]

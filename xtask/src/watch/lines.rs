@@ -22,11 +22,18 @@ pub fn render(pr: u64, event: &Event, digest: &dyn Fn(&CheckState) -> Vec<String
         Event::State(state) => state_lines(pr, state, digest),
         Event::NewFailures(checks) => fail_lines(pr, checks, FIX_ACTION, digest),
         Event::NewHead { short, state } => {
-            if let Kind::Pending { done, all, draft } = &state.kind {
+            if let Kind::Pending {
+                done,
+                all,
+                draft,
+                missing,
+            } = &state.kind
+            {
                 vec![line(
                     pr,
                     &format!(
-                        "PENDING · new head {short} · {done}/{all} checks{}",
+                        "PENDING · new head {short} · {done}/{all} checks{}{}",
+                        missing_hint(missing),
                         draft_hint(*draft)
                     ),
                 )]
@@ -97,14 +104,32 @@ fn state_lines(pr: u64, state: &State, digest: &dyn Fn(&CheckState) -> Vec<Strin
             lines
         }
         Kind::Behind => vec![line(pr, &format!("BEHIND main · {MERGE_MAIN}"))],
-        Kind::Pending { done, all, draft } => vec![line(
+        Kind::Pending {
+            done,
+            all,
+            draft,
+            missing,
+        } => vec![line(
             pr,
-            &format!("PENDING · {done}/{all} checks{}", draft_hint(*draft)),
+            &format!(
+                "PENDING · {done}/{all} checks{}{}",
+                missing_hint(missing),
+                draft_hint(*draft)
+            ),
         )],
         Kind::Green { checks } => vec![line(
             pr,
             &format!("GREEN · all {checks} checks passed · waiting for merge"),
         )],
+    }
+}
+
+/// The required checks GitHub does not know yet.
+fn missing_hint(missing: &[String]) -> String {
+    if missing.is_empty() {
+        String::new()
+    } else {
+        format!(" · not started: {}", missing.join(", "))
     }
 }
 
@@ -316,7 +341,8 @@ mod tests {
             lines(Kind::Pending {
                 done: 2,
                 all: 5,
-                draft: false
+                draft: false,
+                missing: vec![]
             }),
             ["pr #7 · PENDING · 2/5 checks"]
         );
@@ -333,6 +359,7 @@ mod tests {
             done: 3,
             all: 3,
             draft: true,
+            missing: vec![],
         };
         assert_eq!(
             lines(kind.clone()),
@@ -376,6 +403,7 @@ mod tests {
                     done: 0,
                     all: 3,
                     draft: false,
+                    missing: vec![],
                 },
             },
         };
@@ -466,6 +494,7 @@ mod tests {
                 done: 1,
                 all: 2,
                 draft: false,
+                missing: vec![],
             },
             Kind::Green { checks: 2 },
         ];

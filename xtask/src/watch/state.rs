@@ -1,6 +1,8 @@
 //! The state of a snapshot (`docs/specs/phases/P00-foundation-and-gate.md` §5.10): the first rule
 //! that applies.
 
+use std::collections::BTreeSet;
+
 use super::lines::check_name;
 use super::snapshot::Snapshot;
 use crate::github::{Bucket, CheckState, MergeState, Mergeable, PrLifecycle};
@@ -53,6 +55,8 @@ pub enum Kind {
         all: usize,
         /// Whether the pull request is a draft, which stays pending until it is marked ready.
         draft: bool,
+        /// The required checks that have not appeared, by name.
+        missing: Vec<String>,
     },
     /// Everything passed; waiting for the merge.
     Green {
@@ -100,12 +104,18 @@ impl Kind {
 }
 
 /// Classifies `current`. `previous` is the poll before, if any; only its head and check keys are
-/// used, to see whether the set of checks has settled.
+/// used, to see whether the set of checks has settled. `required` are the names of the checks that
+/// `main` requires: a check that never started is not on the pull request, so only this list can
+/// tell that it is missing.
 #[must_use]
-pub fn classify(current: &Snapshot, previous: Option<&Snapshot>) -> State {
+pub fn classify(
+    current: &Snapshot,
+    previous: Option<&Snapshot>,
+    required: &BTreeSet<String>,
+) -> State {
     State {
         head: current.pr.head.clone(),
-        kind: kind_of(current, previous),
+        kind: kind_of(current, previous, required),
     }
 }
 
@@ -119,7 +129,22 @@ fn pr_running(snapshot: &Snapshot) -> Vec<String> {
         .collect()
 }
 
-fn kind_of(current: &Snapshot, previous: Option<&Snapshot>) -> Kind {
+/// The names in `required` that no job of GitHub Actions on the pull request has. A check of
+/// another app does not count: the ruleset takes these checks from GitHub Actions only.
+fn missing_checks(snapshot: &Snapshot, required: &BTreeSet<String>) -> Vec<String> {
+    required
+        .iter()
+        .filter(|name| {
+            !snapshot
+                .checks
+                .iter()
+                .any(|check| check.name == **name && check.is_actions_job())
+        })
+        .cloned()
+        .collect()
+}
+
+fn kind_of(current: &Snapshot, previous: Option<&Snapshot>, required: &BTreeSet<String>) -> Kind {
     let pr = &current.pr;
     match pr.state {
         PrLifecycle::Merged => {
@@ -162,12 +187,19 @@ fn kind_of(current: &Snapshot, previous: Option<&Snapshot>) -> Kind {
     let passed = |c: &CheckState| matches!(c.bucket, Bucket::Pass | Bucket::Skipping);
     let known = pr.mergeable != Mergeable::Unknown;
 
+    let missing = missing_checks(current, required);
+
     if waiting
-        && matches!(pr.merge_state, MergeState::Blocked | MergeState::Behind)
+        // `Unstable` while `main` has no ruleset: then no check is required and none blocks.
+        && matches!(
+            pr.merge_state,
+            MergeState::Blocked | MergeState::Behind | MergeState::Unstable
+        )
         && known
         && others.iter().all(|c| passed(c))
         && approval.is_some_and(|a| a.bucket == Bucket::Fail)
         && stable
+        && missing.is_empty()
     {
         return Kind::WaitingForJann { behind };
     }
@@ -182,6 +214,7 @@ fn kind_of(current: &Snapshot, previous: Option<&Snapshot>) -> Kind {
             MergeState::Clean | MergeState::Unstable | MergeState::HasHooks
         )
         && stable
+        && missing.is_empty()
     {
         return Kind::Green {
             checks: current.checks.len(),
@@ -195,6 +228,7 @@ fn kind_of(current: &Snapshot, previous: Option<&Snapshot>) -> Kind {
             .count(),
         all: current.checks.len(),
         draft: pr.merge_state == MergeState::Draft,
+        missing,
     }
 }
 
@@ -243,7 +277,7 @@ mod tests {
 
     /// The kind of `s` on a poll that follows an identical one.
     fn kind(s: &Snapshot) -> Kind {
-        classify(s, Some(s)).kind
+        classify(s, Some(s), &BTreeSet::new()).kind
     }
 
     fn waiting_checks() -> Vec<CheckState> {
@@ -267,9 +301,12 @@ mod tests {
             &[],
             vec![],
         );
-        assert_eq!(classify(&m, None).kind, Kind::Merged { running: vec![] });
-        assert_eq!(classify(&c, None).kind, Kind::Closed);
-        assert_eq!(classify(&m, None).head, "abc");
+        assert_eq!(
+            classify(&m, None, &BTreeSet::new()).kind,
+            Kind::Merged { running: vec![] }
+        );
+        assert_eq!(classify(&c, None, &BTreeSet::new()).kind, Kind::Closed);
+        assert_eq!(classify(&m, None, &BTreeSet::new()).head, "abc");
     }
 
     // AC: MP-00.8
@@ -376,16 +413,41 @@ mod tests {
 
     // AC: MP-00.8
     #[test]
-    fn waiting_but_unstable_is_pending_not_behind() {
+    fn waiting_while_approval_is_not_required_is_waiting() {
+        // Without a ruleset no check is required: a red `approval` makes the pull request
+        // unstable, not blocked.
         let s = open(MergeState::Unstable, &["needs-jann"], waiting_checks());
-        assert_eq!(
-            kind(&s),
-            Kind::Pending {
-                done: 2,
-                all: 2,
-                draft: false
-            }
-        );
+        assert_eq!(kind(&s), Kind::WaitingForJann { behind: false });
+    }
+
+    // AC: MP-00.8
+    #[test]
+    fn a_required_check_is_there_only_as_a_job_of_that_name() {
+        let required = BTreeSet::from(["python".to_string()]);
+        let link = "https://github.com/o/r/actions/runs/1/job/2";
+        let green = |name: &str, link: &str| {
+            let mut found = check(name, Bucket::Pass);
+            found.link = link.to_string();
+            let s = open(MergeState::Clean, &[], vec![found]);
+            classify(&s, Some(&s), &required).kind
+        };
+        assert_eq!(green("python", link), Kind::Green { checks: 1 });
+        for (name, link) in [
+            ("python", "https://example.test/another-app"),
+            ("platforms / python", link),
+            ("python (windows)", link),
+        ] {
+            assert_eq!(
+                green(name, link),
+                Kind::Pending {
+                    done: 1,
+                    all: 1,
+                    draft: false,
+                    missing: vec!["python".to_string()]
+                },
+                "{name}"
+            );
+        }
     }
 
     // AC: MP-00.8
@@ -410,7 +472,8 @@ mod tests {
             Kind::Pending {
                 done: 1,
                 all: 1,
-                draft: false
+                draft: false,
+                missing: vec![]
             }
         );
     }
@@ -424,7 +487,8 @@ mod tests {
             Kind::Pending {
                 done: 0,
                 all: 0,
-                draft: false
+                draft: false,
+                missing: vec![]
             }
         );
     }
@@ -446,7 +510,8 @@ mod tests {
             Kind::Pending {
                 done: 2,
                 all: 3,
-                draft: false
+                draft: false,
+                missing: vec![]
             }
         );
     }
@@ -460,7 +525,8 @@ mod tests {
             Kind::Pending {
                 done: 1,
                 all: 1,
-                draft: false
+                draft: false,
+                missing: vec![]
             }
         );
     }
@@ -470,14 +536,18 @@ mod tests {
     fn green_needs_one_stable_poll() {
         let s = open(MergeState::Clean, &[], vec![check("a", Bucket::Pass)]);
         assert_eq!(
-            classify(&s, None).kind,
+            classify(&s, None, &BTreeSet::new()).kind,
             Kind::Pending {
                 done: 1,
                 all: 1,
-                draft: false
+                draft: false,
+                missing: vec![]
             }
         );
-        assert_eq!(classify(&s, Some(&s)).kind, Kind::Green { checks: 1 });
+        assert_eq!(
+            classify(&s, Some(&s), &BTreeSet::new()).kind,
+            Kind::Green { checks: 1 }
+        );
     }
 
     // AC: MP-00.8
@@ -490,11 +560,12 @@ mod tests {
             vec![check("a", Bucket::Pass), check("test", Bucket::Pass)],
         );
         assert_eq!(
-            classify(&now, Some(&before)).kind,
+            classify(&now, Some(&before), &BTreeSet::new()).kind,
             Kind::Pending {
                 done: 2,
                 all: 2,
-                draft: false
+                draft: false,
+                missing: vec![]
             }
         );
     }
@@ -506,14 +577,15 @@ mod tests {
         let mut now = before.clone();
         now.pr.head = "def".to_string();
         assert_eq!(
-            classify(&now, Some(&before)).kind,
+            classify(&now, Some(&before), &BTreeSet::new()).kind,
             Kind::Pending {
                 done: 1,
                 all: 1,
-                draft: false
+                draft: false,
+                missing: vec![]
             }
         );
-        assert_eq!(classify(&now, Some(&before)).head, "def");
+        assert_eq!(classify(&now, Some(&before), &BTreeSet::new()).head, "def");
     }
 
     // AC: MP-00.8
@@ -525,7 +597,8 @@ mod tests {
             Kind::Pending {
                 done: 1,
                 all: 1,
-                draft: true
+                draft: true,
+                missing: vec![]
             }
         );
     }
@@ -535,11 +608,12 @@ mod tests {
     fn waiting_conditions_on_the_first_poll_are_pending() {
         let s = open(MergeState::Blocked, &["needs-jann"], waiting_checks());
         assert_eq!(
-            classify(&s, None).kind,
+            classify(&s, None, &BTreeSet::new()).kind,
             Kind::Pending {
                 done: 2,
                 all: 2,
-                draft: false
+                draft: false,
+                missing: vec![]
             }
         );
     }
@@ -559,7 +633,8 @@ mod tests {
             Kind::Pending {
                 done: 2,
                 all: 2,
-                draft: false
+                draft: false,
+                missing: vec![]
             }
         );
     }
@@ -595,7 +670,8 @@ mod tests {
             Kind::Pending {
                 done: 2,
                 all: 2,
-                draft: false
+                draft: false,
+                missing: vec![]
             }
         );
     }
@@ -616,7 +692,8 @@ mod tests {
             Kind::Pending {
                 done: 1,
                 all: 2,
-                draft: false
+                draft: false,
+                missing: vec![]
             }
         );
     }
@@ -636,7 +713,8 @@ mod tests {
             Kind::Pending {
                 done: 1,
                 all: 1,
-                draft: false
+                draft: false,
+                missing: vec![]
             }
         );
     }
@@ -657,6 +735,7 @@ mod tests {
                 done: 0,
                 all: 0,
                 draft: false,
+                missing: vec![],
             },
             Kind::Green { checks: 0 },
         ];

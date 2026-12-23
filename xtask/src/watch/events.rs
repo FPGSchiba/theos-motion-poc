@@ -68,13 +68,15 @@ fn changed(before: &Kind, now: &Kind) -> bool {
                 done: d1,
                 all: a1,
                 draft: r1,
+                missing: m1,
             },
             Kind::Pending {
                 done: d2,
                 all: a2,
                 draft: r2,
+                missing: m2,
             },
-        ) => d1 != d2 || a1 != a2 || r1 != r2,
+        ) => d1 != d2 || a1 != a2 || r1 != r2 || m1 != m2,
         _ => true,
     }
 }
@@ -117,6 +119,7 @@ mod tests {
             done,
             all,
             draft: false,
+            missing: vec![],
         }
     }
 
@@ -172,6 +175,7 @@ mod tests {
                     done: 1,
                     all: 1,
                     draft,
+                    missing: vec![],
                 },
             )
         };

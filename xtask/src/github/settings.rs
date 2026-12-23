@@ -92,6 +92,31 @@ impl Desired {
     }
 }
 
+impl Desired {
+    /// The names of the required status checks, from the rules of type `required_status_checks`.
+    ///
+    /// # Errors
+    ///
+    /// Fails when the ruleset requires no check: an empty list would say that nothing is missing.
+    pub fn required_contexts(&self) -> Result<BTreeSet<String>> {
+        let contexts: BTreeSet<String> = self
+            .rulesets
+            .iter()
+            .filter_map(|ruleset| ruleset["rules"].as_array())
+            .flatten()
+            .filter(|rule| kind(rule) == "required_status_checks")
+            .filter_map(|rule| rule["parameters"]["required_status_checks"].as_array())
+            .flatten()
+            .filter_map(|check| check["context"].as_str())
+            .map(str::to_owned)
+            .collect();
+        if contexts.is_empty() {
+            return Err(config_error(RULESET_FILE, "requires no status check"));
+        }
+        Ok(contexts)
+    }
+}
+
 /// The labels of `gate/repo-settings.toml` of the checkout at `root`, checked as [`Desired::load`]
 /// checks them. `approval` creates its labels from these.
 ///
@@ -880,6 +905,23 @@ mod tests {
             assert!(message.starts_with(expected), "{message}");
             assert!(!message.contains("SECRET"), "{message}");
         }
+        Ok(())
+    }
+
+    // AC: MP-00.8
+    #[test]
+    fn the_required_contexts_are_those_of_the_ruleset_and_never_none() -> TestResult {
+        let contexts = Desired::load(root()?)?.required_contexts()?;
+        assert_eq!(
+            contexts.iter().map(String::as_str).collect::<Vec<_>>(),
+            ["approval", "gate", "pr", "python", "test"]
+        );
+        let dir = copy_of_settings()?;
+        rewrite(dir.path(), RULESET_FILE, |_| {
+            "{\"name\": \"main\", \"rules\": [{\"type\": \"deletion\"}]}".to_owned()
+        })?;
+        let message = message_of(Desired::load(dir.path())?.required_contexts())?;
+        assert_eq!(message, "requires no status check");
         Ok(())
     }
 

@@ -10,6 +10,9 @@
 
 /// The most lines the digest returns.
 pub const MAX_LINES: usize = 10;
+/// The most findings of ruff among them: ruff runs before pytest, and the failed tests and the
+/// gate's own row have to fit as well.
+const MAX_RUFF_FINDINGS: usize = 5;
 /// The most characters of one digest line.
 pub const MAX_CHARS: usize = 200;
 
@@ -35,6 +38,7 @@ pub fn digest(log: &str) -> Vec<String> {
     let clean: Vec<String> = log.lines().map(plain).collect();
     let texts: Vec<&str> = clean.iter().map(|line| text_of(line)).collect();
     let mut found: Vec<String> = Vec::new();
+    let mut ruff_findings = 0;
     for (at, text) in texts.iter().enumerate() {
         let mut keep = |line: &str| {
             let line = cut(line.trim_start());
@@ -53,7 +57,10 @@ pub fn digest(log: &str) -> Vec<String> {
         } else if let Some(place) = texts.get(at + 1).and_then(|next| ruff_place(next))
             && !text.trim().is_empty()
         {
-            keep(&format!("{text} {place}"));
+            if ruff_findings < MAX_RUFF_FINDINGS {
+                ruff_findings += 1;
+                keep(&format!("{text} {place}"));
+            }
         } else if text.contains("panicked at") {
             keep(text);
             if let Some(next) = texts.get(at + 1).filter(|next| !next.trim().is_empty()) {
@@ -87,11 +94,14 @@ fn is_pytest_failure(text: &str) -> bool {
     summary || import
 }
 
-/// The place in a line `--> <file>.py:<line>:<column>`, which ruff prints under the line that says
-/// what it found. Rust's places are left out: their `error` line is kept already.
+/// The place in a line `--> <file>:<line>:<column>`, which ruff prints under the line that says what
+/// it found, for the files ruff reads: Python, stubs and TOML. Rust's places are left out: their `error` line is kept already.
 fn ruff_place(line: &str) -> Option<&str> {
     let line = line.trim();
-    (line.starts_with("--> ") && line.contains(".py:")).then_some(line)
+    let read_by_ruff = [".py:", ".pyi:", ".toml:"]
+        .iter()
+        .any(|ending| line.contains(ending));
+    (line.starts_with("--> ") && read_by_ruff).then_some(line)
 }
 
 /// Text from outside as one line: ANSI colours removed, every control character (newline, tab,
@@ -207,20 +217,50 @@ mod tests {
     // AC: MP-00.8
     #[test]
     fn a_python_failure_gives_the_ruff_findings_and_the_failed_test() {
-        let found = digest(PYTHON);
         assert_eq!(
-            found[..4],
+            digest(PYTHON),
             [
                 "unformatted: File would be reformatted --> tests/test_format.py:5:16",
                 "F401 [*] `os` imported but unused --> tests/test_lint.py:3:8",
                 "FAILED tests/test_sum.py::test_sum - assert 3 == 4",
                 "FAIL  python",
+                "##[error]`uv run --locked ruff format --check` failed; its output is above",
+                "##[error]`uv run --locked ruff check` failed; its output is above",
+                "##[error]`uv run --locked pytest -o addopts= --strict-markers --strict-config` \
+                 failed; its output is above",
+                "##[error]Process completed with exit code 1.",
             ]
         );
-        assert!(
-            found[4..].iter().all(|l| l.starts_with("##[error]")),
-            "{found:?}"
+    }
+
+    // AC: MP-00.8
+    #[test]
+    fn many_ruff_findings_leave_room_for_the_failed_test_and_the_check() {
+        let mut log = String::new();
+        for n in 1..=12 {
+            log.push_str(&line("F401 [*] `os` imported but unused"));
+            log.push_str(&line(&format!(" --> tests/test_x.py:{n}:8")));
+        }
+        log.push_str(&line("FAILED tests/test_sum.py::test_sum - assert 3 == 4"));
+        log.push_str(&line("FAIL  python"));
+        let found = digest(&log);
+        assert_eq!(found.len(), MAX_RUFF_FINDINGS + 2, "{found:?}");
+        assert_eq!(
+            found[MAX_RUFF_FINDINGS..],
+            [
+                "FAILED tests/test_sum.py::test_sum - assert 3 == 4",
+                "FAIL  python"
+            ]
         );
+    }
+
+    // AC: MP-00.8
+    #[test]
+    fn ruff_findings_in_stubs_and_toml_files_are_kept() {
+        for place in ["--> tests/x.pyi:1:1", "--> pyproject.toml:3:1"] {
+            let log = format!("{}{}", line("RUF200 Failed to parse"), line(place));
+            assert_eq!(digest(&log), [format!("RUF200 Failed to parse {place}")]);
+        }
     }
 
     // AC: MP-00.8

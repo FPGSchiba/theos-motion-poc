@@ -26,7 +26,7 @@ use xtask::checks::{
 use xtask::gate;
 use xtask::git::Git;
 use xtask::github::gh_cli::GhCli;
-use xtask::github::settings;
+use xtask::github::settings::{self, Desired};
 use xtask::verdict::{Check, Verdict};
 use xtask::view::Shared;
 use xtask::{Error, ci, needs, report, tools, watch};
@@ -351,6 +351,11 @@ fn run(cli: &Cli) -> anyhow::Result<bool> {
 
 /// `pr-watch`: resolves the pull request, then polls it until it ends. Says whether it ended.
 fn run_pr_watch(root: &Path, args: &PrWatchArgs, out: &mut dyn Write) -> anyhow::Result<bool> {
+    // Read first, so that a checkout without the list fails before GitHub is asked.
+    let required = match Desired::load(root).and_then(|desired| desired.required_contexts()) {
+        Ok(required) => required,
+        Err(error) => return cannot_watch(out, &error),
+    };
     let github = match GhCli::for_checkout(root, None) {
         Ok(github) => github,
         Err(error) => return cannot_watch(out, &error),
@@ -377,6 +382,7 @@ fn run_pr_watch(root: &Path, args: &PrWatchArgs, out: &mut dyn Write) -> anyhow:
             &mut conflicts,
             &mut watch::RealSleeper,
             &options,
+            &required,
             out,
         )?
     };

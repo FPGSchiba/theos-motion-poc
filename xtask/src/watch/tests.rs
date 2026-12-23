@@ -1,11 +1,17 @@
 //! Loop tests: a scripted GitHub, a sleeper that never waits and a conflict finder that counts.
 
+use std::collections::BTreeSet;
+use std::path::Path;
 use std::time::Duration;
+
+use serde_json::json;
 
 use super::*;
 use crate::Error;
 use crate::git::testing::{TestResult, commit, git, init_repo};
 use crate::github::fake::{Call, FakeGitHub, Poll};
+use crate::github::gh_pr::{Reply, read_checks, read_pr_state};
+use crate::github::settings::Desired;
 use crate::github::{Bucket, CheckState, MergeState, Mergeable, PrLifecycle, PrState};
 
 struct CountingSleeper(Vec<Duration>);
@@ -122,7 +128,14 @@ fn run_with(github: FakeGitHub, mut finder: FakeConflicts) -> TestResult<Run> {
         pr: 7,
         interval: Duration::from_secs(30),
     };
-    let outcome = watch(&github, &mut finder, &mut sleeper, &options, &mut out)?;
+    let outcome = watch(
+        &github,
+        &mut finder,
+        &mut sleeper,
+        &options,
+        &BTreeSet::new(),
+        &mut out,
+    )?;
     assert!(
         sleeper.0.iter().all(|d| *d == Duration::from_secs(30)),
         "{:?}",
@@ -763,5 +776,133 @@ fn after_merge_retries_github_errors() -> TestResult {
             "pr #7 · AFTER MERGE · all 3 checks passed",
         ]
     );
+    Ok(())
+}
+
+/// The bucket that [`watched`] reads as: the check is not on the pull request.
+const ABSENT: &str = "absent";
+
+/// The state word and the lines of the watch for two polls in a row that got the same built
+/// answers of `gh`: a pull request in `state` with `labels`, and the checks of this repository,
+/// all passed but for those in `buckets`. The required checks are those of the ruleset.
+fn watched(
+    state: [&str; 3],
+    labels: &[&str],
+    buckets: &[(&str, &str)],
+) -> TestResult<(&'static str, Vec<String>)> {
+    let reply = |answer: serde_json::Value| Reply {
+        code: Some(0),
+        stdout: answer.to_string(),
+        stderr: String::new(),
+    };
+    let [state, mergeable, merge_state] = state;
+    let labels: Vec<_> = labels.iter().map(|name| json!({"name": name})).collect();
+    let view = json!({
+        "state": state,
+        "mergeable": mergeable,
+        "mergeStateStatus": merge_state,
+        "headRefOid": "eeed382b49e58347c16506be6e6fee64a16af8a6",
+        "labels": labels,
+    });
+    let checks: Vec<_> = [
+        ("ci", "gate"),
+        ("ci", "test"),
+        ("ci", "python"),
+        ("pr", "pr"),
+        ("approval", "approval"),
+        ("platforms", "windows"),
+        ("platforms", "macos"),
+    ]
+    .iter()
+    .map(|(workflow, name)| {
+        let bucket = buckets.iter().find(|(check, _)| check == name);
+        json!({
+            "workflow": workflow,
+            "name": name,
+            "bucket": bucket.map_or("pass", |(_, bucket)| bucket),
+            "link": "https://github.com/o/r/actions/runs/1/job/2",
+        })
+    })
+    .filter(|check| check["bucket"] != ABSENT)
+    .collect();
+    let snapshot = Snapshot {
+        pr: read_pr_state(&reply(view), 7)?,
+        checks: read_checks(&reply(json!(checks)), 7)?,
+    };
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .ok_or("xtask has no parent folder")?;
+    let required = Desired::load(root)?.required_contexts()?;
+    let state = classify(&snapshot, Some(&snapshot), &required);
+    let word = state.kind.word();
+    Ok((
+        word,
+        render(7, &events::Event::State(state), &|_| Vec::new()),
+    ))
+}
+
+// AC: MP-00.8
+#[test]
+fn an_answer_of_gh_for_every_state() -> TestResult {
+    let blocked = ["OPEN", "MERGEABLE", "BLOCKED"];
+    let unstable = ["OPEN", "MERGEABLE", "UNSTABLE"];
+    let red_approval = &[("approval", "fail")][..];
+    let mut seen = BTreeSet::new();
+    for (expected, state, labels, buckets) in [
+        ("MERGED", ["MERGED", "UNKNOWN", "UNKNOWN"], &[][..], &[][..]),
+        ("CLOSED", ["CLOSED", "UNKNOWN", "UNKNOWN"], &[], &[]),
+        ("CONFLICT", ["OPEN", "CONFLICTING", "DIRTY"], &[], &[]),
+        ("FAIL", blocked, &[], &[("python", "fail")]),
+        ("WAITING FOR JANN", blocked, &["needs-jann"], red_approval),
+        // While `main` has no ruleset, no check is required and none blocks.
+        ("WAITING FOR JANN", unstable, &["needs-jann"], red_approval),
+        ("BEHIND", ["OPEN", "MERGEABLE", "BEHIND"], &[], &[]),
+        ("PENDING", blocked, &[], &[("test", "pending")]),
+        ("GREEN", ["OPEN", "MERGEABLE", "CLEAN"], &[], &[]),
+    ] {
+        let (word, lines) = watched(state, labels, buckets)?;
+        assert_eq!(word, expected, "{state:?}");
+        assert!(
+            lines[0].starts_with(&format!("pr #7 · {expected}")),
+            "{lines:?}"
+        );
+        seen.insert(word);
+    }
+    assert_eq!(seen, state::STATE_WORDS.into_iter().collect());
+    Ok(())
+}
+
+// AC: MP-00.8
+#[test]
+fn neither_green_nor_waiting_while_a_required_check_is_absent() -> TestResult {
+    let absent = ("python", ABSENT);
+    let needs_jann = &["needs-jann"][..];
+    let waiting = &[absent, ("approval", "fail")][..];
+    for (state, labels, buckets) in [
+        ("CLEAN", &[][..], &[absent][..]),
+        ("BLOCKED", needs_jann, waiting),
+        ("BEHIND", needs_jann, waiting),
+        ("UNSTABLE", needs_jann, waiting),
+    ] {
+        let (_, lines) = watched(["OPEN", "MERGEABLE", state], labels, buckets)?;
+        assert_eq!(
+            lines,
+            ["pr #7 · PENDING · 6/6 checks · not started: python"],
+            "{state}"
+        );
+    }
+    Ok(())
+}
+
+// AC: MP-00.8
+#[test]
+fn a_failed_os_check_is_named_by_workflow_and_job() -> TestResult {
+    // The OS checks are not required: GitHub calls the pull request unstable, not blocked.
+    let state = ["OPEN", "MERGEABLE", "UNSTABLE"];
+    let (word, lines) = watched(state, &[], &[("windows", "fail"), ("macos", "cancel")])?;
+    assert_eq!(word, "FAIL");
+    assert_eq!(lines.len(), 2, "{lines:?}");
+    assert!(lines[0].starts_with("pr #7 · FAIL platforms / windows · "));
+    assert!(lines[1].starts_with("pr #7 · FAIL platforms / macos · "));
     Ok(())
 }

@@ -18,7 +18,7 @@ pub mod state;
 mod tests;
 
 use std::cell::RefCell;
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::io::Write;
 use std::path::PathBuf;
 use std::time::Duration;
@@ -86,7 +86,8 @@ pub const ERRORS_BEFORE_REPORT: u32 = 5;
 /// Polls the pull request until it is merged or closed, writing one flushed line per event.
 ///
 /// A missing pull request ends the watch at once; any other GitHub error is retried at the next
-/// poll and reported once after [`ERRORS_BEFORE_REPORT`] in a row.
+/// poll and reported once after [`ERRORS_BEFORE_REPORT`] in a row. `required` are the checks that
+/// have to be there before the pull request is `GREEN` or `WAITING FOR JANN`.
 ///
 /// # Errors
 ///
@@ -96,6 +97,7 @@ pub fn watch(
     conflicts: &mut dyn ConflictFinder,
     sleeper: &mut dyn Sleeper,
     options: &Options,
+    required: &BTreeSet<String>,
     out: &mut dyn Write,
 ) -> Result<Outcome> {
     let pr = options.pr;
@@ -106,7 +108,7 @@ pub fn watch(
     loop {
         match retries.poll(github, pr, out)? {
             Step::Snapshot(snapshot) => {
-                let mut state = classify(&snapshot, previous.as_ref());
+                let mut state = classify(&snapshot, previous.as_ref(), required);
                 let known_head = previous_state
                     .as_ref()
                     .filter(|s| matches!(s.kind, Kind::Conflict { .. }))

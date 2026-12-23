@@ -157,6 +157,19 @@ fn an_interval_below_ten_seconds_is_refused() -> TestResult {
     Ok(())
 }
 
+// AC: MP-00.8
+#[test]
+fn a_watch_that_cannot_read_the_required_checks_fails() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let root = dir.path().to_str().ok_or("temporary path is not UTF-8")?;
+    let output = xtask_without_programs(&["--root", root, "pr-watch", "7"])?;
+    assert_eq!(output.status.code(), Some(1));
+    let stdout = String::from_utf8(output.stdout)?;
+    assert!(stdout.starts_with("cannot watch: "), "{stdout}");
+    assert!(stdout.contains("ruleset-main.json"), "{stdout}");
+    Ok(())
+}
+
 /// Runs xtask with a `PATH` on which neither uv nor git is found.
 fn xtask_without_programs(args: &[&str]) -> TestResult<Output> {
     let empty = tempfile::tempdir()?;
