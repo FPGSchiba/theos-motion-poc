@@ -5,7 +5,8 @@
 //! `gh run view --log-failed` shape `<job>\t<step>\t<timestamp> <text>` is read too.) The filter
 //! keeps, in order: the rows of the gate's verdict table that say `FAIL`, nextest's `FAIL [`
 //! lines with their `panicked at` line and the line after it, cargo's `error[` and `error:`
-//! lines, and `##[error]` lines.
+//! lines, each finding of ruff with its place, pytest's `FAILED` and `ERROR` summary lines and the
+//! reason a test file could not be imported, and `##[error]` lines.
 
 /// The most lines the digest returns.
 pub const MAX_LINES: usize = 10;
@@ -23,6 +24,9 @@ const BOM: char = '\u{feff}';
 
 /// The gate prints one row per check, `FAIL` and the check's name, at the start of the line.
 const GATE_FAIL_ROW: &str = "FAIL  ";
+
+/// What Python calls the errors that stop a test file from being imported.
+const IMPORT_ERRORS: [&str; 3] = ["ImportError", "ModuleNotFoundError", "SyntaxError"];
 
 /// Picks the failure lines of a job log: at most [`MAX_LINES`], each cut to [`MAX_CHARS`]
 /// characters, without repeats, in the order of the log.
@@ -43,8 +47,13 @@ pub fn digest(log: &str) -> Vec<String> {
             || text.starts_with("error[")
             || text.starts_with("error:")
             || text.contains("##[error]")
+            || is_pytest_failure(text)
         {
             keep(text);
+        } else if let Some(place) = texts.get(at + 1).and_then(|next| ruff_place(next))
+            && !text.trim().is_empty()
+        {
+            keep(&format!("{text} {place}"));
         } else if text.contains("panicked at") {
             keep(text);
             if let Some(next) = texts.get(at + 1).filter(|next| !next.trim().is_empty()) {
@@ -62,11 +71,27 @@ pub fn digest(log: &str) -> Vec<String> {
     found
 }
 
-/// A line of text from GitHub as one clean line (see [`single_line`]), at most [`MAX_CHARS`]
-/// characters.
-#[must_use]
-pub fn clean_line(line: &str) -> String {
-    cut(&single_line(line))
+/// Whether a line says which test failed, or why a test file could not be imported: a line of
+/// pytest's short summary (`FAILED tests/test_x.py::test_y - …`, `ERROR tests/test_x.py`), or the
+/// `E` line of an import that failed, which the summary leaves out.
+fn is_pytest_failure(text: &str) -> bool {
+    let summary = ["FAILED ", "ERROR "]
+        .iter()
+        .filter_map(|word| text.strip_prefix(word))
+        .any(|test| test.contains(".py"));
+    let import = text.strip_prefix("E ").is_some_and(|reason| {
+        IMPORT_ERRORS
+            .iter()
+            .any(|error| reason.trim_start().starts_with(error))
+    });
+    summary || import
+}
+
+/// The place in a line `--> <file>.py:<line>:<column>`, which ruff prints under the line that says
+/// what it found. Rust's places are left out: their `error` line is kept already.
+fn ruff_place(line: &str) -> Option<&str> {
+    let line = line.trim();
+    (line.starts_with("--> ") && line.contains(".py:")).then_some(line)
 }
 
 /// Text from outside as one line: ANSI colours removed, every control character (newline, tab,
@@ -130,6 +155,7 @@ mod tests {
     const GATE: &str = include_str!("../../tests/fixtures/pr-watch/log-gate-fail.txt");
     const NEXTEST: &str = include_str!("../../tests/fixtures/pr-watch/log-nextest-fail.txt");
     const CARGO: &str = include_str!("../../tests/fixtures/pr-watch/log-cargo-error.txt");
+    const PYTHON: &str = include_str!("../../tests/fixtures/pr-watch/log-python-fail.txt");
 
     const API: &str = include_str!("../../tests/fixtures/pr-watch/log-api-job.txt");
 
@@ -176,6 +202,45 @@ mod tests {
                 .any(|l| l.starts_with("error: could not compile"))
         );
         assert!(!found.iter().any(|l| l.contains("Checking")), "{found:?}");
+    }
+
+    // AC: MP-00.8
+    #[test]
+    fn a_python_failure_gives_the_ruff_findings_and_the_failed_test() {
+        let found = digest(PYTHON);
+        assert_eq!(
+            found[..4],
+            [
+                "unformatted: File would be reformatted --> tests/test_format.py:5:16",
+                "F401 [*] `os` imported but unused --> tests/test_lint.py:3:8",
+                "FAILED tests/test_sum.py::test_sum - assert 3 == 4",
+                "FAIL  python",
+            ]
+        );
+        assert!(
+            found[4..].iter().all(|l| l.starts_with("##[error]")),
+            "{found:?}"
+        );
+    }
+
+    // AC: MP-00.8
+    #[test]
+    fn a_python_test_file_that_does_not_import_gives_the_reason() {
+        let log = [
+            "E   ModuleNotFoundError: No module named 'nope'",
+            "=========================== short test summary info ============================",
+            "ERROR tests/test_broken.py",
+            "E       assert 3 == 4",
+        ]
+        .map(line)
+        .concat();
+        assert_eq!(
+            digest(&log),
+            [
+                "E   ModuleNotFoundError: No module named 'nope'",
+                "ERROR tests/test_broken.py"
+            ]
+        );
     }
 
     // AC: MP-00.8

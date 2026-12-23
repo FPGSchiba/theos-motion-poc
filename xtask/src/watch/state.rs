@@ -1,4 +1,5 @@
-//! The state of a snapshot (`docs/specs/phases/P00-foundation-and-gate.md` §5.10): the first rule that applies.
+//! The state of a snapshot (`docs/specs/phases/P00-foundation-and-gate.md` §5.10): the first rule
+//! that applies.
 
 use super::lines::check_name;
 use super::snapshot::Snapshot;
@@ -208,7 +209,6 @@ mod tests {
             workflow: "ci".to_string(),
             bucket,
             link: format!("https://example.test/{name}"),
-            description: String::new(),
         }
     }
 
@@ -310,20 +310,17 @@ mod tests {
 
     // AC: MP-00.8
     #[test]
-    fn a_failed_commit_status_is_a_fail() {
-        let status = CheckState {
-            name: "platforms result / windows".to_string(),
-            workflow: String::new(),
-            bucket: Bucket::Fail,
-            link: "https://example.test/run".to_string(),
-            description: "gate failed".to_string(),
-        };
-        let s = open(MergeState::Unstable, &[], vec![status]);
-        let Kind::Fail { failed, .. } = kind(&s) else {
-            panic!("not a fail");
-        };
-        assert_eq!(failed[0].name, "platforms result / windows");
-        assert_eq!(failed[0].description, "gate failed");
+    fn a_failed_check_that_is_not_required_is_a_fail() {
+        let mut os = check("windows", Bucket::Fail);
+        os.workflow = "platforms".to_string();
+        let s = open(MergeState::Unstable, &[], vec![os.clone()]);
+        assert_eq!(
+            kind(&s),
+            Kind::Fail {
+                failed: vec![os],
+                behind: Behind::No
+            }
+        );
     }
 
     // AC: MP-00.8

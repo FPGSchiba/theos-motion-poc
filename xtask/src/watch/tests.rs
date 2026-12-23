@@ -89,7 +89,6 @@ fn check(workflow: &str, name: &str, bucket: Bucket) -> CheckState {
         workflow: workflow.to_string(),
         bucket,
         link: format!("https://github.com/o/r/actions/runs/1/job/{}", name.len()),
-        description: String::new(),
     }
 }
 
@@ -438,23 +437,6 @@ fn a_log_that_failed_to_read_is_read_again_later() -> TestResult {
 
 // AC: MP-00.8
 #[test]
-fn a_status_description_is_cleaned() -> TestResult {
-    let mut status = check("", "platforms", Bucket::Fail);
-    status.link = "https://example.test/status".to_string();
-    status.description = "windows
-failed\u{1b}[31m red"
-        .to_string();
-    let got = run(vec![
-        Poll::Ok(open(MergeState::Blocked, "a"), vec![status]),
-        ended(PrLifecycle::Merged),
-    ])?;
-    assert_eq!(got.lines.len(), 3, "{:?}", got.lines);
-    assert_eq!(got.lines[1], "    windows failed red");
-    Ok(())
-}
-
-// AC: MP-00.8
-#[test]
 fn a_failed_job_log_is_read_once_per_job() -> TestResult {
     let failing = check("ci", "test", Bucket::Fail);
     let link = failing.link.clone();
@@ -502,15 +484,20 @@ fn a_log_that_cannot_be_read_says_so() -> TestResult {
 
 // AC: MP-00.8
 #[test]
-fn a_check_that_is_not_a_job_shows_its_description() -> TestResult {
-    let mut status = check("", "platforms", Bucket::Fail);
-    status.link = "https://example.test/status".to_string();
-    status.description = "windows failed".to_string();
+fn a_check_that_is_not_a_job_has_no_log_to_read() -> TestResult {
+    let mut guard = check("", "GitGuardian Security Checks", Bucket::Fail);
+    guard.link = "https://dashboard.gitguardian.com".to_string();
     let got = run(vec![
-        Poll::Ok(open(MergeState::Blocked, "a"), vec![status]),
+        Poll::Ok(open(MergeState::Blocked, "a"), vec![guard]),
         ended(PrLifecycle::Merged),
     ])?;
-    assert_eq!(got.lines[1], "    windows failed");
+    assert_eq!(
+        got.lines,
+        [
+            "pr #7 · FAIL GitGuardian Security Checks · https://dashboard.gitguardian.com · fix, check locally, push",
+            "pr #7 · MERGED · stop watching; clean up the worktree",
+        ]
+    );
     assert!(
         got.github
             .calls()
@@ -694,18 +681,16 @@ fn three(a: Bucket, b: Bucket, c: Bucket) -> Vec<CheckState> {
 
 #[test]
 fn a_merge_with_running_checks_names_them_and_the_follow_up() -> TestResult {
-    let mut status = check("platforms result", "macos", Bucket::Pending);
-    status.link = "https://example.test/status".to_string();
     let got = run(vec![merged_with(vec![
         check("platforms", "windows", Bucket::Pending),
-        status,
+        check("platforms", "macos", Bucket::Pending),
         check("ci", "gate", Bucket::Pass),
     ])])?;
     assert_eq!(got.outcome, Outcome::Ended);
     assert_eq!(
         got.lines,
         [
-            "pr #7 · MERGED · still running: platforms / windows, platforms result / macos · watch them: cargo xtask pr-watch 7 --after-merge"
+            "pr #7 · MERGED · still running: platforms / windows, platforms / macos · watch them: cargo xtask pr-watch 7 --after-merge"
         ]
     );
     Ok(())

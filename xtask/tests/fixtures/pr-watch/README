@@ -1,0 +1,12 @@
+Fixtures for the tests of `cargo xtask pr-watch`.
+
+Recordings of the repository theos-editor, where this xtask comes from (its crates, checks and
+criteria appear in them; none of that exists here):
+
+- pr-view-96.json, pr-checks-96.json, pr-checks-100.json: answers of `gh pr view` and `gh pr checks`
+- log-gate-fail.txt, log-cargo-error.txt, log-nextest-fail.txt: parts of `gh run view --log-failed`
+- log-api-job.txt: part of a job log from the API
+
+Synthetic:
+
+- log-python-fail.txt: a failed `python` job, in the shape of a job log from the API

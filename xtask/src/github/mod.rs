@@ -122,7 +122,7 @@ pub struct PrState {
 /// One check of a pull request.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct CheckState {
-    /// The name of the job or status, such as `gate`.
+    /// The name of the job, such as `gate`.
     pub name: String,
     /// The workflow it belongs to; empty for a check that is not a workflow, such as `GitGuardian`.
     pub workflow: String,
@@ -130,8 +130,6 @@ pub struct CheckState {
     pub bucket: Bucket,
     /// Where to read it.
     pub link: String,
-    /// GitHub's short description of it; often empty.
-    pub description: String,
 }
 
 impl CheckState {

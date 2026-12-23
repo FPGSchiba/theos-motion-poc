@@ -187,7 +187,6 @@ mod tests {
             workflow: workflow.to_string(),
             bucket: Bucket::Fail,
             link: format!("https://example.test/{name}"),
-            description: String::new(),
         }
     }
 
@@ -409,12 +408,12 @@ mod tests {
     fn a_merge_with_running_checks_names_them_and_the_follow_up() {
         let running = vec![
             "platforms / windows".to_string(),
-            "platforms result / macos".to_string(),
+            "platforms / macos".to_string(),
         ];
         assert_eq!(
             lines(Kind::Merged { running }),
             [
-                "pr #7 · MERGED · still running: platforms / windows, platforms result / macos · watch them: cargo xtask pr-watch 7 --after-merge"
+                "pr #7 · MERGED · still running: platforms / windows, platforms / macos · watch them: cargo xtask pr-watch 7 --after-merge"
             ]
         );
     }

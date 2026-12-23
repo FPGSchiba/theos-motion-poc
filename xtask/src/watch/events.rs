@@ -1,5 +1,5 @@
-//! The events between two polls (`docs/specs/phases/P00-foundation-and-gate.md` §5.10): a pure diff of two
-//! states. No event means nothing is printed.
+//! The events between two polls (`docs/specs/phases/P00-foundation-and-gate.md` §5.10): a pure
+//! diff of two states. No event means nothing is printed.
 
 use super::state::{Kind, State};
 use crate::github::CheckState;
@@ -102,7 +102,6 @@ mod tests {
             workflow: "ci".to_string(),
             bucket: Bucket::Fail,
             link: String::new(),
-            description: String::new(),
         }
     }
 

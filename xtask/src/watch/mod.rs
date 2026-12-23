@@ -26,7 +26,7 @@ use std::time::Duration;
 use crate::git::Git;
 use crate::github::{CheckState, PullRequests};
 use crate::{Error, Result};
-use digest::{clean_line, digest, single_line};
+use digest::{digest, single_line};
 use events::events;
 use lines::{github_error, render};
 use snapshot::Snapshot;
@@ -247,7 +247,8 @@ pub fn write_line(out: &mut dyn Write, line: &str) -> Result<()> {
 }
 
 /// The digest lines of failed checks, read once per job link. Only a log that was read is kept; a
-/// log that could not be read is tried again the next time the check is shown.
+/// log that could not be read is tried again the next time the check is shown. A check that is
+/// not a job, such as `GitGuardian`, has no log and no lines.
 struct DigestCache<'a> {
     github: &'a dyn PullRequests,
     logs: RefCell<HashMap<String, Vec<String>>>,
@@ -263,12 +264,7 @@ impl<'a> DigestCache<'a> {
 
     fn lines(&self, check: &CheckState) -> Vec<String> {
         if !check.is_actions_job() {
-            let description = clean_line(&check.description);
-            return if description.is_empty() {
-                Vec::new()
-            } else {
-                vec![description]
-            };
+            return Vec::new();
         }
         if let Some(lines) = self.logs.borrow().get(&check.link) {
             return lines.clone();

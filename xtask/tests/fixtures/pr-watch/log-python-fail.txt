@@ -1,0 +1,56 @@
+2026-12-23T10:00:00.0000000Z # Synthetic fixture: the log of a failed `python` job, put together from the output of ruff and pytest.
+2026-12-23T10:00:00.1000000Z ##[group]Run cargo xtask gate --only python
+2026-12-23T10:00:00.2000000Z ==> python
+2026-12-23T10:00:00.3000000Z unformatted: File would be reformatted
+2026-12-23T10:00:00.4000000Z  --> tests/test_format.py:5:16
+2026-12-23T10:00:00.5000000Z   |
+2026-12-23T10:00:00.6000000Z 4 | def test_sum() -> None:
+2026-12-23T10:00:00.7000000Z   -     assert sum( [1, 2] ) == 3
+2026-12-23T10:00:00.8000000Z 5 +     assert sum([1, 2]) == 3
+2026-12-23T10:00:00.9000000Z   |
+2026-12-23T10:00:01.0000000Z 
+2026-12-23T10:00:01.1000000Z 1 file would be reformatted, 3 files already formatted
+2026-12-23T10:00:01.2000000Z F401 [*] `os` imported but unused
+2026-12-23T10:00:01.3000000Z  --> tests/test_lint.py:3:8
+2026-12-23T10:00:01.4000000Z   |
+2026-12-23T10:00:01.5000000Z 1 | """An unused import."""
+2026-12-23T10:00:01.6000000Z 2 |
+2026-12-23T10:00:01.7000000Z 3 | import os
+2026-12-23T10:00:01.8000000Z   |        ^^
+2026-12-23T10:00:01.9000000Z help: Remove unused import: `os`
+2026-12-23T10:00:02.0000000Z   |
+2026-12-23T10:00:02.1000000Z 
+2026-12-23T10:00:02.2000000Z Found 1 error.
+2026-12-23T10:00:02.3000000Z [*] 1 fixable with `--fix`.
+2026-12-23T10:00:02.4000000Z ============================= test session starts ==============================
+2026-12-23T10:00:02.5000000Z platform linux -- Python 3.14.4, pytest-9.2.0, pluggy-1.7.0
+2026-12-23T10:00:02.6000000Z configfile: pyproject.toml
+2026-12-23T10:00:02.7000000Z testpaths: tests
+2026-12-23T10:00:02.8000000Z collected 4 items
+2026-12-23T10:00:02.9000000Z 
+2026-12-23T10:00:03.0000000Z tests/test_format.py .                                                   [ 25%]
+2026-12-23T10:00:03.1000000Z tests/test_sum.py F.                                                     [ 75%]
+2026-12-23T10:00:03.2000000Z tests/test_lint.py .                                                     [100%]
+2026-12-23T10:00:03.3000000Z 
+2026-12-23T10:00:03.4000000Z =================================== FAILURES ===================================
+2026-12-23T10:00:03.5000000Z ___________________________________ test_sum ___________________________________
+2026-12-23T10:00:03.6000000Z 
+2026-12-23T10:00:03.7000000Z     def test_sum() -> None:
+2026-12-23T10:00:03.8000000Z >       assert sum([1, 2]) == 4
+2026-12-23T10:00:03.9000000Z E       assert 3 == 4
+2026-12-23T10:00:04.0000000Z E        +  where 3 = sum([1, 2])
+2026-12-23T10:00:04.1000000Z 
+2026-12-23T10:00:04.2000000Z tests/test_sum.py:5: AssertionError
+2026-12-23T10:00:04.3000000Z =========================== short test summary info ============================
+2026-12-23T10:00:04.4000000Z FAILED tests/test_sum.py::test_sum - assert 3 == 4
+2026-12-23T10:00:04.5000000Z  +  where 3 = sum([1, 2])
+2026-12-23T10:00:04.6000000Z ========================= 1 failed, 3 passed in 0.02s ==========================
+2026-12-23T10:00:04.7000000Z ==> gate
+2026-12-23T10:00:04.8000000Z FAIL  python
+2026-12-23T10:00:04.9000000Z   - `uv run --locked ruff format --check` failed; its output is above
+2026-12-23T10:00:05.0000000Z   - `uv run --locked ruff check` failed; its output is above
+2026-12-23T10:00:05.1000000Z   - `uv run --locked pytest -o addopts= --strict-markers --strict-config` failed; its output is above
+2026-12-23T10:00:05.2000000Z ##[error]`uv run --locked ruff format --check` failed; its output is above
+2026-12-23T10:00:05.3000000Z ##[error]`uv run --locked ruff check` failed; its output is above
+2026-12-23T10:00:05.4000000Z ##[error]`uv run --locked pytest -o addopts= --strict-markers --strict-config` failed; its output is above
+2026-12-23T10:00:05.5000000Z ##[error]Process completed with exit code 1.

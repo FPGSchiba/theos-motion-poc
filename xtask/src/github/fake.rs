@@ -451,7 +451,6 @@ mod tests {
             workflow: "ci".to_owned(),
             bucket: Bucket::Pending,
             link: String::new(),
-            description: String::new(),
         };
         let gh = FakeGitHub::new()
             .with_polls(vec![
