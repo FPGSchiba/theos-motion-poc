@@ -252,7 +252,7 @@ not list.
 |---|---|---|
 | MP-00.1 | workflow tests: Linux jobs on every PR, both OS jobs for code | the P00 PR's own runs |
 | MP-00.2 | every row of `docs/gate.md` §1, except `results`, runs in the job it names; those jobs are the ruleset's; the settings match §6 | `github check` after step 2 of §5.9 |
-| MP-00.3 | every CI job runs the gate runner; selections cover every check once | the gate on Windows and in CI on the same commit |
+| MP-00.3 | every CI job runs the gate runner; selections cover every check once | the `windows` job of the P00 PR; see §6.1 |
 | MP-00.4 | the approval decision table against a fake GitHub | the P00 PR: red, then green after the label |
 | MP-00.5 | fixtures in Rust and Python: missing tag, unknown id, tag that does not count | |
 | MP-00.6 | tables of good and bad descriptions, titles and commits | |
@@ -262,6 +262,14 @@ not list.
 
 The workflow tests are written new, a few hundred lines: triggers, jobs and commands, runners,
 timeouts, permissions, pinned actions, no expressions in `run:`, and saving caches only on `main`.
+
+### 6.1 No local Windows run for P00
+
+Jann accepted on 23 Dec 2026 that P00 is built on a Mac. For P00 only, the `windows` job of
+`platforms` on the build PR stands in for the local Windows run that G4 and `docs/gate.md` §7 ask
+for, and it must be green before P00 is claimed done. It runs `clippy`, `test` (which includes the
+tests of every check) and `python`. The other checks do not run against this repo on Windows until
+someone runs the full gate there; the build PR says so.
 
 ## 7. Interfaces for other phases
 
@@ -286,7 +294,7 @@ what `lints` also covers (config files, `src/` only, allowed `cfg` names); the n
 |---|---|
 | **A PR that changes only Rust does not run pytest** (MP-00.7). From P05 on, a change to the Rust side of the bridge could break Python and show only after the merge, on `main` | Follows the AC, so P00 builds it so. P05's spec must settle it: Rust-side tests of the bridge, or Jann widens the AC |
 | `ruff_python_parser` is version 0.0.x and may change with any release | Exact pin; used only in `python_source` |
-| This spec was written on a Mac; the build needs a gate run on Windows | Build on Windows, or list the command under "Needs Jann" |
+| P00 is built on a Mac, so a fault that only a full local gate on Windows shows is found later | Accepted by Jann, §6.1 |
 | A trimmed test hides a lost rule | The copy is its own commit before the trim, so the diff shows each deletion |
 | Later fixes in the editor do not arrive by themselves | The editor commit is recorded here and in the xtask README |
 
