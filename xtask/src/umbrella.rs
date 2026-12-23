@@ -4,8 +4,8 @@
 //! The phase table of §3 gives the name of every phase. The acceptance criteria are the list
 //! items that start with an id (`- MP-00.6 …`) under the heading `### PNN · Name` of their phase;
 //! an id is `MP-`, two digits, a dot and a number. A list item that starts `- MP-` anywhere else
-//! in a phase section must be such an id, so a typo in the spec is an error and not a criterion that silently does not
-//! exist. `ac-trace` and `commit-msg` both read their ids from here.
+//! in a phase section must be such an id, so a typo in the spec is an error and not a criterion
+//! that silently does not exist. `ac-trace` and `commit-msg` both read their ids from here.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;

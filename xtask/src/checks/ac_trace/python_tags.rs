@@ -2,9 +2,9 @@
 //!
 //! A test is a function `test_*` at the top level of a file `test_*.py` or `*_test.py` under
 //! `tests/`, the folder pytest runs, but in no folder `fixtures`, which pytest skips, or a method
-//! `test_*` of a class `Test*` there (or of such a class inside another). Its tags are in the run of `#` comments, each alone on its line, that
-//! ends on the line above the test or its first decorator, as for Rust. A test counts as proof
-//! unless it is switched off:
+//! `test_*` of a class `Test*` there (or of such a class inside another). Its tags are in the run
+//! of `#` comments, each alone on its line, that ends on the line above the test or its first
+//! decorator, as for Rust. A test counts as proof unless it is switched off:
 //!
 //! - it or a class around it is decorated with the mark `skip`, `skipif`, `xfail` or `needs`, or
 //!   the `pytestmark` of the class or the file holds one. A mark or a list of marks that the file
