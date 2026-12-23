@@ -6,7 +6,7 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
 
 | Phase | Name | Wave | State | Spec PR | Build PR |
 |---|---|---|---|---|---|
-| P00 | Foundation and gate | 0 | todo | | |
+| P00 | Foundation and gate | 0 | spec-pr | @@PR@@ | |
 | P01 | Contracts | 0 | todo | | |
 | P02 | Doll and world | 1 | todo | | |
 | P03 | Clip pipeline | 1 | todo | | |
@@ -24,7 +24,7 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
 
 | Phase | Worktree | Branch | Owns | Uses |
 |---|---|---|---|---|
-| – | | | | |
+| P00 (spec) | `.worktrees/P00-foundation-and-gate-spec` | `spec/P00-foundation-and-gate` | `docs/specs/phases/P00-foundation-and-gate.md`, `docs/decisions/0004-copy-and-trim-the-gate.md` | theos-editor `857780e` (read-only) |
 
 ## Result questions
 
@@ -43,3 +43,7 @@ None yet.
 
 - Which walk and punch clips to use first (P03): 100STYLE has walks; punches may need Quaternius or
   an own recording.
+- P00: after its build PR is merged, a go-ahead for `cargo xtask github apply`, which turns on branch
+  protection, squash-only merges and auto-merge (phase spec §5.9).
+- P05: by MP-00.7 a PR that changes only Rust does not run pytest, so a break in the bridge would show
+  only on `main`. Recommendation: settle it in P05's spec (P00 phase spec §8).
