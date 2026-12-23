@@ -29,5 +29,8 @@ exclude = ["*.md"]
 select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "PGH004"]
 
 [tool.pytest.ini_options]
+# Test files in different folders may have the same name. The `python` check ignores `addopts` and
+# passes the same option itself.
+addopts = ["--import-mode=importlib"]
 testpaths = ["tests"]
 norecursedirs = ["fixtures"]

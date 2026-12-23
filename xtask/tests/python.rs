@@ -78,6 +78,34 @@ fn a_failing_test_fails_pytest() -> TestResult {
     assert_only_fails("failing-test", "pytest")
 }
 
+/// Whether a plain `uv run pytest` passes in the project at `root`, with the settings of its
+/// `pyproject.toml` only.
+fn plain_pytest_passes(root: &Path) -> TestResult<bool> {
+    let output = Command::new("uv")
+        .args(["run", "--locked", "pytest"])
+        .current_dir(root)
+        .output()?;
+    Ok(output.status.success())
+}
+
+// AC: MP-00.7
+#[test]
+#[ignore = "needs uv and network"]
+fn test_files_with_the_same_name_in_two_folders_pass() -> TestResult {
+    let dir = project("clean")?;
+    let tests = dir.path().join("tests");
+    for folder in ["bridge", "trainer"] {
+        fs::create_dir(tests.join(folder))?;
+        fs::copy(
+            tests.join("test_sum.py"),
+            tests.join(folder).join("test_same_name.py"),
+        )?;
+    }
+    assert_eq!(messages(dir.path())?, Vec::<String>::new());
+    assert!(plain_pytest_passes(dir.path())?, "a plain `uv run pytest`");
+    Ok(())
+}
+
 // AC: MP-00.7
 #[test]
 #[ignore = "needs uv and network"]

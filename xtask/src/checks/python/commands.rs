@@ -7,7 +7,9 @@ use crate::{Error, Result};
 /// The program that runs ruff and pytest at the versions of `uv.lock`.
 const UV: &str = "uv";
 
-/// The commands, in order. `-o addopts=` keeps `pyproject.toml` from deselecting tests.
+/// The commands, in order. `-o addopts=` keeps `pyproject.toml` from deselecting tests, so the
+/// import mode of its `addopts`, which lets two folders have a test file of the same name, is
+/// repeated here.
 fn commands() -> [Program; 3] {
     let steps: [&[&str]; 3] = [
         &["ruff", "format", "--check"],
@@ -16,6 +18,7 @@ fn commands() -> [Program; 3] {
             "pytest",
             "-o",
             "addopts=",
+            "--import-mode=importlib",
             "--strict-markers",
             "--strict-config",
         ],
@@ -89,7 +92,8 @@ mod tests {
             [
                 "uv run --locked ruff format --check",
                 "uv run --locked ruff check",
-                "uv run --locked pytest -o addopts= --strict-markers --strict-config",
+                "uv run --locked pytest -o addopts= --import-mode=importlib --strict-markers \
+                 --strict-config",
             ]
         );
     }
