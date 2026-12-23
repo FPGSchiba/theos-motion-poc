@@ -46,17 +46,26 @@ struct Cli {
 enum Command {
     /// Check that the installed tools have the versions pinned in `gate/tools.toml`.
     Tools {
-        /// Install the pinned tools that are missing or at another version (takes minutes and
-        /// needs the network), then check them.
-        #[arg(long, conflicts_with = "print_install_spec")]
+        /// Install the pinned cargo tools that are missing or at another version (takes minutes
+        /// and needs the network), and say how to get uv; then check.
+        #[arg(long, conflicts_with_all = ["print_install_spec", "print_pin"])]
         install: bool,
-        /// Print the pins as `name@version,…`, the form the setup action takes, and nothing
-        /// else.
-        #[arg(long)]
+        /// Print the pins of the cargo tools as `name@version,…`, the form the setup action
+        /// takes, and nothing else.
+        #[arg(long, conflicts_with = "print_pin")]
         print_install_spec: bool,
-        /// Print only the pin of this tool, such as `cargo-nextest`.
-        #[arg(long, requires = "print_install_spec")]
-        tool: Option<String>,
+        /// With `--print-install-spec`: only the tools these checks need (comma-separated), as a
+        /// gate run of them would check.
+        #[arg(
+            long = "for",
+            value_delimiter = ',',
+            requires = "print_install_spec",
+            value_parser = gate::parse_selectable
+        )]
+        checks: Vec<Check>,
+        /// Print the pinned version of one tool, such as `uv`, and nothing else.
+        #[arg(long, value_name = "TOOL")]
+        print_pin: Option<String>,
     },
     /// Check the formatting of every crate.
     Fmt,
@@ -252,12 +261,16 @@ fn run(cli: &Cli) -> anyhow::Result<bool> {
     let verdict: Verdict = match &cli.command {
         Command::Tools {
             print_install_spec: true,
-            tool,
+            checks,
             ..
-        } => return print_install_spec(&root, tool.as_deref(), &mut out),
+        } => return print_install_spec(&root, checks, &mut out),
+        Command::Tools {
+            print_pin: Some(name),
+            ..
+        } => return print_pin(&root, name, &mut out),
         Command::Tools { install, .. } => {
             if *install {
-                tools::install_missing(&root)?;
+                tools::install_missing(&root, &mut out)?;
             }
             tools::run(&root, ci.as_ref(), &mut out)?
         }
@@ -371,15 +384,24 @@ fn cannot_watch(out: &mut dyn Write, error: &Error) -> anyhow::Result<bool> {
     Ok(false)
 }
 
-/// `tools --print-install-spec`: the pins of `gate/tools.toml`, all of them or one tool, as one
-/// line `name@version,…`. Only that line goes to stdout: the setup action captures it.
-fn print_install_spec(
-    root: &Path,
-    tool: Option<&str>,
-    out: &mut dyn Write,
-) -> anyhow::Result<bool> {
-    let pins = tools::tool_pins(root, tool)?;
-    writeln!(out, "{}", tools::install_spec(&pins))?;
+/// `tools --print-install-spec`: the cargo tools of `gate/tools.toml` as one line
+/// `name@version,…`, all of them or only those the `checks` need. Only that line goes to stdout:
+/// the setup action captures it. The line is empty when no cargo tool is needed.
+fn print_install_spec(root: &Path, checks: &[Check], out: &mut dyn Write) -> anyhow::Result<bool> {
+    let pins = tools::load_pins(root)?;
+    let spec = if checks.is_empty() {
+        tools::install_spec(&pins)
+    } else {
+        tools::install_spec_for(&pins, checks)
+    };
+    writeln!(out, "{spec}")?;
+    Ok(true)
+}
+
+/// `tools --print-pin`: the pinned version of one tool and nothing else: the workflows capture it.
+fn print_pin(root: &Path, name: &str, out: &mut dyn Write) -> anyhow::Result<bool> {
+    let pins = tools::load_pins(root)?;
+    writeln!(out, "{}", tools::pin_version(&pins, name)?)?;
     Ok(true)
 }
 

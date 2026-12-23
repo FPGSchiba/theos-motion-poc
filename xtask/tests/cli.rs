@@ -91,31 +91,49 @@ fn gate_rejects_names_it_cannot_select() -> TestResult {
     Ok(())
 }
 
+// AC: MP-00.3
 #[test]
 fn the_pins_are_printed_for_the_install_action() -> TestResult {
     let root = env!("CARGO_MANIFEST_DIR");
     let root = std::path::Path::new(root).join("..");
     let root = root.to_str().ok_or("the root is not UTF-8")?;
-    let spec = |args: &[&str]| -> TestResult<(Option<i32>, String)> {
-        let mut all = vec!["--root", root, "tools", "--print-install-spec"];
+    let print = |args: &[&str]| -> TestResult<(Option<i32>, String)> {
+        let mut all = vec!["--root", root, "tools"];
         all.extend_from_slice(args);
         let output = xtask(&all, |_| {})?;
         Ok((output.status.code(), String::from_utf8(output.stdout)?))
     };
-    let (code, gate) = spec(&[])?;
-    assert_eq!(code, Some(0));
-    assert!(gate.starts_with("cargo-nextest@"), "{gate}");
-    // One tool alone, for a job that runs nothing but nextest.
-    let gate_pins = xtask::tools::load_pins(std::path::Path::new(root))?;
-    let nextest = gate_pins
-        .iter()
-        .find(|pin| pin.name == "cargo-nextest")
-        .ok_or("no cargo-nextest pin")?;
+    let pins = xtask::tools::load_pins(std::path::Path::new(root))?;
+    let version = |name: &str| -> TestResult<String> {
+        Ok(xtask::tools::pin_version(&pins, name)?.to_owned())
+    };
+    let (nextest, deny) = (version("cargo-nextest")?, version("cargo-deny")?);
+    // Every cargo tool, and not uv.
     assert_eq!(
-        spec(&["--tool", "cargo-nextest"])?,
-        (Some(0), format!("cargo-nextest@{}\n", nextest.version))
+        print(&["--print-install-spec"])?,
+        (
+            Some(0),
+            format!("cargo-nextest@{nextest},cargo-deny@{deny}\n")
+        )
     );
-    assert_eq!(spec(&["--tool", "cargo-fuzz"])?.0, Some(2));
+    // The tools of the checks of a job, and an empty line when it needs no cargo tool.
+    assert_eq!(
+        print(&["--print-install-spec", "--for", "test"])?,
+        (Some(0), format!("cargo-nextest@{nextest}\n"))
+    );
+    assert_eq!(
+        print(&["--print-install-spec", "--for", "fmt,lints"])?,
+        (Some(0), "\n".to_owned())
+    );
+    assert_eq!(
+        print(&["--print-install-spec", "--for", "nope"])?.0,
+        Some(2)
+    );
+    assert_eq!(
+        print(&["--print-pin", "uv"])?,
+        (Some(0), format!("{}\n", version("uv")?))
+    );
+    assert_eq!(print(&["--print-pin", "cargo-fuzz"])?.0, Some(2));
     Ok(())
 }
 

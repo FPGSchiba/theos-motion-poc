@@ -52,6 +52,29 @@ pub fn run_program_in(root: &Path, program: &Program) -> Result<bool> {
     run_program(OsStr::new(&program.program), root, &cmd)
 }
 
+/// Runs `program` in `root` with `args` and reads what it wrote to stdout, like [`capture_cargo`]
+/// does for cargo. This is for asking a tool for its version.
+///
+/// Returns the output when the program exited with 0, and `None` when it exited with anything
+/// else or is not on the path (`ErrorKind::NotFound`), which is how a tool that is not installed
+/// looks.
+///
+/// # Errors
+///
+/// Fails when the program exists but cannot be started, for example for lack of permission.
+pub fn capture_found_program(root: &Path, program: &str, args: &[&str]) -> Result<Option<String>> {
+    let cmd = CargoCommand {
+        args: args.iter().map(|arg| (*arg).to_owned()).collect(),
+        env: Vec::new(),
+        env_remove: Vec::new(),
+    };
+    match output_of(OsStr::new(program), root, &cmd) {
+        Ok(output) => Ok(output_text(&output)),
+        Err(source) if source.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(source) => Err(start_error(OsStr::new(program), &cmd, &source)),
+    }
+}
+
 /// Runs cargo in `root` with the command's arguments and environment, with stdin, stdout and
 /// stderr inherited, and says whether it exited with 0.
 ///
@@ -179,24 +202,38 @@ pub fn rustc_program(cargo: Option<&OsStr>, rustc_env: Option<&OsStr>) -> OsStri
 }
 
 fn capture_program(program: &OsStr, root: &Path, cmd: &CargoCommand) -> Result<Option<String>> {
+    let output =
+        output_of(program, root, cmd).map_err(|source| start_error(program, cmd, &source))?;
+    Ok(output_text(&output))
+}
+
+/// Starts the program and waits for its output; stdin is closed and stderr is dropped.
+fn output_of(program: &OsStr, root: &Path, cmd: &CargoCommand) -> std::io::Result<Output> {
     tracing::debug!(
         program = %program.to_string_lossy(),
         args = ?cmd.args,
         root = %root.display(),
         "capture"
     );
-    let output = command(program, root, cmd)
-        .output()
-        .map_err(|source| Error::Command {
-            program: program.to_string_lossy().into_owned(),
-            args: cmd.args.clone(),
-            status: None,
-            stderr: source.to_string(),
-        })?;
-    Ok(output
+    command(program, root, cmd).output()
+}
+
+/// What the program wrote to stdout when it exited with 0, else `None`.
+fn output_text(output: &Output) -> Option<String> {
+    output
         .status
         .success()
-        .then(|| String::from_utf8_lossy(&output.stdout).into_owned()))
+        .then(|| String::from_utf8_lossy(&output.stdout).into_owned())
+}
+
+/// The error for a program that could not be started.
+fn start_error(program: &OsStr, cmd: &CargoCommand, source: &std::io::Error) -> Error {
+    Error::Command {
+        program: program.to_string_lossy().into_owned(),
+        args: cmd.args.clone(),
+        status: None,
+        stderr: source.to_string(),
+    }
 }
 
 fn run_program(program: &OsStr, root: &Path, cmd: &CargoCommand) -> Result<bool> {
@@ -405,5 +442,45 @@ mod tests {
             ),
             "{result:?}"
         );
+    }
+
+    #[test]
+    fn a_program_that_is_not_on_the_path_is_not_found_and_no_error() -> crate::Result<()> {
+        let output = capture_found_program(
+            &std::env::temp_dir(),
+            "xtask-no-such-program",
+            &["--version"],
+        )?;
+        assert_eq!(output, None);
+        Ok(())
+    }
+
+    #[test]
+    fn a_found_program_gives_its_output() -> crate::Result<()> {
+        let output = capture_found_program(&std::env::temp_dir(), "git", &["--version"])?;
+        assert!(output.is_some_and(|text| text.starts_with("git version")));
+        Ok(())
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_program_that_cannot_be_started_for_another_reason_is_an_error() -> crate::Result<()> {
+        use std::os::unix::fs::PermissionsExt;
+        let io = |path: &Path| {
+            let path = path.to_path_buf();
+            move |source| crate::Error::Io { path, source }
+        };
+        let dir = tempfile::tempdir().map_err(io(Path::new("<temp>")))?;
+        let script = dir.path().join("not-executable");
+        std::fs::write(&script, "#!/bin/sh\n").map_err(io(&script))?;
+        std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o644))
+            .map_err(io(&script))?;
+        let program = script.to_string_lossy().into_owned();
+        let result = capture_found_program(dir.path(), &program, &[]);
+        assert!(
+            matches!(&result, Err(crate::Error::Command { status: None, .. })),
+            "{result:?}"
+        );
+        Ok(())
     }
 }

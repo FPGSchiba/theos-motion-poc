@@ -95,12 +95,23 @@ pub fn run(
     // The checks that read code share one view, built when the first of them asks for it.
     let shared = Shared::new();
     let scope = scope::for_run(root, ci);
+    let checks = selection.checks();
+    let running = checks_that_run(&checks, &scope);
     run_scoped(
-        &selection.checks(),
+        &checks,
         &scope,
-        |check, out| run_check(check, root, ci, &scope, &shared, out),
+        |check, out| run_check(check, root, ci, &scope, &running, &shared, out),
         out,
     )
+}
+
+/// The checks of `checks` that `scope` runs: the ones whose tools the `tools` check looks at.
+fn checks_that_run(checks: &[Check], scope: &Scope) -> Vec<Check> {
+    checks
+        .iter()
+        .copied()
+        .filter(|check| scope::runs(scope, *check))
+        .collect()
 }
 
 /// The checks that need a pull request and are run by `cargo xtask pr`.
@@ -192,7 +203,8 @@ fn note_packages(mut verdict: Verdict, packages: Packages) -> Verdict {
     verdict
 }
 
-/// The runner of one gate check: the function its subcommand calls.
+/// The runner of one gate check: the function its subcommand calls. `running` is the checks of
+/// this run that the scope runs; `tools` checks the tools of those and no others.
 ///
 /// There is no wildcard arm, so a new [`Check`] does not compile until it is decided here.
 fn run_check(
@@ -200,11 +212,12 @@ fn run_check(
     root: &Path,
     ci: Option<&CiEvent>,
     scope: &Scope,
+    running: &[Check],
     shared: &Shared,
     out: &mut dyn Write,
 ) -> Result<Verdict> {
     match check {
-        Check::Tools => tools::run(root, ci, out),
+        Check::Tools => tools::run_for(root, running, out),
         Check::Fmt | Check::Clippy | Check::Test | Check::Docs | Check::Deny => {
             let packages = scope::test_packages(scope);
             cargo_cmds::run(check, root, ci, packages, out)
@@ -522,6 +535,7 @@ mod tests {
                 Path::new("."),
                 None,
                 &Scope::Every { note: None },
+                &[],
                 &Shared::new(),
                 &mut out,
             );
@@ -534,6 +548,28 @@ mod tests {
             out,
             Vec::<u8>::new(),
             "nothing is written for a check that is not run"
+        );
+    }
+
+    // AC: MP-00.3
+    #[test]
+    fn the_tools_check_looks_at_the_checks_the_scope_runs() {
+        let every = Scope::Every { note: None };
+        let all = Selection::default().checks();
+        assert_eq!(checks_that_run(&all, &every), all);
+        let only_fmt = selection(&[Check::Fmt], &[]).checks();
+        assert_eq!(
+            tools::needed_by_all(&checks_that_run(&only_fmt, &every)),
+            []
+        );
+        // `test` is selected but the scope does not run it, so nextest is not asked for.
+        let selected = selection(&[Check::Test, Check::CommitMsg], &[]).checks();
+        let running = checks_that_run(&selected, &Scope::DocsOnly);
+        assert_eq!(running, [Check::CommitMsg]);
+        assert_eq!(tools::needed_by_all(&running), []);
+        assert_eq!(
+            tools::needed_by_all(&checks_that_run(&selected, &every)),
+            [tools::Tool::CargoNextest]
         );
     }
 

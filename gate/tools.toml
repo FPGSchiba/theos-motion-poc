@@ -3,3 +3,4 @@
 [tools]
 cargo-nextest = "0.9.150"
 cargo-deny = "0.20.2"
+uv = "0.13.17"
