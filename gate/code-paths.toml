@@ -34,6 +34,8 @@ always_code = [
     "**/*.py",
     "**/*.pyi",
     "**/pyproject.toml",
+    "**/ruff.toml",
+    "**/.ruff.toml",
 ]
 
 # The documents only the gate's own checks and tests read. A change that touches only these and
@@ -42,4 +44,19 @@ always_code = [
 gate_docs = [
     "docs/specs/00-umbrella.md",
     "docs/gate.md",
+]
+
+# The Python files and the files that configure the Python project. The `python` check runs only when
+# one of them changed, on a `phase/` branch too; a push, a manual run and a change that cannot be read
+# always run it. No ruff configuration may exist outside the root `pyproject.toml`: it is listed so
+# that adding one runs the check that forbids it. These match whatever their case; paths under
+# `reference/` never count.
+python = [
+    "**/*.py",
+    "**/*.pyi",
+    "**/pyproject.toml",
+    "uv.lock",
+    ".python-version",
+    "**/ruff.toml",
+    "**/.ruff.toml",
 ]

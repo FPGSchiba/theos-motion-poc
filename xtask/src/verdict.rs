@@ -22,6 +22,8 @@ pub enum Check {
     Lints,
     /// Every acceptance criterion of the phase has a tagged test and every tag names one.
     AcTrace,
+    /// ruff and pytest through uv, and the rules for reasons and ruff configuration.
+    Python,
     /// Every commit of the PR is a Conventional Commit.
     CommitMsg,
     /// The PR title is a Conventional Commit that matches the branch.
@@ -50,6 +52,7 @@ impl Check {
             Self::Deny => "deny",
             Self::Lints => "lints",
             Self::AcTrace => "ac-trace",
+            Self::Python => "python",
             Self::CommitMsg => "commit-msg",
             Self::PrTitle => "pr-title",
             Self::PrBody => "pr-body",
@@ -70,6 +73,7 @@ impl Check {
             "deny" => Self::Deny,
             "lints" => Self::Lints,
             "ac-trace" => Self::AcTrace,
+            "python" => Self::Python,
             "commit-msg" => Self::CommitMsg,
             "pr-title" => Self::PrTitle,
             "pr-body" => Self::PrBody,
@@ -81,7 +85,7 @@ impl Check {
 }
 
 /// The checks `cargo xtask gate` runs, in order: cheap and local ones first.
-pub const GATE_ORDER: [Check; 9] = [
+pub const GATE_ORDER: [Check; 10] = [
     Check::Tools,
     Check::Fmt,
     Check::Lints,
@@ -91,6 +95,7 @@ pub const GATE_ORDER: [Check; 9] = [
     Check::Deny,
     Check::Test,
     Check::AcTrace,
+    Check::Python,
 ];
 
 /// The checks that need a pull request, which the gate leaves out.
@@ -191,7 +196,7 @@ impl Verdict {
 mod tests {
     use super::*;
 
-    const ALL: [Check; 13] = [
+    const ALL: [Check; 14] = [
         Check::Tools,
         Check::Fmt,
         Check::Clippy,
@@ -200,6 +205,7 @@ mod tests {
         Check::Deny,
         Check::Lints,
         Check::AcTrace,
+        Check::Python,
         Check::CommitMsg,
         Check::PrTitle,
         Check::PrBody,
@@ -267,6 +273,7 @@ mod tests {
                 "deny",
                 "lints",
                 "ac-trace",
+                "python",
                 "commit-msg",
                 "pr-title",
                 "pr-body",
@@ -290,6 +297,7 @@ mod tests {
                 "deny",
                 "test",
                 "ac-trace",
+                "python",
             ]
         );
         assert_eq!(names(&PR_ONLY), ["pr-title", "pr-body", "approval"]);

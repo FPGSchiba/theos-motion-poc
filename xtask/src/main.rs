@@ -21,7 +21,7 @@ use xtask::branch::Phase;
 use xtask::checks::{
     ac_trace, approval,
     cargo_cmds::{self, Packages},
-    commit_msg, lints, pr_body, pr_title,
+    commit_msg, lints, pr_body, pr_title, python,
 };
 use xtask::gate;
 use xtask::git::Git;
@@ -90,6 +90,10 @@ enum Command {
         #[arg(long, value_name = "PNN")]
         phase: Option<Phase>,
     },
+    /// Check the Python project: `ruff format --check`, `ruff check` and `pytest` through uv, a
+    /// reason on every suppression, `skip` and `xfail`, and no ruff configuration outside the root
+    /// `pyproject.toml`.
+    Python,
     /// Say whether a run needs any of the checks: `true` or `false`.
     ///
     /// Decides as `gate` does (`docs/gate.md` §1, pull requests that change no code), so CI can
@@ -149,15 +153,17 @@ enum Command {
     Approval,
     /// Run every check that needs no pull request, in order, and print one verdict table.
     ///
-    /// Runs `tools`, `fmt`, `lints`, `commit-msg`, `clippy`, `docs`, `deny`, `test` and `ac-trace`
-    /// with the same code as their subcommands (the CI jobs run this command too), and goes on
-    /// after a check fails. It leaves out `pr-title`, `pr-body` and `approval`. When a tool is not
-    /// the pinned version, nothing but `tools` runs, because versions decide verdicts. Exit code 1
-    /// when any check failed.
+    /// Runs `tools`, `fmt`, `lints`, `commit-msg`, `clippy`, `docs`, `deny`, `test`, `ac-trace` and
+    /// `python` with the same code as their subcommands (the CI jobs run this command too), and
+    /// goes on after a check fails. It leaves out `pr-title`, `pr-body` and `approval`. When a tool
+    /// is not the pinned version, nothing but `tools` runs, because versions decide verdicts. Exit
+    /// code 1 when any check failed.
     ///
     /// `--only` and `--skip` choose checks (`tools` is always the first check); when a pull
     /// request or the working tree changes only paths no check reads, every selected check but
     /// `commit-msg` is reported as not needed, except on a `phase/` branch (`docs/gate.md` §1).
+    /// `python` is not needed on any branch when no Python file and no Python project file
+    /// changed.
     Gate {
         /// Run only these checks, comma separated.
         #[arg(long, value_delimiter = ',', value_parser = gate::parse_selectable, conflicts_with = "skip")]
@@ -282,6 +288,7 @@ fn run(cli: &Cli) -> anyhow::Result<bool> {
         Command::Lints => lints::run(&root, ci.as_ref(), &shared, &mut out)?,
         Command::AcTrace { phase: None } => ac_trace::run(&root, ci.as_ref(), &shared, &mut out)?,
         Command::AcTrace { phase } => ac_trace::run_phase(&root, *phase, &shared, &mut out)?,
+        Command::Python => python::run(&root, ci.as_ref(), &mut out)?,
         Command::Needs { checks } => {
             return Ok(needs::run(&root, ci.as_ref(), checks, &mut out)?);
         }

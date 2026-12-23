@@ -14,9 +14,9 @@ use std::io::Write;
 use std::path::Path;
 
 use crate::checks::cargo_cmds::Packages;
-use crate::checks::{ac_trace, cargo_cmds, commit_msg, lints, pr_body, pr_title};
+use crate::checks::{ac_trace, cargo_cmds, commit_msg, lints, pr_body, pr_title, python};
 use crate::ci::CiEvent;
-use crate::scope::{self, Scope};
+use crate::scope::{self, RunScope};
 use crate::verdict::{Check, Finding, GATE_ORDER, PR_ONLY, Verdict};
 use crate::view::Shared;
 use crate::{Error, Result, report, tools};
@@ -69,7 +69,8 @@ pub fn parse_selectable(name: &str) -> std::result::Result<Check, String> {
 pub struct Outcome {
     /// The verdict of every check, run or not needed, in order.
     pub verdicts: Vec<Verdict>,
-    /// Why every check ran, when the scope says so ([`Scope::Every`]); the job summary shows it.
+    /// Why every check ran, when the scope says so ([`scope::Scope::Every`]); the job summary
+    /// shows it.
     pub every_because: Option<String>,
 }
 
@@ -78,10 +79,10 @@ pub struct Outcome {
 /// every check ran if the scope gives a reason.
 ///
 /// The scope is decided once ([`scope::for_run`]): when the change touches only paths no check
-/// reads, every selected check but `commit-msg` is not needed and is not run. A check that fails
-/// does not stop the others, and a check that cannot run is a failing verdict that carries the
-/// error. Only a failing `tools` check stops the gate, as the module documentation says: the
-/// checks after it are not run, and its verdict notes which.
+/// reads, every selected check but `commit-msg` is not needed and is not run; when it touches no
+/// Python, `python` is not. A check that fails does not stop the others, and a check that cannot
+/// run is a failing verdict that carries the error. Only a failing `tools` check stops the gate, as
+/// the module documentation says: the checks after it are not run, and its verdict notes which.
 ///
 /// # Errors
 ///
@@ -106,11 +107,11 @@ pub fn run(
 }
 
 /// The checks of `checks` that `scope` runs: the ones whose tools the `tools` check looks at.
-fn checks_that_run(checks: &[Check], scope: &Scope) -> Vec<Check> {
+fn checks_that_run(checks: &[Check], scope: &RunScope) -> Vec<Check> {
     checks
         .iter()
         .copied()
-        .filter(|check| scope::runs(scope, *check))
+        .filter(|check| scope.runs(*check))
         .collect()
 }
 
@@ -150,6 +151,7 @@ fn run_pr_check(
         | Check::Deny
         | Check::Lints
         | Check::AcTrace
+        | Check::Python
         | Check::CommitMsg
         | Check::Approval
         | Check::Github => Err(Error::Missing {
@@ -165,11 +167,11 @@ fn run_pr_check(
 /// Applies `scope` to `run_one`, then runs the checks. See [`run`].
 fn run_scoped(
     order: &[Check],
-    scope: &Scope,
+    scope: &RunScope,
     mut run_one: impl FnMut(Check, &mut dyn Write) -> Result<Verdict>,
     out: &mut dyn Write,
 ) -> Result<Outcome> {
-    let every_because = scope::every_note(scope);
+    let every_because = scope::every_note(&scope.scope);
     if let Some(note) = &every_because {
         // The note can hold git's stderr, so it is marked line by line like any other text.
         report::write_every_note(out, note)?;
@@ -177,10 +179,10 @@ fn run_scoped(
     let verdicts = run_checks(
         order,
         |check, out| {
-            if scope::runs(scope, check) {
+            if scope.runs(check) {
                 run_one(check, out)
             } else {
-                Ok(Verdict::not_needed(check, scope::not_needed_reason(scope)))
+                Ok(Verdict::not_needed(check, scope.not_needed_reason(check)))
             }
         },
         out,
@@ -211,7 +213,7 @@ fn run_check(
     check: Check,
     root: &Path,
     ci: Option<&CiEvent>,
-    scope: &Scope,
+    scope: &RunScope,
     running: &[Check],
     shared: &Shared,
     out: &mut dyn Write,
@@ -219,13 +221,14 @@ fn run_check(
     match check {
         Check::Tools => tools::run_for(root, running),
         Check::Fmt | Check::Clippy | Check::Test | Check::Docs | Check::Deny => {
-            let packages = scope::test_packages(scope);
+            let packages = scope::test_packages(&scope.scope);
             cargo_cmds::run(check, root, ci, packages, out)
                 .map(|verdict| note_packages(verdict, packages))
         }
         Check::Lints => lints::run(root, ci, shared, out),
         Check::AcTrace => ac_trace::run(root, ci, shared, out),
         Check::CommitMsg => commit_msg::run(root, ci, out),
+        Check::Python => python::run(root, ci, out),
         Check::PrTitle | Check::PrBody | Check::Approval | Check::Github => Err(Error::Missing {
             what: format!(
                 "a way to run the `{}` check in the gate: it needs a pull request or GitHub",
@@ -277,6 +280,7 @@ fn could_not_run(check: Check, error: &Error) -> Verdict {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::scope::{PythonNeed, Scope};
 
     type TestResult<T = ()> = std::result::Result<T, Box<dyn std::error::Error>>;
 
@@ -315,11 +319,20 @@ mod tests {
         Deny => Gate,
         Lints => Gate,
         AcTrace => Gate,
+        Python => Gate,
         CommitMsg => Gate,
         PrTitle => PrOnly,
         PrBody => PrOnly,
         Approval => PrOnly,
         Github => Apart,
+    }
+
+    /// A run of `scope` whose change needs the `python` check, if the scope runs it.
+    fn with_python(scope: Scope) -> RunScope {
+        RunScope {
+            scope,
+            python: PythonNeed::Needed,
+        }
     }
 
     fn names(checks: &[Check]) -> Vec<&'static str> {
@@ -534,7 +547,7 @@ mod tests {
                 check,
                 Path::new("."),
                 None,
-                &Scope::Every { note: None },
+                &with_python(Scope::Every { note: None }),
                 &[],
                 &Shared::new(),
                 &mut out,
@@ -554,7 +567,7 @@ mod tests {
     // AC: MP-00.3
     #[test]
     fn the_tools_check_looks_at_the_checks_the_scope_runs() {
-        let every = Scope::Every { note: None };
+        let every = with_python(Scope::Every { note: None });
         let all = Selection::default().checks();
         assert_eq!(checks_that_run(&all, &every), all);
         let only_fmt = selection(&[Check::Fmt], &[]).checks();
@@ -564,7 +577,7 @@ mod tests {
         );
         // `test` is selected but the scope does not run it, so nextest is not asked for.
         let selected = selection(&[Check::Test, Check::CommitMsg], &[]).checks();
-        let running = checks_that_run(&selected, &Scope::DocsOnly);
+        let running = checks_that_run(&selected, &with_python(Scope::DocsOnly));
         assert_eq!(running, [Check::CommitMsg]);
         assert_eq!(tools::needed_by_all(&running), []);
         assert_eq!(
@@ -602,8 +615,9 @@ mod tests {
     #[test]
     fn the_ci_jobs_cover_the_gate_once() {
         let jobs = [
-            selection(&[], &[Check::Test]),
+            selection(&[], &[Check::Test, Check::Python]),
             selection(&[Check::Test], &[]),
+            selection(&[Check::Python], &[]),
         ];
         let mut covered: Vec<Check> = jobs
             .iter()
@@ -622,7 +636,7 @@ mod tests {
 
     /// What `run_scoped` makes of every selectable check under `scope`: the check is needed when
     /// its verdict is not "not needed".
-    fn gate_needs(scope: &Scope) -> TestResult<Vec<(Check, bool)>> {
+    fn gate_needs(scope: &RunScope) -> TestResult<Vec<(Check, bool)>> {
         let order: Vec<Check> = GATE_ORDER
             .iter()
             .copied()
@@ -651,7 +665,14 @@ mod tests {
             Scope::Every {
                 note: Some("why".to_owned()),
             },
-        ] {
+        ]
+        .into_iter()
+        .flat_map(|scope| {
+            [PythonNeed::Needed, PythonNeed::NotNeeded].map(|python| RunScope {
+                scope: scope.clone(),
+                python,
+            })
+        }) {
             for (check, needed) in gate_needs(&scope)? {
                 assert_eq!(
                     crate::needs::needed_under(&scope, &[check]),
@@ -671,7 +692,7 @@ mod tests {
         let mut out = Vec::new();
         let outcome = run_scoped(
             &GATE_ORDER,
-            &Scope::DocsOnly,
+            &with_python(Scope::DocsOnly),
             |check, _| {
                 ran.push(check);
                 Ok(Verdict::pass(check))
@@ -699,7 +720,7 @@ mod tests {
         let mut ran = Vec::new();
         let outcome = run_scoped(
             &[Check::Clippy, Check::Test, Check::Lints],
-            &Scope::GateDocs,
+            &with_python(Scope::GateDocs),
             |check, _| {
                 ran.push(check);
                 Ok(Verdict::pass(check))
@@ -730,13 +751,42 @@ mod tests {
         assert_eq!(other.notes, Vec::<String>::new());
     }
 
+    // AC: MP-00.7
+    #[test]
+    fn python_is_reported_as_not_needed_when_no_python_changed() -> TestResult {
+        let scope = RunScope {
+            scope: Scope::Every { note: None },
+            python: PythonNeed::NotNeeded,
+        };
+        let checks = selection(&[Check::Test, Check::Python], &[]).checks();
+        let running = checks_that_run(&checks, &scope);
+        assert_eq!(running, [Check::Tools, Check::Test]);
+        assert_eq!(tools::needed_by_all(&running), [tools::Tool::CargoNextest]);
+        let mut ran = Vec::new();
+        let outcome = run_scoped(
+            &checks,
+            &scope,
+            |check, _| {
+                ran.push(check);
+                Ok(Verdict::pass(check))
+            },
+            &mut Vec::new(),
+        )?;
+        assert_eq!(ran, running);
+        assert_eq!(
+            outcome.verdicts.last(),
+            Some(&Verdict::not_needed(Check::Python, scope::NO_PYTHON_REASON))
+        );
+        Ok(())
+    }
+
     // AC: MP-00.3
     #[test]
     fn docs_only_in_a_test_job_runs_nothing() -> TestResult {
         let mut out = Vec::new();
         let outcome = run_scoped(
             &selection(&[Check::Test], &[]).checks(),
-            &Scope::DocsOnly,
+            &with_python(Scope::DocsOnly),
             |check, _| {
                 Err(Error::Missing {
                     what: format!("a run of {}", check.name()),
@@ -751,9 +801,9 @@ mod tests {
 
     #[test]
     fn a_scope_with_a_note_prints_it_before_the_table() -> TestResult {
-        let scope = Scope::Every {
+        let scope = with_python(Scope::Every {
             note: Some("HEAD is detached".to_owned()),
-        };
+        });
         let mut out = Vec::new();
         let outcome = run_scoped(
             &[Check::Fmt],
@@ -782,9 +832,9 @@ mod tests {
     #[test]
     fn a_multi_line_note_is_marked_on_every_line() -> TestResult {
         // The note can hold the stderr of git, which can quote what a pull request controls.
-        let scope = Scope::Every {
+        let scope = with_python(Scope::Every {
             note: Some("the changed paths could not be read: first\n::error::x".to_owned()),
-        };
+        });
         let mut out = Vec::new();
         let outcome = run_scoped(
             &[Check::Fmt],

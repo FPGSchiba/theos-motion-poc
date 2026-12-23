@@ -156,3 +156,39 @@ fn an_interval_below_ten_seconds_is_refused() -> TestResult {
     assert!(stderr.contains("10"), "{stderr}");
     Ok(())
 }
+
+/// Runs xtask with a `PATH` on which neither uv nor git is found.
+fn xtask_without_programs(args: &[&str]) -> TestResult<Output> {
+    let empty = tempfile::tempdir()?;
+    xtask(args, |command| {
+        command.env("PATH", empty.path());
+    })
+}
+
+// AC: MP-00.3, MP-00.7
+#[test]
+fn a_gate_run_without_uv_fails_in_tools_and_does_not_run_python() -> TestResult {
+    // Without git the changed paths are unknown, so the run needs `python` whatever changed.
+    let output = xtask_without_programs(&["gate", "--only", "python"])?;
+    let stdout = String::from_utf8(output.stdout)?;
+    assert_eq!(output.status.code(), Some(1), "{stdout}");
+    assert!(stdout.contains("FAIL  tools"), "{stdout}");
+    assert!(stdout.contains("uv is not installed"), "{stdout}");
+    assert!(stdout.contains("not run: python"), "{stdout}");
+    assert!(!stdout.contains("==> python"), "{stdout}");
+    Ok(())
+}
+
+// AC: MP-00.7
+#[test]
+fn the_python_subcommand_without_uv_is_a_finding_and_still_applies_the_rules() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    std::fs::write(dir.path().join("a.py"), "import os  # noqa: F401\n")?;
+    let root = dir.path().to_str().ok_or("temporary path is not UTF-8")?;
+    let output = xtask_without_programs(&["--root", root, "python"])?;
+    let stdout = String::from_utf8(output.stdout)?;
+    assert_eq!(output.status.code(), Some(1), "{stdout}");
+    assert!(stdout.contains("uv could not be started"), "{stdout}");
+    assert!(stdout.contains("a.py:1"), "{stdout}");
+    Ok(())
+}

@@ -65,13 +65,13 @@ impl Tool {
 /// The tools a check runs. There is no wildcard arm, so a new [`Check`] does not compile until
 /// it is decided here.
 ///
-/// `Test` runs nextest and `Deny` runs cargo-deny. The `python` check, which runs uv, is added
-/// with the check itself.
+/// `Test` runs nextest, `Deny` runs cargo-deny and `Python` runs uv.
 #[must_use]
 pub fn needed_by(check: Check) -> &'static [Tool] {
     match check {
         Check::Test => &[Tool::CargoNextest],
         Check::Deny => &[Tool::CargoDeny],
+        Check::Python => &[Tool::Uv],
         Check::Tools
         | Check::Fmt
         | Check::Clippy
@@ -670,6 +670,7 @@ mod tests {
     fn every_check_names_the_tools_it_needs() {
         assert_eq!(needed_by(Check::Test), [Tool::CargoNextest]);
         assert_eq!(needed_by(Check::Deny), [Tool::CargoDeny]);
+        assert_eq!(needed_by(Check::Python), [Tool::Uv]);
         for check in [
             Check::Fmt,
             Check::Clippy,

@@ -1,21 +1,21 @@
 //! `cargo xtask needs <check>,…`: whether a run needs any of some checks.
 //!
 //! CI asks before it installs what a job's checks need, so a pull request that changes no code does
-//! not pay for them. The answer is the one `gate` gives: the scope of the run ([`scope::runs`]).
+//! not pay for them. The answer is the one `gate` gives: the scope of the run ([`RunScope::runs`]).
 
 use std::io::Write;
 use std::path::Path;
 
 use crate::ci::CiEvent;
 use crate::github_output::{OUTPUT_FILE, append_output, not_set};
-use crate::scope::{self, Scope};
+use crate::scope::{self, RunScope};
 use crate::verdict::Check;
 use crate::{Error, Result};
 
 /// Whether any of `checks` runs under `scope`.
 #[must_use]
-pub fn needed_under(scope: &Scope, checks: &[Check]) -> bool {
-    checks.iter().any(|&check| scope::runs(scope, check))
+pub fn needed_under(scope: &RunScope, checks: &[Check]) -> bool {
+    checks.iter().any(|&check| scope.runs(check))
 }
 
 /// [`run_with`] with the step output file that GitHub Actions names in `GITHUB_OUTPUT`.
@@ -192,6 +192,26 @@ mod tests {
         let event = pull_request("opened", &base, &head);
         assert_eq!(answer(path, Some(&event), &[Check::Test])?, "true\n");
         assert_eq!(answer(path, Some(&event), &[Check::Clippy])?, "false\n");
+        Ok(())
+    }
+
+    // AC: MP-00.7
+    #[test]
+    fn python_is_needed_only_when_python_changed() -> TestResult {
+        let (dir, base, _) = docs_branch()?;
+        let path = dir.path();
+        write(path, "crates/a/src/lib.rs", "// a\n")?;
+        let head = commit(path, "feat: a")?;
+        let event = pull_request("opened", &base, &head);
+        assert_eq!(answer(path, Some(&event), &[Check::Python])?, "false\n");
+        assert_eq!(
+            answer(path, Some(&event), &[Check::Python, Check::Test])?,
+            "true\n"
+        );
+        write(path, "uv.lock", "version = 1\n")?;
+        let head = commit(path, "build: lock")?;
+        let event = pull_request("opened", &base, &head);
+        assert_eq!(answer(path, Some(&event), &[Check::Python])?, "true\n");
         Ok(())
     }
 
