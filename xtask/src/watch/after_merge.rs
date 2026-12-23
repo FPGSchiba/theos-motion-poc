@@ -3,9 +3,10 @@
 use std::io::Write;
 
 use super::events::{Event, same_check};
+use super::job_logs::JobLogs;
 use super::lines::{self, FIX_AFTER_MERGE_ACTION};
 use super::state::{Kind, State};
-use super::{DigestCache, Options, Outcome, Retries, Sleeper, Step, write_line};
+use super::{Options, Outcome, Retries, Sleeper, Step, write_line};
 use crate::Result;
 use crate::github::{Bucket, CheckState, PrLifecycle, PullRequests};
 
@@ -25,7 +26,7 @@ pub fn watch(
     out: &mut dyn Write,
 ) -> Result<Outcome> {
     let pr = options.pr;
-    let logs = DigestCache::new(github);
+    let mut logs = JobLogs::new(github);
     let mut retries = Retries::default();
     let mut shown_done: Option<usize> = None;
     let mut shown_failures: Vec<CheckState> = Vec::new();
@@ -43,9 +44,7 @@ pub fn watch(
                             head: snapshot.pr.head.clone(),
                             kind: Kind::Closed,
                         };
-                        for line in lines::render(pr, &Event::State(state), &|_| Vec::new()) {
-                            write_line(out, &line)?;
-                        }
+                        logs.write(lines::render(pr, &Event::State(state)), sleeper, out)?;
                         return Ok(Outcome::Ended);
                     }
                     PrLifecycle::Merged => {}
@@ -72,10 +71,8 @@ pub fn watch(
                     .filter(|c| !shown_failures.iter().any(|s| same_check(s, c)))
                     .cloned()
                     .collect();
-                let digest = |check: &CheckState| logs.lines(check);
-                for line in lines::fail_lines(pr, &new, FIX_AFTER_MERGE_ACTION, &digest) {
-                    write_line(out, &line)?;
-                }
+                let failures = lines::fail_lines(pr, &new, FIX_AFTER_MERGE_ACTION);
+                logs.write(failures, sleeper, out)?;
                 shown_failures.extend(new);
                 if pending == 0 {
                     write_line(out, &lines::after_merge_end(pr, all, failed.len()))?;

@@ -18,12 +18,21 @@ pub const FIX_AFTER_MERGE_ACTION: &str = "fix on a new branch from main";
 /// The words that stand where a state would while GitHub does not answer.
 pub const GITHUB_ERROR: &str = "GITHUB ERROR";
 
-/// The lines of one event. `digest` gives the digest lines of a failed check.
+/// Something to print.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum Line {
+    /// This line.
+    Text(String),
+    /// The digest lines of this failed check, whose log is read only when the lines before are out.
+    Digest(CheckState),
+}
+
+/// The lines of one event.
 #[must_use]
-pub fn render(pr: u64, event: &Event, digest: &dyn Fn(&CheckState) -> Vec<String>) -> Vec<String> {
+pub fn render(pr: u64, event: &Event) -> Vec<Line> {
     match event {
-        Event::State(state) => state_lines(pr, state, digest),
-        Event::NewFailures(checks) => fail_lines(pr, checks, FIX_ACTION, digest),
+        Event::State(state) => state_lines(pr, state),
+        Event::NewFailures(checks) => fail_lines(pr, checks, FIX_ACTION),
         Event::NewHead { short, state } => {
             if let Kind::Pending {
                 done,
@@ -32,7 +41,7 @@ pub fn render(pr: u64, event: &Event, digest: &dyn Fn(&CheckState) -> Vec<String
                 missing,
             } = &state.kind
             {
-                vec![line(
+                vec![text(
                     pr,
                     &format!(
                         "PENDING · new head {short} · {done}/{all} checks{}{}",
@@ -41,8 +50,8 @@ pub fn render(pr: u64, event: &Event, digest: &dyn Fn(&CheckState) -> Vec<String
                     ),
                 )]
             } else {
-                let mut lines = vec![line(pr, &format!("new head {short}"))];
-                lines.extend(state_lines(pr, state, digest));
+                let mut lines = vec![text(pr, &format!("new head {short}"))];
+                lines.extend(state_lines(pr, state));
                 lines
             }
         }
@@ -62,42 +71,46 @@ fn line(pr: u64, text: &str) -> String {
     format!("pr #{pr} · {text}")
 }
 
-fn state_lines(pr: u64, state: &State, digest: &dyn Fn(&CheckState) -> Vec<String>) -> Vec<String> {
+fn text(pr: u64, words: &str) -> Line {
+    Line::Text(line(pr, words))
+}
+
+fn state_lines(pr: u64, state: &State) -> Vec<Line> {
     match &state.kind {
         Kind::Merged { running } if running.is_empty() => {
-            vec![line(pr, "MERGED · stop watching; clean up the worktree")]
+            vec![text(pr, "MERGED · stop watching; clean up the worktree")]
         }
-        Kind::Merged { running } => vec![line(
+        Kind::Merged { running } => vec![text(
             pr,
             &format!(
                 "MERGED · still running: {} · watch them: cargo xtask pr-watch {pr} --after-merge",
                 running.join(", ")
             ),
         )],
-        Kind::Closed => vec![line(pr, "CLOSED · stop watching")],
+        Kind::Closed => vec![text(pr, "CLOSED · stop watching")],
         Kind::Conflict { files } => {
             let action = "git merge origin/main, resolve, push";
             if files.is_empty() {
-                vec![line(pr, &format!("CONFLICT with main · {action}"))]
+                vec![text(pr, &format!("CONFLICT with main · {action}"))]
             } else {
                 let files = files.join(", ");
-                vec![line(
+                vec![text(
                     pr,
                     &format!("CONFLICT with main in {files} · {action}"),
                 )]
             }
         }
         Kind::Fail { failed, behind } => {
-            let mut lines = fail_lines(pr, failed, FIX_ACTION, digest);
+            let mut lines = fail_lines(pr, failed, FIX_ACTION);
             match behind {
                 Behind::No => {}
-                Behind::Act => lines.push(line(pr, &format!("also: BEHIND main · {MERGE_MAIN}"))),
+                Behind::Act => lines.push(text(pr, &format!("also: BEHIND main · {MERGE_MAIN}"))),
                 Behind::Note => lines.push(also_behind_note(pr)),
             }
             lines
         }
         Kind::WaitingForJann { behind } => {
-            let mut lines = vec![line(
+            let mut lines = vec![text(
                 pr,
                 "WAITING FOR JANN · nothing to do until he approves",
             )];
@@ -106,13 +119,13 @@ fn state_lines(pr: u64, state: &State, digest: &dyn Fn(&CheckState) -> Vec<Strin
             }
             lines
         }
-        Kind::Behind => vec![line(pr, &format!("BEHIND main · {MERGE_MAIN}"))],
+        Kind::Behind => vec![text(pr, &format!("BEHIND main · {MERGE_MAIN}"))],
         Kind::Pending {
             done,
             all,
             draft,
             missing,
-        } => vec![line(
+        } => vec![text(
             pr,
             &format!(
                 "PENDING · {done}/{all} checks{}{}",
@@ -120,7 +133,7 @@ fn state_lines(pr: u64, state: &State, digest: &dyn Fn(&CheckState) -> Vec<Strin
                 draft_hint(*draft)
             ),
         )],
-        Kind::Green { checks } => vec![line(
+        Kind::Green { checks } => vec![text(
             pr,
             &format!("GREEN · all {checks} checks passed · waiting for merge"),
         )],
@@ -145,8 +158,8 @@ fn draft_hint(draft: bool) -> &'static str {
     }
 }
 
-fn also_behind_note(pr: u64) -> String {
-    line(
+fn also_behind_note(pr: u64) -> Line {
+    text(
         pr,
         "also: behind main · Jann updates the branch when he approves",
     )
@@ -163,23 +176,16 @@ pub fn check_name(check: &CheckState) -> String {
     }
 }
 
-/// The `FAIL` line of each check, with `action` as what to do, and its digest lines below it.
+/// The `FAIL` line of each check, with `action` as what to do, and its digest below it.
 #[must_use]
-pub fn fail_lines(
-    pr: u64,
-    checks: &[CheckState],
-    action: &str,
-    digest: &dyn Fn(&CheckState) -> Vec<String>,
-) -> Vec<String> {
-    let mut lines = Vec::new();
-    for check in checks {
-        lines.push(line(
-            pr,
-            &format!("FAIL {} · {} · {action}", check_name(check), check.link),
-        ));
-        lines.extend(digest(check).into_iter().map(|d| format!("    {d}")));
-    }
-    lines
+pub fn fail_lines(pr: u64, checks: &[CheckState], action: &str) -> Vec<Line> {
+    checks
+        .iter()
+        .flat_map(|check| {
+            let words = format!("FAIL {} · {} · {action}", check_name(check), check.link);
+            [text(pr, &words), Line::Digest(check.clone())]
+        })
+        .collect()
 }
 
 /// The progress line of `--after-merge`.
@@ -218,8 +224,15 @@ mod tests {
         }
     }
 
-    fn no_digest(_: &CheckState) -> Vec<String> {
-        Vec::new()
+    /// The text of `lines`, without the digests.
+    fn texts(lines: Vec<Line>) -> Vec<String> {
+        lines
+            .into_iter()
+            .filter_map(|line| match line {
+                Line::Text(text) => Some(text),
+                Line::Digest(_) => None,
+            })
+            .collect()
     }
 
     fn state(kind: Kind) -> Event {
@@ -230,7 +243,7 @@ mod tests {
     }
 
     fn lines(kind: Kind) -> Vec<String> {
-        render(7, &state(kind), &no_digest)
+        texts(render(7, &state(kind)))
     }
 
     fn fail(behind: Behind) -> Kind {
@@ -269,14 +282,13 @@ mod tests {
     // AC: MP-00.8
     #[test]
     fn fail_lines_carry_the_link_and_the_digest() {
-        let digest = |c: &CheckState| vec![format!("FAIL [ {}", c.name), "panicked".to_string()];
-        let got = render(7, &state(fail(Behind::No)), &digest);
+        let fail_line =
+            "pr #7 · FAIL ci / test · https://example.test/test · fix, check locally, push";
         assert_eq!(
-            got,
+            render(7, &state(fail(Behind::No))),
             [
-                "pr #7 · FAIL ci / test · https://example.test/test · fix, check locally, push",
-                "    FAIL [ test",
-                "    panicked",
+                Line::Text(fail_line.to_string()),
+                Line::Digest(check("ci", "test")),
             ]
         );
     }
@@ -376,7 +388,7 @@ mod tests {
             },
         };
         assert_eq!(
-            render(7, &event, &no_digest),
+            texts(render(7, &event)),
             ["pr #7 · PENDING · new head abcdef0 · 3/3 checks · draft: mark it ready for review"]
         );
     }
@@ -384,11 +396,7 @@ mod tests {
     // AC: MP-00.8
     #[test]
     fn new_failures_print_only_their_fail_lines() {
-        let got = render(
-            7,
-            &Event::NewFailures(vec![check("ci", "lint")]),
-            &no_digest,
-        );
+        let got = texts(render(7, &Event::NewFailures(vec![check("ci", "lint")])));
         assert_eq!(
             got,
             ["pr #7 · FAIL ci / lint · https://example.test/lint · fix, check locally, push"]
@@ -411,7 +419,7 @@ mod tests {
             },
         };
         assert_eq!(
-            render(7, &event, &no_digest),
+            texts(render(7, &event)),
             ["pr #7 · PENDING · new head abcdef0 · 0/3 checks"]
         );
     }
@@ -427,7 +435,7 @@ mod tests {
             },
         };
         assert_eq!(
-            render(7, &event, &no_digest),
+            texts(render(7, &event)),
             [
                 "pr #7 · new head abcdef0",
                 "pr #7 · MERGED · stop watching; clean up the worktree"
@@ -465,7 +473,7 @@ mod tests {
             "pr #7 · not merged · use cargo xtask pr-watch 7"
         );
         assert_eq!(
-            fail_lines(7, &[check("", "t")], FIX_AFTER_MERGE_ACTION, &no_digest),
+            texts(fail_lines(7, &[check("", "t")], FIX_AFTER_MERGE_ACTION)),
             ["pr #7 · FAIL t · https://example.test/t · fix on a new branch from main"]
         );
     }
@@ -482,7 +490,6 @@ mod tests {
     // AC: MP-00.8
     #[test]
     fn every_line_starts_with_the_pull_request() {
-        let digest = |_: &CheckState| vec!["x".to_string()];
         let kinds = [
             Kind::Merged { running: vec![] },
             Kind::Closed,
@@ -502,8 +509,8 @@ mod tests {
             Kind::Green { checks: 2 },
         ];
         for kind in kinds {
-            for l in render(12, &state(kind), &digest) {
-                assert!(l.starts_with("pr #12 · ") || l.starts_with("    "), "{l}");
+            for l in texts(render(12, &state(kind))) {
+                assert!(l.starts_with("pr #12 · "), "{l}");
             }
         }
     }

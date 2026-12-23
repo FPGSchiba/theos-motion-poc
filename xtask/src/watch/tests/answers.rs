@@ -64,10 +64,14 @@ fn watched(
     let required = Desired::load(root)?.required_contexts()?;
     let state = classify(&snapshot, Some(&snapshot), &required);
     let word = state.kind.word();
-    Ok((
-        word,
-        render(7, &events::Event::State(state), &|_| Vec::new()),
-    ))
+    let texts = render(7, &events::Event::State(state))
+        .into_iter()
+        .filter_map(|line| match line {
+            lines::Line::Text(text) => Some(text),
+            lines::Line::Digest(_) => None,
+        })
+        .collect();
+    Ok((word, texts))
 }
 
 // AC: MP-00.8

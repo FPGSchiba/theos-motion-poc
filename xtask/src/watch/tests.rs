@@ -3,6 +3,7 @@
 use std::collections::BTreeSet;
 use std::time::Duration;
 
+use super::job_logs::{LOG_RETRIES, LOG_RETRY_WAIT};
 use super::*;
 use crate::Error;
 use crate::git::testing::{TestResult, commit, git, init_repo};
@@ -14,7 +15,20 @@ mod conflicts;
 mod logs;
 mod merged;
 
+/// The time between two polls in these tests; every other sleep is a wait for a log.
+const POLL: Duration = Duration::from_secs(30);
+
 struct CountingSleeper(Vec<Duration>);
+
+impl CountingSleeper {
+    /// How many sleeps were between two polls and how many were waits for a log.
+    fn counts(&self) -> (usize, usize) {
+        let polls = self.0.iter().filter(|d| **d == POLL).count();
+        let log_waits = self.0.iter().filter(|d| **d == LOG_RETRY_WAIT).count();
+        assert_eq!(polls + log_waits, self.0.len(), "{:?}", self.0);
+        (polls, log_waits)
+    }
+}
 
 impl Sleeper for CountingSleeper {
     fn sleep(&mut self, duration: Duration) {
@@ -116,7 +130,10 @@ fn passed3() -> Vec<CheckState> {
 struct Run {
     outcome: Outcome,
     lines: Vec<String>,
+    /// The sleeps between two polls.
     sleeps: usize,
+    /// The waits for the log of a failed job.
+    log_waits: usize,
     conflict_calls: usize,
     github: FakeGitHub,
 }
@@ -126,7 +143,7 @@ fn run_with(github: FakeGitHub, mut finder: FakeConflicts) -> TestResult<Run> {
     let mut out = Vec::new();
     let options = Options {
         pr: 7,
-        interval: Duration::from_secs(30),
+        interval: POLL,
     };
     let outcome = watch(
         &github,
@@ -136,15 +153,12 @@ fn run_with(github: FakeGitHub, mut finder: FakeConflicts) -> TestResult<Run> {
         &BTreeSet::new(),
         &mut out,
     )?;
-    assert!(
-        sleeper.0.iter().all(|d| *d == Duration::from_secs(30)),
-        "{:?}",
-        sleeper.0
-    );
+    let (sleeps, log_waits) = sleeper.counts();
     Ok(Run {
         outcome,
         lines: String::from_utf8(out)?.lines().map(str::to_owned).collect(),
-        sleeps: sleeper.0.len(),
+        sleeps,
+        log_waits,
         conflict_calls: finder.calls,
         github,
     })

@@ -94,8 +94,9 @@ fn is_pytest_failure(text: &str) -> bool {
     summary || import
 }
 
-/// The place in a line `--> <file>:<line>:<column>`, which ruff prints under the line that says what
-/// it found, for the files ruff reads: Python, stubs and TOML. Rust's places are left out: their `error` line is kept already.
+/// The place in a line `--> <file>:<line>:<column>`, which ruff prints under the line that says
+/// what it found, for the files ruff reads: Python, stubs and TOML. Rust's places are left out:
+/// their `error` line is kept already.
 fn ruff_place(line: &str) -> Option<&str> {
     let line = line.trim();
     let read_by_ruff = [".py:", ".pyi:", ".toml:"]

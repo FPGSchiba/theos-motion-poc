@@ -5,11 +5,13 @@
 //! - [`state`]: the state a snapshot is in, as a pure function.
 //! - [`mod@digest`]: the lines that say why a job failed.
 //! - [`mod@events`]: the diff of two states.
+//! - [`job_logs`]: the logs of failed jobs, asked for until GitHub has them.
 //! - [`lines`]: the exact lines that are printed.
 
 pub mod after_merge;
 pub mod digest;
 pub mod events;
+pub mod job_logs;
 pub mod lines;
 pub mod snapshot;
 pub mod state;
@@ -17,22 +19,22 @@ pub mod state;
 #[cfg(test)]
 mod tests;
 
-use std::cell::RefCell;
-use std::collections::{BTreeSet, HashMap};
+use std::collections::BTreeSet;
 use std::io::Write;
 use std::path::PathBuf;
 use std::time::Duration;
 
 use crate::git::Git;
-use crate::github::{CheckState, PullRequests};
+use crate::github::PullRequests;
 use crate::{Error, Result};
-use digest::{digest, single_line};
+use digest::single_line;
 use events::events;
+use job_logs::JobLogs;
 use lines::{github_error, render};
 use snapshot::Snapshot;
 use state::{Kind, State, classify};
 
-/// Sleeps between two polls.
+/// Sleeps between two polls, and between two tries to read a log.
 pub trait Sleeper {
     /// Waits for `duration`.
     fn sleep(&mut self, duration: Duration);
@@ -101,7 +103,7 @@ pub fn watch(
     out: &mut dyn Write,
 ) -> Result<Outcome> {
     let pr = options.pr;
-    let logs = DigestCache::new(github);
+    let mut logs = JobLogs::new(github);
     let mut previous: Option<Snapshot> = None;
     let mut previous_state: Option<State> = None;
     let mut retries = Retries::default();
@@ -122,9 +124,7 @@ pub fn watch(
                         .unwrap_or_else(|error| vec![files_unavailable(&error)]);
                 }
                 for event in events(previous_state.as_ref(), &state) {
-                    for line in render(pr, &event, &|check| logs.lines(check)) {
-                        write_line(out, &line)?;
-                    }
+                    logs.write(render(pr, &event), sleeper, out)?;
                 }
                 let ended = matches!(state.kind, Kind::Merged { .. } | Kind::Closed);
                 previous = Some(snapshot);
@@ -246,42 +246,6 @@ pub fn write_line(out: &mut dyn Write, line: &str) -> Result<()> {
     };
     writeln!(out, "{line}").map_err(io)?;
     out.flush().map_err(io)
-}
-
-/// The digest lines of failed checks, read once per job link. Only a log that was read is kept; a
-/// log that could not be read is tried again the next time the check is shown. A check that is
-/// not a job, such as `GitGuardian`, has no log and no lines.
-struct DigestCache<'a> {
-    github: &'a dyn PullRequests,
-    logs: RefCell<HashMap<String, Vec<String>>>,
-}
-
-impl<'a> DigestCache<'a> {
-    fn new(github: &'a dyn PullRequests) -> Self {
-        Self {
-            github,
-            logs: RefCell::new(HashMap::new()),
-        }
-    }
-
-    fn lines(&self, check: &CheckState) -> Vec<String> {
-        if !check.is_actions_job() {
-            return Vec::new();
-        }
-        if let Some(lines) = self.logs.borrow().get(&check.link) {
-            return lines.clone();
-        }
-        match self.github.failed_log(&check.link) {
-            Ok(log) => {
-                let lines = digest(&log);
-                self.logs
-                    .borrow_mut()
-                    .insert(check.link.clone(), lines.clone());
-                lines
-            }
-            Err(error) => vec![format!("(log not available: {error})")],
-        }
-    }
 }
 
 /// Finds conflicting files with git: fetches `main` and the pull request head, then merges in

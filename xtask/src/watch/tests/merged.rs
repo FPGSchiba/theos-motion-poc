@@ -21,13 +21,15 @@ fn run_after_merge(polls: Vec<Poll>) -> TestResult<Run> {
     let mut out = Vec::new();
     let options = Options {
         pr: 7,
-        interval: Duration::from_secs(30),
+        interval: POLL,
     };
     let outcome = after_merge::watch(&github, &mut sleeper, &options, &mut out)?;
+    let (sleeps, log_waits) = sleeper.counts();
     Ok(Run {
         outcome,
         lines: String::from_utf8(out)?.lines().map(str::to_owned).collect(),
-        sleeps: sleeper.0.len(),
+        sleeps,
+        log_waits,
         conflict_calls: 0,
         github,
     })
@@ -78,12 +80,14 @@ fn after_merge_reports_progress_failures_and_the_end() -> TestResult {
     ])?;
     assert_eq!(got.outcome, Outcome::Ended);
     assert_eq!(got.sleeps, 3);
+    assert_eq!(got.log_waits, LOG_RETRIES as usize);
     assert_eq!(
         got.lines,
         [
             "pr #7 · PENDING · 1/3 checks",
             "pr #7 · PENDING · 2/3 checks",
-            "pr #7 · FAIL platforms / windows · https://github.com/o/r/actions/runs/1/job/7 · fix on a new branch from main",
+            "pr #7 · FAIL platforms / windows · https://github.com/o/r/actions/runs/1/job/7 · \
+             fix on a new branch from main",
             "    (log not available: GitHub: gh api <job logs>: no log scripted)",
             "pr #7 · AFTER MERGE · 1 failed",
         ]
