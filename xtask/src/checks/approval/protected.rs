@@ -136,43 +136,71 @@ pub fn touched(
         .into_iter()
         .filter(|path| rules.matches(path))
         .collect();
-    for rule in &rules.tables {
-        if table_changed(git, rule, merge_base, head)? {
-            touched.push(format!("{} [{}]", rule.file, rule.table));
-        }
+    for change in changed_tables(git, rules, merge_base, head)? {
+        touched.push(format!("{} [{}]", change.rule.file, change.rule.table));
     }
     Ok(touched)
 }
 
-/// Whether the table of `rule` differs between `merge_base` and `head`. Identical text is the
-/// same table; otherwise the parsed tables are compared, and a file that cannot be read as TOML
-/// on either side counts as a change.
-fn table_changed(git: &Git, rule: &TableRule, merge_base: &str, head: &str) -> Result<bool> {
-    let before = git.show(merge_base, &rule.file)?;
-    let after = git.show(head, &rule.file)?;
-    if before == after {
-        return Ok(false);
+/// A protected table that is not the same on both sides.
+pub(super) struct TableChange<'a> {
+    pub(super) rule: &'a TableRule,
+    pub(super) before: Lookup,
+    pub(super) after: Lookup,
+}
+
+/// The protected tables that differ between `merge_base` and `head`. Identical text is the same
+/// table; otherwise the parsed tables are compared, and a file that cannot be read as TOML on
+/// either side counts as a change.
+pub(super) fn changed_tables<'a>(
+    git: &Git,
+    rules: &'a ProtectedPaths,
+    merge_base: &str,
+    head: &str,
+) -> Result<Vec<TableChange<'a>>> {
+    let mut changes = Vec::new();
+    for rule in &rules.tables {
+        let before = git.show(merge_base, &rule.file)?;
+        let after = git.show(head, &rule.file)?;
+        if before == after {
+            continue;
+        }
+        let before = lookup(before.as_deref(), rule);
+        let after = lookup(after.as_deref(), rule);
+        let unreadable = [&before, &after]
+            .iter()
+            .any(|side| matches!(side, Lookup::Unreadable(_)));
+        if unreadable || before != after {
+            changes.push(TableChange {
+                rule,
+                before,
+                after,
+            });
+        }
     }
-    Ok(
-        match (
-            lookup(before.as_deref(), rule),
-            lookup(after.as_deref(), rule),
-        ) {
-            (Lookup::Unreadable, _) | (_, Lookup::Unreadable) => true,
-            (before, after) => before != after,
-        },
-    )
+    Ok(changes)
 }
 
 /// What a file says about a table.
 #[derive(PartialEq)]
-enum Lookup {
+pub(super) enum Lookup {
     /// The file is not there, or has no such table.
     Absent,
     /// The table, as parsed.
     Found(toml::Value),
-    /// The file is not TOML.
-    Unreadable,
+    /// The file is not TOML; its text.
+    Unreadable(String),
+}
+
+impl Lookup {
+    /// The content as a kind and a text, the same for tables that are equal as parsed TOML.
+    pub(super) fn content(&self) -> (&'static str, String) {
+        match self {
+            Self::Absent => ("absent", String::new()),
+            Self::Found(table) => ("table", table.to_string()),
+            Self::Unreadable(text) => ("text", text.clone()),
+        }
+    }
 }
 
 /// The table of `rule` in `text`, the content of its file.
@@ -181,7 +209,7 @@ fn lookup(text: Option<&str>, rule: &TableRule) -> Lookup {
         return Lookup::Absent;
     };
     let Ok(file) = lints::parse(&rule.file, text) else {
-        return Lookup::Unreadable;
+        return Lookup::Unreadable(text.to_owned());
     };
     let file = toml::Value::Table(file);
     rule.table

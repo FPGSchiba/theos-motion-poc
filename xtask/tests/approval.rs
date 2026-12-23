@@ -1,5 +1,5 @@
 //! What `approval` reads from git, over temporary repositories made with the `git` command line:
-//! the protected paths and tables a pull request touches, and the fingerprint of its changes.
+//! the protected paths and tables a pull request touches, and the fingerprint of those changes.
 //! The last test keeps `gate/protected-paths.toml` and `docs/gate.md` §5 saying the same.
 
 use std::collections::BTreeSet;
@@ -113,11 +113,11 @@ impl Repo {
         Ok(touched)
     }
 
-    /// The fingerprint of the changes of `head` since the merge base of `onto` and `head`.
+    /// The fingerprint of the protected changes of `head` since the merge base of `onto` and `head`.
     fn fingerprint(&self, onto: &str, head: &str) -> TestResult<Fingerprint> {
         let git = self.repository();
         let merge_base = git.merge_base(onto, head)?;
-        Ok(fingerprint::compute(&git, &merge_base, head)?)
+        Ok(fingerprint::compute(&git, &rules()?, &merge_base, head)?)
     }
 }
 
@@ -293,6 +293,40 @@ fn lints_table_change_is_protected() -> TestResult {
     Ok(())
 }
 
+// AC: MP-00.4
+#[test]
+fn a_change_of_the_ruff_table_is_protected() -> TestResult {
+    const PYPROJECT: &str = "\
+[project]
+name = \"x\"
+version = \"0.1.0\"
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = [\"E\", \"F\"]
+";
+    let (repo, _) = base_repo()?;
+    repo.write("pyproject.toml", PYPROJECT)?;
+    let base = repo.commit("feat: python project")?;
+    for (name, text, protected) in [
+        ("version", PYPROJECT.replace("0.1.0", "0.2.0"), false),
+        ("line length", PYPROJECT.replace("100", "200"), true),
+        ("rule set", PYPROJECT.replace(", \"F\"", ""), true),
+    ] {
+        repo.write("pyproject.toml", &text)?;
+        let head = repo.commit(&format!("chore: change the {name}"))?;
+        let expected: &[&str] = if protected {
+            &["pyproject.toml [tool.ruff]"]
+        } else {
+            &[]
+        };
+        assert_eq!(repo.touched(&base, &head)?, expected, "{name}");
+    }
+    Ok(())
+}
+
 #[test]
 fn a_manifest_that_comes_goes_or_breaks_is_protected() -> TestResult {
     // No manifest on the base: one with lints is new.
@@ -440,12 +474,70 @@ fn fingerprint_changes_on_mode_change() -> TestResult {
     Ok(())
 }
 
+// AC: MP-00.4
+#[test]
+fn fingerprint_ignores_changes_outside_the_protected_content() -> TestResult {
+    let (repo, _) = base_repo()?;
+    repo.write("docs/a.md", "text\n")?;
+    repo.write("Cargo.toml", &LINTS.replace("\"deny\"", "\"forbid\""))?;
+    let first = repo.fingerprint("main", &repo.commit("docs: change a and a lint")?)?;
+
+    // Code, a file `except` names, and the manifest outside the protected table.
+    repo.write("src/lib.rs", "// two\n")?;
+    repo.write("docs/status.md", "the status\n")?;
+    repo.write(
+        "Cargo.toml",
+        &LINTS
+            .replace("\"deny\"", "\"forbid\"")
+            .replace("0.0.0", "0.1.0"),
+    )?;
+    let head = repo.commit("feat: change what is not protected")?;
+    assert_eq!(repo.fingerprint("main", &head)?, first);
+
+    // One more protected file moves it, a deletion of the first one too.
+    repo.write("gate/new.toml", "")?;
+    let more = repo.fingerprint("main", &repo.commit("chore: add a gate file")?)?;
+    assert_ne!(more, first);
+    repo.git(&["rm", "-q", "docs/a.md"])?;
+    let head = repo.commit("docs: delete a")?;
+    assert_ne!(repo.fingerprint("main", &head)?, more);
+    Ok(())
+}
+
+// AC: MP-00.4
+#[test]
+fn fingerprint_follows_the_content_of_a_protected_table() -> TestResult {
+    let (repo, _) = base_repo()?;
+    let mut seen = Vec::new();
+    // The last two cannot be read as TOML; each text is a content of its own.
+    for text in [
+        LINTS.replace("\"deny\"", "\"warn\""),
+        LINTS.replace("\"deny\"", "\"allow\""),
+        "[workspace]\n".to_owned(),
+        "this is [not toml".to_owned(),
+        "this is [not toml either".to_owned(),
+    ] {
+        repo.write("Cargo.toml", &text)?;
+        let head = repo.commit("chore: change the lints")?;
+        let fingerprint = repo.fingerprint("main", &head)?;
+        assert!(!seen.contains(&fingerprint), "{text}");
+        seen.push(fingerprint);
+    }
+
+    // The first table again, written in another way.
+    let same = LINTS.replace("\"deny\"", "'warn' # a comment");
+    repo.write("Cargo.toml", &same)?;
+    let head = repo.commit("style: reformat the lints")?;
+    assert_eq!(repo.fingerprint("main", &head)?, seen[0]);
+    Ok(())
+}
+
 #[test]
 fn fingerprint_changes_when_a_binary_changes() -> TestResult {
     let (repo, _) = base_repo()?;
-    fs::write(repo.path().join("docs.bin"), [0_u8, 1, 2, 3])?;
+    fs::write(repo.path().join("docs").join("a.bin"), [0_u8, 1, 2, 3])?;
     let first = repo.commit("feat: binary")?;
-    fs::write(repo.path().join("docs.bin"), [0_u8, 1, 2, 4])?;
+    fs::write(repo.path().join("docs").join("a.bin"), [0_u8, 1, 2, 4])?;
     let second = repo.commit("feat: binary again")?;
     assert_ne!(
         repo.fingerprint("main", &first)?,
@@ -455,11 +547,11 @@ fn fingerprint_changes_when_a_binary_changes() -> TestResult {
 }
 
 #[test]
-fn fingerprint_is_the_sha256_of_the_raw_diff() -> TestResult {
+fn fingerprint_is_a_sha256_that_does_not_depend_on_when_it_is_asked() -> TestResult {
     let (repo, base) = base_repo()?;
     repo.write("docs/a.md", "text\n")?;
     let head = repo.commit("docs: change a")?;
-    let fingerprint = fingerprint::compute(&repo.repository(), &base, &head)?;
+    let fingerprint = fingerprint::compute(&repo.repository(), &rules()?, &base, &head)?;
     assert_eq!(fingerprint.0.len(), 64);
     assert!(
         Fingerprint::parse(&fingerprint.0).is_some(),
@@ -468,10 +560,10 @@ fn fingerprint_is_the_sha256_of_the_raw_diff() -> TestResult {
     // The same changes at the same base give the same fingerprint, whenever it is asked.
     assert_eq!(
         fingerprint,
-        fingerprint::compute(&repo.repository(), &base, &head)?
+        fingerprint::compute(&repo.repository(), &rules()?, &base, &head)?
     );
     // No changes is a fingerprint too: the hash of nothing.
-    let none = fingerprint::compute(&repo.repository(), &head, &head)?;
+    let none = fingerprint::compute(&repo.repository(), &rules()?, &head, &head)?;
     assert_eq!(
         none.0,
         "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
@@ -558,61 +650,77 @@ fn section<'a>(text: &'a str, prefix: &str) -> Option<&'a str> {
         .map(|section| section.body)
 }
 
-/// Every inline code span in `text`.
-fn backticked(text: &str) -> BTreeSet<String> {
-    markdown::code_spans(text).into_iter().collect()
+/// What `docs/gate.md` §5 lists.
+#[derive(PartialEq, Eq, Debug, Default)]
+struct Section5 {
+    protected: BTreeSet<String>,
+    except: BTreeSet<String>,
+    /// `(file, table)`.
+    tables: BTreeSet<(String, String)>,
 }
 
-fn strings(table: &toml::Table, key: &str) -> TestResult<Vec<String>> {
-    let Some(list) = table.get(key) else {
-        return Ok(Vec::new());
-    };
-    let list = list.as_array().ok_or("not a list")?;
+/// Reads the list of §5. An item names patterns, then after `except` the ones left out. An item
+/// with a `[table]` names pairs instead: the table, then the file it is in.
+fn read_section_5(section: &str) -> TestResult<Section5> {
+    let mut found = Section5::default();
+    // The first paragraph after the list ends it; a wrapped item goes on in an indented line.
+    let list = section.trim_start().split("\n\n").next().unwrap_or("");
+    for item in list.split("\n- ") {
+        let spans = markdown::code_spans(item);
+        if spans.iter().any(|span| span.starts_with('[')) {
+            for pair in spans.chunks(2) {
+                let [table, file] = pair else {
+                    return Err(format!("a table without its file: {item}").into());
+                };
+                let table = table
+                    .strip_prefix('[')
+                    .and_then(|table| table.strip_suffix(']'))
+                    .ok_or_else(|| format!("expected a [table]: {item}"))?;
+                found.tables.insert((file.clone(), table.to_owned()));
+            }
+        } else {
+            let (protected, except) = item.split_once("except").unwrap_or((item, ""));
+            found.protected.extend(markdown::code_spans(protected));
+            found.except.extend(markdown::code_spans(except));
+        }
+    }
+    Ok(found)
+}
+
+fn strings(table: &toml::Table, key: &str) -> TestResult<BTreeSet<String>> {
+    let list = table
+        .get(key)
+        .and_then(toml::Value::as_array)
+        .ok_or_else(|| format!("`{key}` is not a list"))?;
     list.iter()
         .map(|item| Ok(item.as_str().ok_or("not a string")?.to_owned()))
         .collect()
 }
 
+// AC: MP-00.4
 #[test]
-fn protected_paths_toml_matches_gate_md_section_5() -> TestResult {
+fn protected_paths_toml_is_the_list_of_gate_md_section_5() -> TestResult {
     let root = repo_root()?;
-    let gate_md = fs::read_to_string(root.join("docs").join("gate.md"))?;
-    let section_5 = section(&gate_md, "5.").ok_or("docs/gate.md has no §5")?;
-    let in_gate_md = backticked(section_5);
+    let gate_md = fs::read_to_string(root.join("docs").join("gate.md"))?.replace("\r\n", "\n");
+    let in_gate_md = read_section_5(section(&gate_md, "5.").ok_or("docs/gate.md has no §5")?)?;
     assert!(
-        in_gate_md.contains("CLAUDE.md"),
-        "the section was not found: {section_5}"
+        !in_gate_md.protected.is_empty()
+            && !in_gate_md.except.is_empty()
+            && !in_gate_md.tables.is_empty(),
+        "the list was not read: {in_gate_md:?}"
     );
 
     let config: toml::Table =
         fs::read_to_string(root.join("gate").join("protected-paths.toml"))?.parse()?;
-    let protected = strings(&config, "protected")?;
-    let except = strings(&config, "except")?;
-    assert!(
-        protected.len() > 1,
-        "the protected list is empty or was not read"
-    );
-    for pattern in protected.iter().chain(&except) {
-        assert!(
-            in_gate_md.contains(pattern),
-            "`{pattern}` is in gate/protected-paths.toml but not backticked in docs/gate.md §5"
-        );
-    }
-
-    // The tables are named as `[workspace.lints]` of the root `Cargo.toml`.
-    let rules = rules()?;
-    assert_ne!(rules.tables(), [], "no table is protected");
-    for rule in rules.tables() {
-        let table = format!("[{}]", rule.table);
-        assert!(
-            in_gate_md.contains(table.as_str()),
-            "{table} is not in docs/gate.md §5"
-        );
-        assert!(
-            in_gate_md.contains(rule.file.as_str()),
-            "{} is not in docs/gate.md §5",
-            rule.file
-        );
-    }
+    let in_file = Section5 {
+        protected: strings(&config, "protected")?,
+        except: strings(&config, "except")?,
+        tables: rules()?
+            .tables()
+            .iter()
+            .map(|rule| (rule.file.clone(), rule.table.clone()))
+            .collect(),
+    };
+    assert_eq!(in_file, in_gate_md);
     Ok(())
 }
