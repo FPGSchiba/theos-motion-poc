@@ -17,20 +17,20 @@ pub const TYPES: [&str; 10] = [
 
 /// The commit scopes of `CONTRIBUTING.md` §2.
 pub const SCOPES: [&str; 14] = [
-    "content",
-    "vcs",
-    "studio",
+    "contracts",
+    "sim",
+    "clips",
+    "viewer",
+    "bridge",
+    "trainer",
+    "metrics",
+    "tasks",
     "cli",
-    "mcp",
-    "editor",
-    "ui",
-    "generators",
     "xtask",
     "gate",
     "spec",
     "docs",
-    "design",
-    "release",
+    "results",
 ];
 
 /// The first line of a commit: `type(scope)!: summary`.

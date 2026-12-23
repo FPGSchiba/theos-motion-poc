@@ -1,5 +1,4 @@
-//! `cargo xtask pr-watch --after-merge`: the checks of a merged pull request, until they finish
-//! (spec `docs/specs/phases/P54-platforms-every-pr.md` section 5.4).
+//! `cargo xtask pr-watch --after-merge`: the checks of a merged pull request, until they finish.
 
 use std::io::Write;
 

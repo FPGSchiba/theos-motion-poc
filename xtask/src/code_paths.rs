@@ -1,8 +1,9 @@
-//! Which paths no check reads: `gate/code-paths.toml` (`docs/specs/phases/P50-leaner-ci.md` §5.3).
+//! Which paths no check reads: `gate/code-paths.toml` (`docs/gate.md` §1).
 //!
 //! A path is non-code when it matches `non_code` and not `always_code`. Everything else is code,
 //! so a new path counts as code until someone lists it. `non_code` matches exactly, `always_code`
-//! ignores letter case, because the tool configs it names are found in any case.
+//! ignores letter case, because the tool configs it names are found in any case. The old probes under `reference/` ([`is_outside`]) are never
+//! code, whatever `always_code` says.
 //!
 //! `gate_docs` is a third list: the documents only the gate's own checks and tests read. Each
 //! entry stays in `always_code`, so every other rule still treats it as code. It matches exactly.
@@ -16,6 +17,7 @@ use globset::GlobSet;
 use serde::Deserialize;
 
 use crate::checks::lints;
+use crate::files::is_outside;
 use crate::globs;
 use crate::{Error, Result};
 
@@ -97,12 +99,15 @@ impl CodePaths {
         &self.gate_docs
     }
 
-    /// Whether no check reads `path` (repo-relative, with `/`): it matches `non_code` and not
-    /// `always_code`. The lists file itself is always code, so a pull request cannot make its
+    /// Whether no check reads `path` (repo-relative, with `/`): it is outside every check
+    /// ([`is_outside`]), or it matches `non_code` and not `always_code`. The lists file itself is always code, so a pull request cannot make its
     /// own change to the lists skip the tests that guard them.
     #[must_use]
     pub fn is_non_code(&self, path: &str) -> bool {
-        path != FILE && self.non_code_set.is_match(path) && !self.always_code_set.is_match(path)
+        is_outside(path)
+            || (path != FILE
+                && self.non_code_set.is_match(path)
+                && !self.always_code_set.is_match(path))
     }
 
     /// The `non_code` patterns, in file order.
@@ -144,25 +149,28 @@ mod tests {
             "CONTRIBUTING.md",
             ".github/workflows/ci.yml",
             ".github/pull_request_template.md",
-            "research/app/src/x.ts",
             "docs/x/Cargo.toml",
-            "research/Cargo.lock",
+            ".claude/Cargo.lock",
             "docs/CLIPPY.TOML",
             "docs/.clippy.toml",
             "docs/x/rustfmt.toml",
-            "research/.rustfmt.toml",
-            "research/rust-toolchain",
-            "design/rust-toolchain.toml",
+            ".claude/.rustfmt.toml",
+            ".claude/rust-toolchain",
+            "docs/rust-toolchain.toml",
             "docs/Rust-Toolchain",
-            "design/.cargo/config.toml",
+            "docs/.cargo/config.toml",
             "docs/.gitignore",
-            "research/.gitattributes",
-            "crates/theos/src/main.rs",
+            ".claude/.gitattributes",
+            "crates/a/src/main.rs",
             "xtask/src/main.rs",
             "gate/tools.toml",
             "gate/code-paths.toml",
             "Cargo.toml",
-            "editor-ui/src/App.svelte",
+            "docs/x.py",
+            "docs/x.pyi",
+            "docs/x/pyproject.toml",
+            "pyproject.toml",
+            "uv.lock",
         ] {
             assert!(!paths.is_non_code(path), "{path}");
         }
@@ -170,18 +178,17 @@ mod tests {
     }
 
     #[test]
-    fn docs_research_design_and_notes_are_non_code() -> Result<()> {
+    fn docs_reference_and_notes_are_non_code() -> Result<()> {
         let paths = real()?;
         for path in [
             "docs/status.md",
-            "docs/specs/phases/P50-leaner-ci.md",
-            "docs/plans/P50-leaner-ci.md",
-            "research/notes.md",
-            "design/notes/ideas.md",
+            "docs/specs/phases/P00-foundation-and-gate.md",
+            "docs/plans/P00-foundation-and-gate.md",
+            "reference/README.md",
             "README.md",
             "CLAUDE.md",
-            ".claude/skills/theos-phase/SKILL.md",
-            "docs/ui/screens/01-start.png",
+            ".claude/skills/motion-phase/SKILL.md",
+            "docs/results/r1.png",
         ] {
             assert!(paths.is_non_code(path), "{path}");
         }
@@ -189,16 +196,18 @@ mod tests {
     }
 
     #[test]
-    fn the_design_system_the_ui_imports_is_code() -> Result<()> {
+    fn a_path_outside_every_check_is_non_code_whatever_always_code_says() -> Result<()> {
         let paths = real()?;
         for path in [
-            "design/theos-ui/tokens.css",
-            "design/theos-ui/components/bundle.css",
-            "design/theos-ui/fonts/inter.woff2",
-            "design/theos-ui/README.md",
+            "reference/x/Cargo.toml",
+            "reference/probes/runtime/mujoco/compare.py",
+            "reference/.gitignore",
         ] {
-            assert!(!paths.is_non_code(path), "{path}");
+            assert!(paths.is_non_code(path), "{path}");
         }
+        let empty = CodePaths::parse("non_code = []\nalways_code = [\"**\"]\ngate_docs = []")?;
+        assert!(empty.is_non_code("reference/x.rs"));
+        assert!(!empty.is_non_code("docs/x.md"));
         Ok(())
     }
 
@@ -207,13 +216,6 @@ mod tests {
         let paths = real()?;
         assert!(!paths.is_non_code("Docs/status.md"));
         assert!(!paths.is_non_code("readme.md"));
-        Ok(())
-    }
-
-    // AC: CE-08C.3
-    #[test]
-    fn a_ts_file_in_docs_is_code() -> Result<()> {
-        assert!(!real()?.is_non_code("docs/x.ts"));
         Ok(())
     }
 
@@ -243,7 +245,7 @@ gate_docs = []",
         }
         for path in [
             "docs/status.md",
-            "docs/specs/phases/P55-coverage-baseline.md",
+            "docs/specs/phases/P00-foundation-and-gate.md",
             "CONTRIBUTING.md",
             "docs/GATE.md",
         ] {

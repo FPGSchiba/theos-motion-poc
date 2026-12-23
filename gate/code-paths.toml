@@ -1,0 +1,45 @@
+# The paths no check of the gate reads (`docs/gate.md` §1). A pull request that
+# changes only these paths skips the checks it cannot affect. `cargo xtask` reads this file from the
+# checkout it runs in. Changing it is a protected change (`gate/**`).
+
+# Globs against repo-relative paths with `/`. `*` stays inside a folder, `**` crosses folders. A
+# path that is not listed here is code: every new folder and every new root file counts as code
+# until someone adds it to this list in a protected PR. These match exactly as written, including
+# case.
+non_code = [
+    "docs/**",
+    "reference/**",
+    "README.md",
+    "CLAUDE.md",
+    ".claude/**",
+]
+
+# Paths that are code although a `non_code` glob matches them. This list wins, in any folder. These
+# match whatever their case, because the tool configs are found in any case (the `lints` check).
+# Paths under `reference/` are the exception: old probes outside every check, never code.
+always_code = [
+    "docs/specs/00-umbrella.md",
+    "docs/gate.md",
+    "**/Cargo.toml",
+    "**/Cargo.lock",
+    "**/rust-toolchain",
+    "**/rust-toolchain.toml",
+    "**/clippy.toml",
+    "**/.clippy.toml",
+    "**/rustfmt.toml",
+    "**/.rustfmt.toml",
+    "**/.cargo/**",
+    "**/.gitignore",
+    "**/.gitattributes",
+    "**/*.py",
+    "**/*.pyi",
+    "**/pyproject.toml",
+]
+
+# The documents only the gate's own checks and tests read. A change that touches only these and
+# non-code paths runs the gate's checks only (`docs/gate.md` §1). Each entry stays in `always_code`,
+# so every other rule still treats it as code. These match exactly as written, including case.
+gate_docs = [
+    "docs/specs/00-umbrella.md",
+    "docs/gate.md",
+]

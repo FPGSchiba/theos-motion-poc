@@ -129,11 +129,12 @@ mod tests {
     const REAL_TEMPLATE: &str = include_str!("../../../.github/pull_request_template.md");
 
     /// Its sections, as the check must find them.
-    const HEADINGS: [&str; 6] = [
+    const HEADINGS: [&str; 7] = [
         "Phase",
         "Acceptance criteria",
         "Final review",
         "Rulings",
+        "Agreements with other sessions",
         "Gate",
         "Protected paths",
     ];

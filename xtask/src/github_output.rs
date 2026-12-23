@@ -1,5 +1,5 @@
 //! The step outputs of GitHub Actions: the file a step writes `name=value` lines to, which later
-//! steps and jobs read. `needs` and `platforms` hand their answers to the workflows through it.
+//! steps and jobs read. `needs` hands its answer to the workflows through it.
 
 use std::io::Write;
 use std::path::Path;

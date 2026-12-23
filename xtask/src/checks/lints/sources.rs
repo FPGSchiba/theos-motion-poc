@@ -1,12 +1,11 @@
 //! Rule 1 of `lints`: library, binary and build-script code is compiled from the `src/` of its
 //! crate, and holds no `include!`.
 //!
-//! `coverage` counts the lines of `crates/<name>/src/**` and `xtask/src/**` and nothing else
-//! (spec §5.4), so code that a library or a binary compiles from anywhere else, through
-//! `#[path]`, `include!` or a `path` in the manifest, would be outside the floor. The view says
-//! which files each artifact compiled (dep-info), so the rule needs no reading of paths: a file of
+//! What ships is read and reviewed in `crates/<name>/src/**` and `xtask/src/**`, so code that a
+//! library or a binary compiles from anywhere else, through `#[path]`, `include!` or a `path` in
+//! the manifest, would be easy to miss. The view says which files each artifact compiled (dep-info), so the rule needs no reading of paths: a file of
 //! such an artifact that is not under `<manifest_dir>/src/` is a finding. A build script may be
-//! its own `src_path` (`build.rs`). Test targets, examples and benchmarks are not measured code
+//! its own `src_path` (`build.rs`). Test targets, examples and benchmarks do not ship
 //! and may compile anything.
 //!
 //! `include!` in the files of those artifacts is a finding too: what it compiles is a file
@@ -33,7 +32,7 @@ fn findings(inputs: &Inputs<'_>) -> Vec<Finding> {
     let mut findings = Vec::new();
     // A file that several artifacts compile is read once for its includes.
     let mut included = BTreeSet::new();
-    for artifact in inputs.view.artifacts.iter().filter(|a| is_measured(a)) {
+    for artifact in inputs.view.artifacts.iter().filter(|a| ships(a)) {
         let src = src_prefix(&artifact.manifest_dir);
         for file in artifact.files.iter().filter(|file| is_rust(file)) {
             let inside = file.starts_with(&src)
@@ -43,7 +42,7 @@ fn findings(inputs: &Inputs<'_>) -> Vec<Finding> {
                     file,
                     format!(
                         "compiled into the {} `{}` of `{}` from outside its `src/`, where \
-                         `coverage` measures library and binary code; move it under `src/`",
+                         library and binary code belongs; move it under `src/`",
                         kind_name(artifact.kind),
                         artifact.name,
                         artifact.package
@@ -63,7 +62,7 @@ fn findings(inputs: &Inputs<'_>) -> Vec<Finding> {
 }
 
 /// Whether the artifact is library, binary or build-script code that is not a test build.
-fn is_measured(artifact: &Artifact) -> bool {
+fn ships(artifact: &Artifact) -> bool {
     !artifact.test
         && matches!(
             artifact.kind,
@@ -113,7 +112,7 @@ fn include_findings(source: &Source) -> Vec<Finding> {
                 &source.path,
                 line,
                 "`include!` in library, binary or build-script code: the file it compiles is not named by a \
-                 path that the check can follow, and `coverage` measures only `src/`; declare \
+                 path that the check can follow, so it can hide code outside `src/`; declare \
                  a module instead (`include_str!` and `include_bytes!` are fine)",
             )
         })

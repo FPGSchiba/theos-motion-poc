@@ -10,11 +10,12 @@ type TestResult<T = ()> = Result<T, Box<dyn Error>>;
 const TEMPLATE: &str = include_str!("../../.github/pull_request_template.md");
 
 /// The sections of the template.
-const HEADINGS: [&str; 6] = [
+const HEADINGS: [&str; 7] = [
     "Phase",
     "Acceptance criteria",
     "Final review",
     "Rulings",
+    "Agreements with other sessions",
     "Gate",
     "Protected paths",
 ];

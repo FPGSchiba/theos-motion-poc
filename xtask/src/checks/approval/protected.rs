@@ -243,7 +243,6 @@ mod tests {
             "Gate/protected-paths.toml",
             "Deny.toml",
             ".Cargo/config.toml",
-            "Design/theos-ui/x.html",
         ] {
             assert!(rules.matches(path), "{path}");
         }
@@ -273,11 +272,14 @@ mod tests {
     fn the_real_rules_leave_ordinary_code_alone() -> Result<()> {
         let rules = real()?;
         for path in [
-            "crates/theos-content/src/lib.rs",
+            "crates/a/src/lib.rs",
             "Cargo.toml",
             "Cargo.lock",
             "README.md",
-            "editor-ui/src/main.ts",
+            "pyproject.toml",
+            "uv.lock",
+            "docs/plans/P00-foundation-and-gate.md",
+            "docs/results/r1.md",
             "docs",
             "xtask-notes.md",
             "CLAUDE.mdx",
@@ -287,7 +289,7 @@ mod tests {
         }
         for path in [
             "CLAUDE.md",
-            ".claude/skills/theos-phase/SKILL.md",
+            ".claude/skills/motion-phase/SKILL.md",
             "CONTRIBUTING.md",
             ".github/workflows/ci.yml",
             "gate/protected-paths.toml",
@@ -295,19 +297,21 @@ mod tests {
             "deny.toml",
             "rust-toolchain.toml",
             ".cargo/config.toml",
-            "CHANGELOG.md",
-            "release-plz.toml",
-            "cliff.toml",
-            "design/theos-ui/tokens.css",
         ] {
             assert!(rules.matches(path), "{path}");
         }
         assert_eq!(
             rules.tables(),
-            [TableRule {
-                file: "Cargo.toml".to_owned(),
-                table: "workspace.lints".to_owned()
-            }]
+            [
+                TableRule {
+                    file: "Cargo.toml".to_owned(),
+                    table: "workspace.lints".to_owned()
+                },
+                TableRule {
+                    file: "pyproject.toml".to_owned(),
+                    table: "tool.ruff".to_owned()
+                }
+            ]
         );
         Ok(())
     }

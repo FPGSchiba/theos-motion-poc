@@ -3,7 +3,7 @@
 //! The checks that are cargo commands (`fmt`, `clippy`, `test`, `docs`, `deny`) describe what to
 //! run as [`CargoCommand`] values, which keeps their arguments testable without running them.
 //! The child gets an argument list, never a shell. [`run_cargo`] shows the child's output;
-//! [`capture_cargo`] reads it, and [`capture_cargo_showing_stderr`] reads it while cargo's stderr
+//! [`capture_cargo`] reads it, and `cargo_output_showing_stderr` reads it while cargo's stderr
 //! stays visible.
 
 use std::ffi::{OsStr, OsString};
@@ -84,21 +84,7 @@ pub fn capture_cargo(root: &Path, cmd: &CargoCommand) -> Result<Option<String>> 
 /// long command shows its progress to the person who runs it. (With `--message-format=json`
 /// cargo writes the compiler's diagnostics to stdout as JSON, so they are captured, not shown.)
 ///
-/// Returns what cargo wrote to stdout when it exited with 0, and `None` otherwise.
-///
-/// # Errors
-///
-/// Fails when cargo cannot be started.
-pub fn capture_cargo_showing_stderr(root: &Path, cmd: &CargoCommand) -> Result<Option<String>> {
-    let output = cargo_output_showing_stderr(root, cmd)?;
-    Ok(output
-        .status
-        .success()
-        .then(|| String::from_utf8_lossy(&output.stdout).into_owned()))
-}
-
-/// Like [`capture_cargo_showing_stderr`], but returns the whole output, so the caller can say
-/// how cargo ended.
+/// Returns the whole output, so the caller can say how cargo ended.
 ///
 /// # Errors
 ///
@@ -117,8 +103,8 @@ pub(crate) fn cargo_output_showing_stderr(root: &Path, cmd: &CargoCommand) -> Re
         })
 }
 
-/// The workspace root as cargo names it, which is the one spelling to compare cargo's and
-/// llvm-cov's paths against.
+/// The workspace root as cargo names it, which is the one spelling to compare cargo's
+/// paths against.
 ///
 /// Cargo runs in `root` and builds every path from the kernel's spelling of its working
 /// directory: macOS turns `/var/...` into `/private/var/...`, and a clone reached through a
@@ -175,29 +161,6 @@ fn metadata_parse_error(message: &str) -> Error {
         what: "the output of `cargo metadata`".to_owned(),
         message: message.to_owned(),
     }
-}
-
-/// Runs `rustc -vV` in `root` with the rustc that belongs to the cargo that runs the gate, and
-/// returns what it wrote to stdout. `None` when it exited with anything else.
-///
-/// The rustc is `$RUSTC` when that is set, else the `rustc` next to `$CARGO` (the same toolchain
-/// folder, which is how rustup lays them out), else the `rustc` on the path. Nothing goes through
-/// a shell.
-///
-/// # Errors
-///
-/// Fails when rustc cannot be started.
-pub fn capture_rustc_version(root: &Path) -> Result<Option<String>> {
-    let program = rustc_program(
-        std::env::var_os("CARGO").as_deref(),
-        std::env::var_os("RUSTC").as_deref(),
-    );
-    let cmd = CargoCommand {
-        args: vec!["-vV".to_owned()],
-        env: Vec::new(),
-        env_remove: Vec::new(),
-    };
-    capture_program(&program, root, &cmd)
 }
 
 /// The program to run for rustc: `rustc_env` when it is not empty, else `rustc` in the folder of
@@ -405,20 +368,6 @@ mod tests {
             OsString::from("rustc")
         );
         assert_eq!(rustc_program(None, None), OsString::from("rustc"));
-        Ok(())
-    }
-
-    #[test]
-    fn the_rustc_of_this_toolchain_reports_its_version() -> crate::Result<()> {
-        let root = std::env::current_dir().map_err(|source| crate::Error::Io {
-            path: PathBuf::from("."),
-            source,
-        })?;
-        let output = capture_rustc_version(&root)?;
-        assert!(
-            output.is_some_and(|text| text.lines().any(|line| line.starts_with("release: "))),
-            "rustc -vV has no release line"
-        );
         Ok(())
     }
 

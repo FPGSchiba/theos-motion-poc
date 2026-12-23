@@ -15,6 +15,9 @@
 //! - a file called `rust-toolchain` anywhere, which rustup reads instead of the pinned
 //!   `rust-toolchain.toml`.
 //!
+//! Fixtures and the old probes under `reference/` are test data and history: nothing reads their
+//! configuration, so the rule skips them.
+//!
 //! The rule reads file names and TOML only, so it needs no workspace view ([`findings`]).
 
 use std::collections::BTreeSet;
@@ -22,7 +25,7 @@ use std::fs;
 use std::path::Path;
 
 use super::{Inputs, Rule, at_file};
-use crate::files::is_fixture;
+use crate::files::{is_fixture, is_outside};
 use crate::verdict::Finding;
 use crate::{Error, Result};
 
@@ -166,7 +169,7 @@ fn crate_manifests(root: &Path, files: &[String], findings: &mut Vec<Finding>) -
     let manifests = files
         .iter()
         .filter(|path| path.as_str() == ROOT_MANIFEST || path.ends_with("/Cargo.toml"))
-        .filter(|path| !is_fixture(path));
+        .filter(|path| !is_fixture(path) && !is_outside(path));
     for path in manifests {
         let manifest = match parse(path, &read(root, path)?) {
             Ok(manifest) => manifest,
@@ -236,7 +239,10 @@ fn mirror(
 fn stray_config(files: &[String]) -> Vec<Finding> {
     let mut findings = Vec::new();
     let mut cargo_folders = BTreeSet::new();
-    for path in files.iter().filter(|path| !is_fixture(path)) {
+    for path in files
+        .iter()
+        .filter(|path| !is_fixture(path) && !is_outside(path))
+    {
         let mut folders: Vec<&str> = path.split('/').collect();
         let name = folders.pop().unwrap_or_default().to_ascii_lowercase();
         match name.as_str() {
@@ -354,6 +360,10 @@ mod tests {
             "crates/a/tests/fixtures/x/.cargo/config.toml",
             "rust-toolchain.toml",
             "tests/fixtures/rust-toolchain",
+            // So are the old probes, which are outside the workspace.
+            "reference/probes/a/clippy.toml",
+            "reference/probes/a/.cargo/config.toml",
+            "reference/rust-toolchain",
         ]);
         assert_eq!(stray_config(&allowed), Vec::<Finding>::new());
 

@@ -51,7 +51,7 @@ fn trace(name: &str, phase: Option<&str>) -> TestResult<(Verdict, String)> {
     let phase = phase.map(str::parse::<Phase>).transpose()?;
     let mut out = Vec::new();
     let shared = Shared::with(ViewOptions::FIXTURE);
-    let verdict = ac_trace::run_phase(dir.path(), phase, false, &shared, &mut out)?;
+    let verdict = ac_trace::run_phase(dir.path(), phase, &shared, &mut out)?;
     Ok((verdict, String::from_utf8(out)?))
 }
 
@@ -125,7 +125,7 @@ fn complete_phase_passes() -> TestResult {
         "{table}"
     );
     assert!(
-        table.contains("CE-90.2   e2e/records.spec.ts:4 shows a record\n"),
+        table.contains("CE-90.2   src/lib.rs:7 proves_the_second\n"),
         "{table}"
     );
     // The file inside `tests/fixtures/` has a dangling tag and an unknown id, and is not read.
@@ -226,18 +226,6 @@ fn a_file_of_the_view_that_does_not_parse_is_a_finding() -> TestResult {
     let finding = &verdict.findings[0];
     assert_eq!(finding.file.as_deref(), Some("src/data.rs"));
     assert_eq!(finding.line, Some(1));
-    Ok(())
-}
-
-#[test]
-fn research_folders_are_scanned() -> TestResult {
-    // Without a phase the table lists every criterion that has a tag, wherever the test is.
-    let (verdict, table) = trace("complete-phase", None)?;
-    assert!(verdict.passed(), "{:?}", verdict.findings);
-    assert!(
-        table.contains("CE-91.1   research/prose/prototype.spec.ts:3 loads the corpus\n"),
-        "{table}"
-    );
     Ok(())
 }
 

@@ -5,10 +5,7 @@
 //! verdict locally as in its CI job (CE-08.4). Each runner reads the GitHub Actions event when
 //! there is one and the repository otherwise. The gate leaves out the checks that need a pull
 //! request (`pr-title`, `pr-body`, `approval`) and the settings check, which needs GitHub.
-//! Outside CI `slow-tests` runs its tests whenever the change touches code, as on a push to
-//! `main`; on a pull request in CI it is reported as not needed, without running them, when the
-//! pull request cannot change their outcome ([`slow`]), so a local gate is never more lenient than
-//! CI. Before any check, [`scope`] decides whether the change needs them at all.
+//! Before any check, [`scope`] decides whether the change needs them at all.
 //!
 //! Versions decide verdicts, so a gate whose tools are not the pinned ones would give verdicts
 //! that CI does not. When the `tools` check fails, nothing else runs.
@@ -17,9 +14,7 @@ use std::io::Write;
 use std::path::Path;
 
 use crate::checks::cargo_cmds::Packages;
-use crate::checks::{
-    ac_trace, cargo_cmds, commit_msg, coverage, engine_free, lints, pr_body, pr_title, slow, ui,
-};
+use crate::checks::{ac_trace, cargo_cmds, commit_msg, lints, pr_body, pr_title};
 use crate::ci::CiEvent;
 use crate::scope::{self, Scope};
 use crate::verdict::{Check, Finding, GATE_ORDER, PR_ONLY, Verdict};
@@ -33,8 +28,6 @@ pub struct Selection {
     pub only: Vec<Check>,
     /// Leave these checks out.
     pub skip: Vec<Check>,
-    /// Run every selected check whatever the change touches (a release run, `--every`).
-    pub every: bool,
 }
 
 impl Selection {
@@ -101,11 +94,11 @@ pub fn run(
 ) -> Result<Outcome> {
     // The checks that read code share one view, built when the first of them asks for it.
     let shared = Shared::new();
-    let scope = scope::for_run(root, ci, selection.every);
+    let scope = scope::for_run(root, ci);
     run_scoped(
         &selection.checks(),
         &scope,
-        |check, out| run_check(check, root, ci, selection.every, &scope, &shared, out),
+        |check, out| run_check(check, root, ci, &scope, &shared, out),
         out,
     )
 }
@@ -142,14 +135,10 @@ fn run_pr_check(
         | Check::Fmt
         | Check::Clippy
         | Check::Test
-        | Check::SlowTests
         | Check::Docs
         | Check::Deny
-        | Check::EngineFree
-        | Check::Coverage
         | Check::Lints
         | Check::AcTrace
-        | Check::Ui
         | Check::CommitMsg
         | Check::Approval
         | Check::Github => Err(Error::Missing {
@@ -210,7 +199,6 @@ fn run_check(
     check: Check,
     root: &Path,
     ci: Option<&CiEvent>,
-    every: bool,
     scope: &Scope,
     shared: &Shared,
     out: &mut dyn Write,
@@ -223,12 +211,8 @@ fn run_check(
                 .map(|verdict| note_packages(verdict, packages))
         }
         Check::Lints => lints::run(root, ci, shared, out),
-        Check::EngineFree => engine_free::run(root, ci, out),
         Check::AcTrace => ac_trace::run(root, ci, shared, out),
-        Check::Ui => ui::run(root, ci, out),
         Check::CommitMsg => commit_msg::run(root, ci, out),
-        Check::Coverage => coverage::run(root, ci, out),
-        Check::SlowTests => slow::run(root, ci, every, out),
         Check::PrTitle | Check::PrBody | Check::Approval | Check::Github => Err(Error::Missing {
             what: format!(
                 "a way to run the `{}` check in the gate: it needs a pull request or GitHub",
@@ -314,14 +298,10 @@ mod tests {
         Fmt => Gate,
         Clippy => Gate,
         Test => Gate,
-        SlowTests => Gate,
         Docs => Gate,
         Deny => Gate,
-        EngineFree => Gate,
-        Coverage => Gate,
         Lints => Gate,
         AcTrace => Gate,
-        Ui => Gate,
         CommitMsg => Gate,
         PrTitle => PrOnly,
         PrBody => PrOnly,
@@ -541,7 +521,6 @@ mod tests {
                 check,
                 Path::new("."),
                 None,
-                false,
                 &Scope::Every { note: None },
                 &Shared::new(),
                 &mut out,
@@ -562,7 +541,6 @@ mod tests {
         Selection {
             only: only.to_vec(),
             skip: skip.to_vec(),
-            every: false,
         }
     }
 
@@ -577,10 +555,10 @@ mod tests {
         let expected: Vec<Check> = GATE_ORDER
             .iter()
             .copied()
-            .filter(|check| !matches!(check, Check::Test | Check::Coverage))
+            .filter(|check| !matches!(check, Check::Test | Check::Deny))
             .collect();
         assert_eq!(
-            selection(&[], &[Check::Test, Check::Coverage]).checks(),
+            selection(&[], &[Check::Test, Check::Deny]).checks(),
             expected
         );
         assert_eq!(expected.first(), Some(&Check::Tools));
@@ -588,11 +566,10 @@ mod tests {
 
     // AC: CE-08C.1
     #[test]
-    fn the_three_ci_jobs_cover_the_gate_once() {
+    fn the_ci_jobs_cover_the_gate_once() {
         let jobs = [
-            selection(&[], &[Check::Test, Check::Coverage]),
+            selection(&[], &[Check::Test]),
             selection(&[Check::Test], &[]),
-            selection(&[Check::Coverage], &[]),
         ];
         let mut covered: Vec<Check> = jobs
             .iter()
@@ -610,8 +587,8 @@ mod tests {
     }
 
     /// What `run_scoped` makes of every selectable check under `scope`: the check is needed when
-    /// its verdict is not "not needed". `ui` is decided by its own plan, as `ui::run` does.
-    fn gate_needs(scope: &Scope, root: &Path) -> TestResult<Vec<(Check, bool)>> {
+    /// its verdict is not "not needed".
+    fn gate_needs(scope: &Scope) -> TestResult<Vec<(Check, bool)>> {
         let order: Vec<Check> = GATE_ORDER
             .iter()
             .copied()
@@ -620,14 +597,7 @@ mod tests {
         let outcome = run_scoped(
             &order,
             scope,
-            |check, _| {
-                Ok(match (check, crate::checks::ui::plan(root)) {
-                    (Check::Ui, crate::checks::ui::UiPlan::NotNeeded(reason)) => {
-                        Verdict::not_needed(check, reason)
-                    }
-                    _ => Verdict::pass(check),
-                })
-            },
+            |check, _| Ok(Verdict::pass(check)),
             &mut Vec::new(),
         )?;
         Ok(outcome
@@ -640,30 +610,21 @@ mod tests {
     // AC: CE-08C.2
     #[test]
     fn needs_answers_as_the_gate_decides_for_every_check() -> TestResult {
-        for with_editor_ui in [false, true] {
-            let root = tempfile::tempdir()?;
-            if with_editor_ui {
-                std::fs::create_dir(root.path().join("editor-ui"))?;
-                std::fs::write(root.path().join("editor-ui").join("package.json"), "{}")?;
-            }
-            for scope in [
-                Scope::DocsOnly,
-                Scope::GateDocs,
-                Scope::Every { note: None },
-                Scope::Every {
-                    note: Some("why".to_owned()),
-                },
-            ] {
-                let decided = gate_needs(&scope, root.path())?;
-                assert!(decided.iter().any(|(check, _)| *check == Check::Ui));
-                for (check, needed) in decided {
-                    assert_eq!(
-                        crate::needs::needed_under(&scope, root.path(), &[check]),
-                        needed,
-                        "{} under {scope:?}, editor-ui: {with_editor_ui}",
-                        check.name()
-                    );
-                }
+        for scope in [
+            Scope::DocsOnly,
+            Scope::GateDocs,
+            Scope::Every { note: None },
+            Scope::Every {
+                note: Some("why".to_owned()),
+            },
+        ] {
+            for (check, needed) in gate_needs(&scope)? {
+                assert_eq!(
+                    crate::needs::needed_under(&scope, &[check]),
+                    needed,
+                    "{} under {scope:?}",
+                    check.name()
+                );
             }
         }
         Ok(())

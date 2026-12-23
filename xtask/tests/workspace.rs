@@ -34,7 +34,7 @@ fn read_manifest(path: &Path) -> Result<toml::Table, Box<dyn Error>> {
 
 // AC: CE-08.1
 #[test]
-fn workspace_members_are_the_g4_crates() -> TestResult {
+fn the_workspace_has_no_other_member_than_expected() -> TestResult {
     let (root, packages) = load_workspace()?;
     let mut actual = Vec::new();
     for package in &packages {
@@ -45,24 +45,7 @@ fn workspace_members_are_the_g4_crates() -> TestResult {
         ));
     }
     actual.sort();
-    let mut expected: Vec<String> = [
-        "theos-content@crates/theos-content",
-        "theos-vcs@crates/theos-vcs",
-        "theos-studio@crates/theos-studio",
-        "theos-map-format@crates/theos-map-format",
-        "theos-maps@crates/theos-maps",
-        "theos-build@crates/theos-build",
-        "theos-process@crates/theos-process",
-        "theos-gen-protocol@crates/theos-gen-protocol",
-        "theos@crates/theos",
-        "theos-mcp@crates/theos-mcp",
-        "theos-editor@crates/theos-editor",
-        "xtask@xtask",
-    ]
-    .into_iter()
-    .map(String::from)
-    .collect();
-    expected.sort();
+    let expected = ["xtask@xtask"];
     assert_eq!(actual, expected);
     Ok(())
 }
@@ -102,34 +85,41 @@ fn every_member_has_readme_and_crate_docs() -> TestResult {
 
 // AC: CE-08.11
 #[test]
-fn every_member_inherits_the_workspace_version() -> TestResult {
+fn every_member_inherits_the_package_settings_and_lints_of_the_workspace() -> TestResult {
     let (root, packages) = load_workspace()?;
     let root_manifest = read_manifest(&root.join("Cargo.toml"))?;
-    let workspace_version = root_manifest
+    let shared = root_manifest
         .get("workspace")
         .and_then(|workspace| workspace.get("package"))
-        .and_then(|package| package.get("version"))
-        .and_then(toml::Value::as_str)
-        .ok_or("`[workspace.package]` has no `version`")?;
+        .ok_or("the root manifest has no `[workspace.package]`")?;
+    let shared_text = |key: &str| shared.get(key).and_then(toml::Value::as_str);
+    let version = shared_text("version").ok_or("`[workspace.package]` has no `version`")?;
+    assert_eq!(shared_text("edition"), Some("2024"));
+    assert_eq!(
+        shared.get("publish"),
+        Some(&toml::Value::Boolean(false)),
+        "no crate of this repo is published"
+    );
     let inherited = toml::Value::Table(toml::Table::from_iter([(
         "workspace".to_owned(),
         toml::Value::Boolean(true),
     )]));
     for package in &packages {
-        assert_eq!(
-            package.version.to_string(),
-            workspace_version,
-            "{} does not have the workspace version",
-            package.name
-        );
+        assert_eq!(package.version.to_string(), version, "{}", package.name);
         let manifest = read_manifest(package.manifest_path.as_std_path())?;
-        let declared = manifest
-            .get("package")
-            .and_then(|table| table.get("version"))
-            .ok_or("`[package]` has no `version`")?;
+        let declared = manifest.get("package").ok_or("no `[package]`")?;
+        for key in ["version", "edition", "publish"] {
+            assert_eq!(
+                declared.get(key),
+                Some(&inherited),
+                "{} must declare `{key}.workspace = true`",
+                package.name
+            );
+        }
         assert_eq!(
-            declared, &inherited,
-            "{} must declare `version.workspace = true`",
+            manifest.get("lints"),
+            Some(&inherited),
+            "{} must have `[lints]` with `workspace = true`",
             package.name
         );
     }

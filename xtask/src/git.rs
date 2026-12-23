@@ -7,7 +7,7 @@
 //! than read by git as an option.
 
 use std::ffi::OsStr;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::{Command, Output};
 
 use crate::{Error, Result};
@@ -309,50 +309,6 @@ impl Git {
     pub fn remote_url(&self, name: &str) -> Result<String> {
         refuse_option(name)?;
         Ok(self.run(&["remote", "get-url", name])?.trim().to_owned())
-    }
-
-    /// Checks out `sha` in a new work tree at `dir`, with `HEAD` detached. A relative `dir` is
-    /// relative to the repository root.
-    ///
-    /// # Errors
-    ///
-    /// Fails when `sha` is unknown or `dir` cannot be created.
-    pub fn worktree_add_detached(&self, dir: &Path, sha: &str) -> Result<()> {
-        refuse_option(sha)?;
-        self.run(&[
-            OsStr::new("worktree"),
-            OsStr::new("add"),
-            OsStr::new("--quiet"),
-            OsStr::new("--detach"),
-            dir.as_os_str(),
-            OsStr::new(sha),
-        ])?;
-        Ok(())
-    }
-
-    /// Removes the work tree at `dir`, even if it has changes.
-    ///
-    /// # Errors
-    ///
-    /// Fails when `dir` is not a work tree of this repository.
-    pub fn worktree_remove(&self, dir: &Path) -> Result<()> {
-        self.run(&[
-            OsStr::new("worktree"),
-            OsStr::new("remove"),
-            OsStr::new("--force"),
-            dir.as_os_str(),
-        ])?;
-        Ok(())
-    }
-
-    /// Forgets the work trees whose directories are gone (`git worktree prune`).
-    ///
-    /// # Errors
-    ///
-    /// Fails when git cannot run or the root is not a repository.
-    pub fn worktree_prune(&self) -> Result<()> {
-        self.run(&["worktree", "prune"])?;
-        Ok(())
     }
 
     /// Whether the root is inside a git work tree. Any failure means it is not.
@@ -725,49 +681,6 @@ mod tests {
     }
 
     #[test]
-    fn git_worktrees_can_be_added_and_removed() -> TestResult {
-        let dir = init_repo()?;
-        let path = dir.path();
-        fs::write(path.join("marker.txt"), "here\n")?;
-        let first = commit(path, "feat: first")?;
-        commit(path, "feat: second")?;
-
-        let repo = Git::new(path);
-        let parent = tempfile::tempdir()?;
-        let worktree = parent.path().join("base");
-        repo.worktree_add_detached(&worktree, &first)?;
-        assert_eq!(fs::read_to_string(worktree.join("marker.txt"))?, "here\n");
-        assert_eq!(Git::new(&worktree).rev_parse("HEAD")?, first);
-        assert_eq!(Git::new(&worktree).current_branch()?, None);
-
-        repo.worktree_remove(&worktree)?;
-        assert!(!worktree.exists());
-        Ok(())
-    }
-
-    #[test]
-    fn git_forgets_worktrees_whose_directory_is_gone() -> TestResult {
-        let dir = init_repo()?;
-        let path = dir.path();
-        let first = commit(path, "feat: first")?;
-        let repo = Git::new(path);
-        let parent = tempfile::tempdir()?;
-        let kept = parent.path().join("kept");
-        let gone = parent.path().join("gone");
-        repo.worktree_add_detached(&kept, &first)?;
-        repo.worktree_add_detached(&gone, &first)?;
-        fs::remove_dir_all(&gone)?;
-        assert_eq!(git(path, &["worktree", "list"])?.lines().count(), 3);
-
-        repo.worktree_prune()?;
-        let listed = git(path, &["worktree", "list"])?;
-        assert_eq!(listed.lines().count(), 2, "{listed}");
-        assert!(!listed.contains("gone"), "{listed}");
-        assert!(kept.exists());
-        Ok(())
-    }
-
-    #[test]
     fn git_failures_carry_the_command_and_its_stderr() -> TestResult {
         let dir = init_repo()?;
         commit(dir.path(), "feat: first")?;
@@ -834,10 +747,6 @@ mod tests {
             Err(Error::Parse { .. })
         ));
         assert!(matches!(repo.show(&flag, "a"), Err(Error::Parse { .. })));
-        assert!(matches!(
-            repo.worktree_add_detached(&dir.path().join("w"), &flag),
-            Err(Error::Parse { .. })
-        ));
         assert!(!output.exists());
         Ok(())
     }

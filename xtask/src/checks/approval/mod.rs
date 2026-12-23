@@ -1,6 +1,6 @@
 //! The `approval` check: a pull request that touches a protected path fails until Jann adds the
 //! label `approved`, and an approval stays tied to the content it was given for (`docs/gate.md`
-//! §5; spec §5.7, decisions D2 and D3).
+//! §5).
 //!
 //! The check runs from the base commit of the pull request, with that commit's
 //! `gate/protected-paths.toml` and `gate/repo-settings.toml` (D3), so a pull request cannot change

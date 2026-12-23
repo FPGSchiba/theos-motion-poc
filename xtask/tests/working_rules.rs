@@ -1,4 +1,4 @@
-//! The working rules (`CLAUDE.md`, `CONTRIBUTING.md`, the theos-phase skill, `docs/gate.md`) say
+//! The working rules (`CLAUDE.md`, `CONTRIBUTING.md`, the motion-phase skill, `docs/gate.md`) say
 //! how a session watches a pull request. Read through `xtask::markdown`, so a change of layout
 //! does not matter, only of content.
 
@@ -60,7 +60,7 @@ fn claude_md_has_the_ci_and_pull_requests_section() -> TestResult {
 
 // AC: CE-08W.4
 #[test]
-fn the_command_table_names_every_state() -> TestResult {
+fn the_command_table_names_every_state_that_needs_an_action() -> TestResult {
     let claude_md = read("CLAUDE.md")?;
     let tables = markdown::tables(claude_md_section(&claude_md)?);
     let table = tables
@@ -74,7 +74,12 @@ fn the_command_table_names_every_state() -> TestResult {
         .map(String::as_str)
         .collect::<Vec<_>>()
         .join(" ");
-    for word in STATE_WORDS.into_iter().filter(|w| *w != "CLOSED") {
+    // The states that need no action of the session: the table says what to do, so it leaves them
+    // out.
+    for word in STATE_WORDS
+        .into_iter()
+        .filter(|word| !["PENDING", "CLOSED"].contains(word))
+    {
         assert!(
             first_column.contains(word),
             "no row of the table names {word}; the first column is {first_column:?}"
@@ -89,7 +94,7 @@ fn no_document_says_minutes_are_paid() -> TestResult {
     for file in [
         "CLAUDE.md",
         "CONTRIBUTING.md",
-        ".claude/skills/theos-phase/SKILL.md",
+        ".claude/skills/motion-phase/SKILL.md",
         "docs/gate.md",
     ] {
         let text = read(file)?;
@@ -109,7 +114,7 @@ fn no_document_says_minutes_are_paid() -> TestResult {
 // AC: CE-08W.4
 #[test]
 fn contributing_and_the_skill_name_the_watch() -> TestResult {
-    for file in ["CONTRIBUTING.md", ".claude/skills/theos-phase/SKILL.md"] {
+    for file in ["CONTRIBUTING.md", ".claude/skills/motion-phase/SKILL.md"] {
         assert!(
             read(file)?.contains("pr-watch"),
             "{file} does not name pr-watch"

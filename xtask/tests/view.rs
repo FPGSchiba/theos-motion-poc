@@ -250,8 +250,8 @@ fn a_relative_root_gives_repo_relative_paths() -> TestResult {
     Ok(())
 }
 
-/// Options for a fixture whose cargo child sees `CARGO_TARGET_DIR=<shared>`, as it does when the
-/// coverage baseline runs these tests with one target directory.
+/// Options for a fixture whose cargo child sees `CARGO_TARGET_DIR=<shared>`, as it does when a
+/// caller runs these tests with one target directory.
 fn with_shared_target_dir(shared: &Path) -> TestResult<ViewOptions> {
     let shared: &'static str =
         Box::leak(shared.to_str().ok_or("path")?.to_owned().into_boxed_str());

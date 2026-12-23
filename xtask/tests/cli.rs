@@ -92,9 +92,7 @@ fn gate_rejects_names_it_cannot_select() -> TestResult {
 }
 
 #[test]
-fn the_release_table_prints_its_pins_for_the_install_action() -> TestResult {
-    // The changelog action installs git-cliff with exactly this line; the gate's own line stays
-    // the `[tools]` table.
+fn the_pins_are_printed_for_the_install_action() -> TestResult {
     let root = env!("CARGO_MANIFEST_DIR");
     let root = std::path::Path::new(root).join("..");
     let root = root.to_str().ok_or("the root is not UTF-8")?;
@@ -104,22 +102,10 @@ fn the_release_table_prints_its_pins_for_the_install_action() -> TestResult {
         let output = xtask(&all, |_| {})?;
         Ok((output.status.code(), String::from_utf8(output.stdout)?))
     };
-    let pins = xtask::release::config::release_pins(std::path::Path::new(root))?;
-    let cliff = pins.get("git-cliff").ok_or("no git-cliff pin")?;
-    let plz = pins.get("release-plz").ok_or("no release-plz pin")?;
-    assert_eq!(
-        spec(&["--table", "release", "--tool", "git-cliff"])?,
-        (Some(0), format!("git-cliff@{cliff}\n"))
-    );
-    assert_eq!(
-        spec(&["--table", "release"])?,
-        (Some(0), format!("git-cliff@{cliff},release-plz@{plz}\n"))
-    );
     let (code, gate) = spec(&[])?;
     assert_eq!(code, Some(0));
     assert!(gate.starts_with("cargo-nextest@"), "{gate}");
-    // One gate tool alone, for the shard jobs, which run nothing but nextest; a release tool is
-    // not one of the gate's.
+    // One tool alone, for a job that runs nothing but nextest.
     let gate_pins = xtask::tools::load_pins(std::path::Path::new(root))?;
     let nextest = gate_pins
         .iter()
@@ -129,8 +115,7 @@ fn the_release_table_prints_its_pins_for_the_install_action() -> TestResult {
         spec(&["--tool", "cargo-nextest"])?,
         (Some(0), format!("cargo-nextest@{}\n", nextest.version))
     );
-    assert_eq!(spec(&["--tool", "git-cliff"])?.0, Some(2));
-    assert_eq!(spec(&["--table", "other"])?.0, Some(2));
+    assert_eq!(spec(&["--tool", "cargo-fuzz"])?.0, Some(2));
     Ok(())
 }
 

@@ -1,14 +1,10 @@
 //! The tools the gate needs besides cargo, pinned in `gate/tools.toml`.
 //!
-//! cargo-nextest runs the tests, cargo-deny checks the dependencies and cargo-llvm-cov measures
-//! coverage. CI installs exactly the pinned versions, and `cargo xtask tools` reports any local
-//! tool that is missing or at another version, so the same code cannot give different verdicts.
+//! cargo-nextest runs the tests and cargo-deny checks the dependencies. CI installs exactly the
+//! pinned versions, and `cargo xtask tools` reports any local tool that is missing or at another
+//! version, so the same code cannot give different verdicts.
 //! `cargo xtask tools --install` installs what is wrong, and `--print-install-spec` prints the
 //! pins in the form the setup action takes.
-//!
-//! The table `[release]` of the same file pins the release tools, release-plz and git-cliff, which
-//! only the release workflows install ([`crate::release::config::release_pins`]). The `tools`
-//! check never looks at it.
 
 use std::collections::BTreeMap;
 use std::io::Write;
@@ -26,7 +22,7 @@ const TOOLS_FILE: &str = "gate/tools.toml";
 
 /// The tools the gate knows how to check, in the order they are listed and installed. Every one
 /// must be pinned, and no other may be.
-const KNOWN: [&str; 3] = ["cargo-nextest", "cargo-deny", "cargo-llvm-cov"];
+const KNOWN: [&str; 2] = ["cargo-nextest", "cargo-deny"];
 
 /// A tool and the exact version the gate runs with.
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -37,38 +33,24 @@ pub struct ToolPin {
     pub version: String,
 }
 
-/// The tables of `gate/tools.toml`.
+/// The table of `gate/tools.toml`.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(crate) struct ToolsFile {
+struct ToolsFile {
     /// The tools the gate runs with.
-    pub(crate) tools: BTreeMap<String, String>,
-    /// The tools of the release workflows, which the gate does not check.
-    #[serde(default)]
-    pub(crate) release: BTreeMap<String, String>,
+    tools: BTreeMap<String, String>,
 }
 
-/// Reads and parses `gate/tools.toml` under `root`. A TOML error is reported by its line and
-/// nothing of the text, because the parser's own message quotes the lines it complains about.
-///
-/// # Errors
-///
-/// Fails when the file cannot be read or is not the expected TOML.
-pub(crate) fn read_tools_file(root: &Path) -> Result<ToolsFile> {
-    let path = root.join(TOOLS_FILE);
-    let text = std::fs::read_to_string(&path).map_err(|source| Error::Io { path, source })?;
-    parse_tools_file(&text)
-}
-
+/// Parses the text of `gate/tools.toml`. A TOML error is reported by its line and nothing of the
+/// text, because the parser's own message quotes the lines it complains about.
 fn parse_tools_file(text: &str) -> Result<ToolsFile> {
     toml::from_str(text).map_err(|error| {
         let line = error.span().map(|span| {
             let before = text.get(..span.start).unwrap_or(text);
             before.matches('\n').count() + 1
         });
-        let shape = "it has the table `[tools]` that maps `cargo-nextest`, `cargo-deny` and \
-                     `cargo-llvm-cov` to versions, the table `[release]` of the release tools, \
-                     and nothing else";
+        let shape = "it has the table `[tools]` that maps `cargo-nextest` and `cargo-deny` to \
+                     versions, and nothing else";
         config_error(match line {
             Some(line) => format!("not the expected TOML, near line {line}: {shape}"),
             None => format!("not the expected TOML: {shape}"),
@@ -76,13 +58,12 @@ fn parse_tools_file(text: &str) -> Result<ToolsFile> {
     })
 }
 
-/// The pins of `gate/tools.toml`, in the fixed order `cargo-nextest`, `cargo-deny`,
-/// `cargo-llvm-cov`.
+/// The pins of `gate/tools.toml`, in the fixed order `cargo-nextest`, `cargo-deny`.
 ///
 /// # Errors
 ///
-/// Fails when the file cannot be read, is not the expected TOML, lacks one of the three tools,
-/// pins another tool, or has a version that is not one.
+/// Fails when the file cannot be read, is not the expected TOML, lacks one of the two tools, pins
+/// another tool, or has a version that is not one.
 pub fn load_pins(root: &Path) -> Result<Vec<ToolPin>> {
     let path = root.join(TOOLS_FILE);
     let text = std::fs::read_to_string(&path).map_err(|source| Error::Io { path, source })?;
@@ -143,7 +124,7 @@ fn parse_pins(text: &str) -> Result<Vec<ToolPin>> {
 }
 
 /// An error in `gate/tools.toml`.
-pub(crate) fn config_error(message: String) -> Error {
+fn config_error(message: String) -> Error {
     Error::Config {
         file: TOOLS_FILE.to_owned(),
         message,
@@ -152,7 +133,7 @@ pub(crate) fn config_error(message: String) -> Error {
 
 /// True for text that can be a version and cannot be read as an option: it starts with a digit
 /// and has only letters, digits and `.`, `-`, `+`.
-pub(crate) fn is_version(text: &str) -> bool {
+fn is_version(text: &str) -> bool {
     text.starts_with(|c: char| c.is_ascii_digit())
         && text
             .chars()
@@ -309,11 +290,7 @@ mod tests {
     }
 
     fn pins() -> Vec<ToolPin> {
-        vec![
-            pin("cargo-nextest", "0.9.150"),
-            pin("cargo-deny", "0.20.2"),
-            pin("cargo-llvm-cov", "0.9.1"),
-        ]
+        vec![pin("cargo-nextest", "0.9.150"), pin("cargo-deny", "0.20.2")]
     }
 
     fn repo_root() -> PathBuf {
@@ -337,10 +314,6 @@ mod tests {
             parse_version("cargo-deny", "cargo-deny 0.20.2\n"),
             Some("0.20.2".to_owned())
         );
-        assert_eq!(
-            parse_version("cargo-llvm-cov", "cargo-llvm-cov 0.9.1\n"),
-            Some("0.9.1".to_owned())
-        );
         assert_eq!(parse_version("cargo-deny", "garbage"), None);
         assert_eq!(parse_version("cargo-deny", ""), None);
         assert_eq!(parse_version("cargo-deny", "cargo-deny"), None);
@@ -352,7 +325,7 @@ mod tests {
     fn install_spec_lists_pins_in_order() {
         assert_eq!(
             install_spec(&pins()),
-            "cargo-nextest@0.9.150,cargo-deny@0.20.2,cargo-llvm-cov@0.9.1"
+            "cargo-nextest@0.9.150,cargo-deny@0.20.2"
         );
         assert_eq!(install_spec(&[]), "");
     }
@@ -368,10 +341,10 @@ mod tests {
     fn one_tool_of_the_gate_is_picked_by_name() -> crate::Result<()> {
         assert_eq!(tool_pins(&repo_root(), None)?, pins());
         assert_eq!(tool_pins(&repo_root(), Some("cargo-nextest"))?, pins()[..1]);
-        let result = tool_pins(&repo_root(), Some("git-cliff"));
+        let result = tool_pins(&repo_root(), Some("cargo-fuzz"));
         assert!(
             matches!(&result, Err(crate::Error::Config { message, .. })
-                if message.contains("`git-cliff` is not a tool of the gate")),
+                if message.contains("`cargo-fuzz` is not a tool of the gate")),
             "{result:?}"
         );
         Ok(())
@@ -379,43 +352,18 @@ mod tests {
 
     #[test]
     fn pins_come_out_in_the_fixed_order_whatever_the_file_order() -> crate::Result<()> {
-        let text = "[tools]\ncargo-llvm-cov = \"0.9.1\"\ncargo-deny = \"0.20.2\"\ncargo-nextest = \"0.9.150\"\n";
+        let text = "[tools]\ncargo-deny = \"0.20.2\"\ncargo-nextest = \"0.9.150\"\n";
         assert_eq!(parse_pins(text)?, pins());
-        Ok(())
-    }
-
-    #[test]
-    fn the_tools_check_reads_only_the_tools_table() -> crate::Result<()> {
-        // The release tools are pinned in the same file, and the gate neither checks nor
-        // installs them: a job of the gate never has release-plz or git-cliff.
-        let text = "[tools]\ncargo-nextest = \"0.9.150\"\ncargo-deny = \"0.20.2\"\n\
-                    cargo-llvm-cov = \"0.9.1\"\n\n[release]\ngit-cliff = \"0.0.1\"\n\
-                    release-plz = \"0.0.1\"\n";
-        assert_eq!(parse_pins(text)?, pins());
-        let root = tempfile::tempdir().map_err(io_error(PathBuf::from("<temp>")))?;
-        let gate = root.path().join("gate");
-        std::fs::create_dir(&gate).map_err(io_error(gate.clone()))?;
-        let file = gate.join("tools.toml");
-        std::fs::write(&file, text).map_err(io_error(file))?;
-        let verdict = check_installed(root.path())?;
-        for finding in &verdict.findings {
-            assert!(
-                !finding.message.contains("git-cliff") && !finding.message.contains("release-plz"),
-                "{}",
-                finding.message
-            );
-        }
         Ok(())
     }
 
     #[test]
     fn a_tools_file_with_a_missing_unknown_or_malformed_pin_is_a_config_error() {
-        let complete =
-            "cargo-nextest = \"0.9.150\"\ncargo-deny = \"0.20.2\"\ncargo-llvm-cov = \"0.9.1\"\n";
+        let complete = "cargo-nextest = \"0.9.150\"\ncargo-deny = \"0.20.2\"\n";
         let cases = [
             (
-                "[tools]\ncargo-nextest = \"0.9.150\"\ncargo-deny = \"0.20.2\"\n".to_owned(),
-                "cargo-llvm-cov",
+                "[tools]\ncargo-nextest = \"0.9.150\"\n".to_owned(),
+                "cargo-deny",
             ),
             (
                 format!("[tools]\n{complete}cargo-fuzz = \"0.12.0\"\n"),
@@ -423,11 +371,10 @@ mod tests {
             ),
             (
                 format!("[tools]\n{complete}\n[other]\nx = 1\n"),
-                "near line 6",
+                "near line 5",
             ),
             (
-                "[tools]\ncargo-nextest = \"--git\"\ncargo-deny = \"0.20.2\"\ncargo-llvm-cov = \"0.9.1\"\n"
-                    .to_owned(),
+                "[tools]\ncargo-nextest = \"--git\"\ncargo-deny = \"0.20.2\"\n".to_owned(),
                 "--git",
             ),
             ("[tools\n".to_owned(), "tools"),
@@ -482,30 +429,6 @@ mod tests {
     }
 
     #[test]
-    fn editor_ui_adds_no_finding_to_the_tools_check()
-    -> std::result::Result<(), Box<dyn std::error::Error>> {
-        // The real pins, a root with `editor-ui/package.json` that no node or pnpm could satisfy:
-        // the tools check says nothing about them, so a job without Node stays green.
-        let root = tempfile::tempdir()?;
-        std::fs::create_dir_all(root.path().join("gate"))?;
-        std::fs::copy(repo_root().join(TOOLS_FILE), root.path().join(TOOLS_FILE))?;
-        std::fs::create_dir_all(root.path().join("editor-ui"))?;
-        std::fs::write(
-            root.path().join("editor-ui").join("package.json"),
-            r#"{"packageManager":"pnpm@0.0.1"}"#,
-        )?;
-        let verdict = check_installed(root.path())?;
-        for finding in &verdict.findings {
-            assert!(
-                !finding.message.contains("node") && !finding.message.contains("pnpm"),
-                "{}",
-                finding.message
-            );
-        }
-        Ok(())
-    }
-
-    #[test]
     fn the_install_command_is_cargo_install_locked_with_the_pinned_version() {
         let command = install_command(&pin("cargo-deny", "0.20.2"));
         let expected = CargoCommand {
@@ -557,18 +480,13 @@ mod tests {
         let file = gate.join("tools.toml");
         std::fs::write(
             &file,
-            "[tools]\ncargo-nextest = \"0.0.1\"\ncargo-deny = \"0.0.1\"\ncargo-llvm-cov = \"0.0.1\"\n",
+            "[tools]\ncargo-nextest = \"0.0.1\"\ncargo-deny = \"0.0.1\"\n",
         )
         .map_err(io_error(file))?;
         let verdict = check_installed(root.path())?;
         assert_eq!(verdict.check, Check::Tools);
-        assert_eq!(verdict.findings.len(), 3);
-        for (finding, tool) in
-            verdict
-                .findings
-                .iter()
-                .zip(["cargo-nextest", "cargo-deny", "cargo-llvm-cov"])
-        {
+        assert_eq!(verdict.findings.len(), 2);
+        for (finding, tool) in verdict.findings.iter().zip(["cargo-nextest", "cargo-deny"]) {
             let expected = format!("cargo install --locked {tool} --version 0.0.1");
             assert!(finding.message.contains(&expected), "{}", finding.message);
         }

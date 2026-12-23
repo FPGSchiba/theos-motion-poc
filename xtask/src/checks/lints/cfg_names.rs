@@ -1,10 +1,9 @@
 //! Rule 2 of `lints`: `cfg` and `cfg_attr` attributes may use only the names of
 //! `gate/cfg-names.toml`.
 //!
-//! Each check builds the workspace under its own cfgs: clippy sets `clippy`, cargo-llvm-cov sets
-//! `coverage`, a profile sets `debug_assertions` and `panic`, `miri` sets `miri`, and a `build.rs`
-//! can set any name. Code under `#[cfg(not(clippy))]` is never seen by clippy and
-//! `#[cfg(not(coverage))]` is never counted, while both ship. `unexpected_cfgs` at `forbid` already
+//! Each check builds the workspace under its own cfgs: clippy sets `clippy`, a profile sets
+//! `debug_assertions` and `panic`, `miri` sets `miri`, and a `build.rs` can set any name. Code
+//! under `#[cfg(not(clippy))]` is never seen by clippy, while it ships. `unexpected_cfgs` at `forbid` already
 //! refuses every name that rustc and cargo do not know; this rule refuses the known names that
 //! differ between the builds the checks make. It is an allowlist: the bare `names` of the file
 //! (`test`, `doc`, `unix`, `windows`) and the `keys` that take a value (`feature`, `target_os`, …,
@@ -15,11 +14,11 @@
 //! The attributes come from `syn`: the syntax tree holds every attribute that is code, including
 //! the `cfg` nested in a `cfg_attr`, and the tokens of a macro invocation or definition are read
 //! for a `#` `[` … `]` group (inner or outer) that parses as a `cfg` or `cfg_attr` attribute. A
-//! predicate with a macro metavariable (`#[cfg($p)]`) is not judged (Ruling 6): `unexpected_cfgs`
+//! predicate with a macro metavariable (`#[cfg($p)]`) is not judged: `unexpected_cfgs`
 //! refuses unknown names, and the invocation is judged where it writes the predicate itself.
 //!
-//! `cfg!(…)` in an expression is not an attribute: both of its branches are compiled and
-//! measured, so it is out of scope (Ruling 7).
+//! `cfg!(…)` in an expression is not an attribute: every check compiles
+//! both of its branches, so it is out of scope.
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -104,7 +103,7 @@ fn findings(inputs: &Inputs<'_>) -> Vec<Finding> {
     for source in inputs.view.sources() {
         let Some(file) = &source.file else { continue };
         for attribute in attributes(file) {
-            // A macro-token attribute that `syn` cannot read (`#[$m]`) is not judged (Ruling 6).
+            // A macro-token attribute that `syn` cannot read (`#[$m]`) is not judged.
             if let Body::Meta(meta) = &attribute.body
                 && let Some(message) = attribute_problem(meta, inputs.cfg_names)
             {
@@ -185,7 +184,7 @@ fn parse_predicate(tokens: TokenStream) -> std::result::Result<Meta, String> {
 /// What is wrong with the attribute `meta`, when it is a `cfg` or `cfg_attr` that breaks the
 /// rule; `None` for every other attribute.
 ///
-/// A predicate with a macro metavariable (`$p`) is not judged (Ruling 6), and neither is a
+/// A predicate with a macro metavariable (`$p`) is not judged, and neither is a
 /// nested attribute of a `cfg_attr` that holds one: the rest of the attribute still is.
 fn attribute_problem(meta: &Meta, names: &CfgNames) -> Option<String> {
     let path = meta.path();

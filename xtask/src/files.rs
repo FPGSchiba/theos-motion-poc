@@ -41,6 +41,13 @@ pub fn is_fixture(path: &str) -> bool {
     path.starts_with("tests/fixtures/") || path.contains("/tests/fixtures/")
 }
 
+/// Whether `path` (repo-relative, with `/`) is under `reference/`: old probes that are kept for
+/// reading and that no check looks at. Every scan of the whole repository skips them.
+#[must_use]
+pub fn is_outside(path: &str) -> bool {
+    path.starts_with("reference/")
+}
+
 /// The extension of `path`, such as `rs`.
 #[must_use]
 pub fn extension(path: &str) -> Option<&str> {
@@ -90,6 +97,21 @@ mod tests {
         }
         fs::write(path, "x\n")?;
         Ok(())
+    }
+
+    #[test]
+    fn only_the_reference_folder_of_the_root_is_outside() {
+        assert!(is_outside("reference/README.md"));
+        assert!(is_outside("reference/probes/engine/probe/Cargo.toml"));
+        for path in [
+            "reference",
+            "references/a.rs",
+            "docs/reference/a.md",
+            "crates/a/reference/b.rs",
+            "Reference/a.md",
+        ] {
+            assert!(!is_outside(path), "{path}");
+        }
     }
 
     #[test]

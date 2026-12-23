@@ -16,12 +16,12 @@
 //! - in the tokens of macro calls and macro definitions, at every depth: each `#` [`!`] bracket
 //!   group is read as an attribute and judged the same way. A group that does not parse as an
 //!   attribute (`#[$m]`, as in `$(#[$m:meta])*`) is judged by its identifiers: an `allow` or
-//!   `warn` in it is a finding, anything else is left to the reviews (Ruling 9);
+//!   `warn` in it is a finding, anything else is left to the reviews;
 //! - everywhere, in the tree and in macro tokens, with or without a reason, an `allow` or `expect`
 //!   that names one of the lints that guard the others (`unexpected_cfgs`,
 //!   `clippy::allow_attributes`, `clippy::allow_attributes_without_reason`,
 //!   `clippy::ignore_without_reason`) or one of the groups that contain them
-//!   (`clippy::pedantic`, `clippy::restriction`) is a finding (spec §5.2): `forbid` on a lint
+//!   (`clippy::pedantic`, `clippy::restriction`) is a finding: `forbid` on a lint
 //!   stops rustc from honouring such an attribute, but clippy's guard lints are only `deny`.
 //!
 //! A string or a comment is one token that is never an attribute. An attribute that a macro
@@ -153,7 +153,7 @@ fn cfg_attr_problems(tokens: &TokenStream) -> Vec<String> {
     }
 }
 
-/// An attribute that `syn` cannot read is judged by its identifiers (Ruling 9): an `allow` or a
+/// An attribute that `syn` cannot read is judged by its identifiers: an `allow` or a
 /// `warn` anywhere in it is a finding.
 fn unparsed_problems(tokens: &TokenStream) -> Vec<String> {
     LOWERING
@@ -181,13 +181,12 @@ fn guard_messages(tokens: &TokenStream) -> Vec<String> {
         .filter_map(|lint| {
             if GUARDS.contains(&lint.as_str()) {
                 Some(format!(
-                    "an `allow` or `expect` of `{lint}`, one of the lints that guard the others \
-                     (spec §5.2)"
+                    "an `allow` or `expect` of `{lint}`, one of the lints that guard the others"
                 ))
             } else if GROUPS.contains(&lint.as_str()) {
                 Some(format!(
                     "an `allow` or `expect` of `{lint}`, a lint group that holds lints that guard \
-                     the others (spec §5.2)"
+                     the others"
                 ))
             } else {
                 None
@@ -326,7 +325,7 @@ mod tests {
         for lint in ["clippy::pedantic", "clippy::restriction"] {
             let message = format!(
                 "an `allow` or `expect` of `{lint}`, a lint group that holds lints that guard \
-                 the others (spec §5.2)"
+                 the others"
             );
             for text in [
                 format!("#[expect({lint}, reason = \"r\")]\nfn a() {{}}\n"),
@@ -380,7 +379,7 @@ mod tests {
         let text = "macro_rules! fwd {\n    ($(#[$m:meta])* fn $n:ident()) => { $(#[$m])* fn $n() {} };\n    \
                     ($(#[$a:meta])+ struct $s:ident;) => { #[$a] struct $s; };\n}\n";
         assert_eq!(judged(text), []);
-        // An `allow` ident in an attribute that cannot be read is still caught (Ruling 9).
+        // An `allow` ident in an attribute that cannot be read is still caught.
         assert_eq!(
             lines("macro_rules! m { ($x:ty) => { #[allow($x)] fn a() {} } }\n"),
             [1]
@@ -410,8 +409,7 @@ mod tests {
     fn an_allow_or_expect_of_a_guard_lint_is_a_finding() {
         for lint in GUARDS {
             let message = format!(
-                "an `allow` or `expect` of `{lint}`, one of the lints that guard the others \
-                 (spec §5.2)"
+                "an `allow` or `expect` of `{lint}`, one of the lints that guard the others"
             );
             for text in [
                 format!("#[allow({lint}, reason = \"r\")]\nfn a() {{}}\n"),

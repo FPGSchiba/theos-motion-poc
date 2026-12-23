@@ -440,28 +440,20 @@ fn types_and_scopes_equal_contributing_md_section_2() -> TestResult {
         .and_then(|rest| rest.split("\n## ").next())
         .ok_or("CONTRIBUTING.md has no section 2")?;
 
-    // The first column of the types table, in backticks.
-    let table = section
-        .split("**Types**")
-        .nth(1)
-        .and_then(|rest| rest.split("\n\n**").next())
-        .ok_or("section 2 has no types table")?;
-    let types: BTreeSet<&str> = table
-        .lines()
-        .filter_map(|line| line.strip_prefix("| `"))
-        .filter_map(|line| line.split('`').next())
-        .collect();
-
-    // Everything in backticks in the paragraph that starts with `**Scopes:**`.
-    let scopes_paragraph = section
-        .split("**Scopes:**")
-        .nth(1)
-        .and_then(|rest| rest.split("\n\n").next())
-        .ok_or("section 2 has no scopes line")?;
-    let scopes: BTreeSet<&str> = scopes_paragraph.split('`').skip(1).step_by(2).collect();
+    // Everything in backticks in the paragraph that starts with the label.
+    let words = |label: &str| {
+        section
+            .split(label)
+            .nth(1)
+            .and_then(|rest| rest.split("\n\n").next())
+            .map(|paragraph| paragraph.split('`').skip(1).step_by(2).collect())
+            .ok_or_else(|| format!("section 2 has no paragraph {label}"))
+    };
+    let types: BTreeSet<&str> = words("**Types:**")?;
+    let scopes: BTreeSet<&str> = words("**Scopes:**")?;
 
     assert!(
-        types.contains("feat") && scopes.contains("content"),
+        types.contains("feat") && scopes.contains("sim"),
         "not read: {section}"
     );
     assert_eq!(

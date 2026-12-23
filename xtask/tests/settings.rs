@@ -1,4 +1,4 @@
-//! The files that hold the GitHub settings (`gate/ruleset-*.json`, `gate/repo-settings.toml`) and
+//! The files that hold the GitHub settings (`gate/ruleset-main.json`, `gate/repo-settings.toml`) and
 //! how a live repository is compared with them. The tagged tests keep the files and
 //! `docs/gate.md` §1 and §6 saying the same; the others read the comparison on small changes of
 //! a live repository that starts out equal to the files.
@@ -79,18 +79,10 @@ fn ruleset_contexts_equal_gate_md_checks() -> TestResult {
     let gate_md = fs::read_to_string(root.join("docs").join("gate.md"))?;
     let required = required_contexts_from_gate_md(&gate_md);
     assert_eq!(contexts, required);
-    let expected: BTreeSet<String> = [
-        "gate",
-        "test",
-        "coverage",
-        "pr",
-        "approval",
-        "ui",
-        "slow-tests",
-    ]
-    .into_iter()
-    .map(String::from)
-    .collect();
+    let expected: BTreeSet<String> = ["gate", "test", "python", "pr", "approval"]
+        .into_iter()
+        .map(String::from)
+        .collect();
     assert_eq!(required, expected, "docs/gate.md §1 lists other checks");
     Ok(())
 }
@@ -136,50 +128,6 @@ fn main_ruleset_encodes_section_6() -> TestResult {
 
 // AC: CE-08.3
 #[test]
-fn tag_ruleset_blocks_update_and_deletion() -> TestResult {
-    let desired = Desired::load(&root()?)?;
-    let tags = ruleset(&desired, "tags")?;
-    assert_eq!(tags["target"], "tag");
-    assert_eq!(tags["enforcement"], "active");
-    assert_eq!(tags["bypass_actors"], json!([]));
-    let names = &tags["conditions"]["ref_name"];
-    assert_eq!(names["include"], json!(["refs/tags/v*"]));
-    assert_eq!(names["exclude"], json!([]));
-    let expected: BTreeSet<String> = ["update", "deletion"]
-        .into_iter()
-        .map(String::from)
-        .collect();
-    assert_eq!(rule_types(tags)?, expected);
-    Ok(())
-}
-
-// AC: CE-08R.2
-/// Only the release App creates a `v*` tag. Creation has a ruleset of its own: a bypass actor
-/// bypasses every rule of its ruleset, so the App on `tags` could move or delete tags too.
-#[test]
-fn only_the_release_app_creates_release_tags() -> TestResult {
-    let desired = Desired::load(&root()?)?;
-    let creation = ruleset(&desired, "tag-creation")?;
-    assert_eq!(creation["target"], "tag");
-    assert_eq!(creation["enforcement"], "active");
-    assert_eq!(
-        creation["conditions"]["ref_name"],
-        json!({"include": ["refs/tags/v*"], "exclude": []})
-    );
-    let expected: BTreeSet<String> = ["creation"].into_iter().map(String::from).collect();
-    assert_eq!(rule_types(creation)?, expected);
-    assert_eq!(
-        creation["bypass_actors"],
-        json!([{"actor_id": 6_006_371, "actor_type": "Integration", "bypass_mode": "always"}])
-    );
-    let tags = ruleset(&desired, "tags")?;
-    assert_eq!(tags["bypass_actors"], json!([]));
-    assert!(!rule_types(tags)?.contains("creation"));
-    Ok(())
-}
-
-// AC: CE-08.3
-#[test]
 fn repo_settings_encode_section_6() -> TestResult {
     let desired = Desired::load(&root()?)?;
     let repo = serde_json::to_value(&desired.repo)?;
@@ -217,21 +165,6 @@ fn repo_settings_encode_section_6() -> TestResult {
                 "0e8a16",
                 "Reviewed by Jann; only Jann adds this label"
             ),
-            label(
-                "windows",
-                "1d76db",
-                "Run the Windows jobs of the platforms workflow on this pull request"
-            ),
-            label(
-                "macos",
-                "5319e7",
-                "Run the macOS jobs of the platforms workflow on this pull request"
-            ),
-            label(
-                "release",
-                "fbca04",
-                "Run the release workflow's dry run on this pull request"
-            ),
         ]
     );
     Ok(())
@@ -249,7 +182,7 @@ fn required_contexts_are_the_job_column_of_section_1() {
 | `fmt` | `gate` | `cargo fmt --all --check` | Linux |
 | `clippy` | `gate` | `cargo clippy` | Linux |
 | `test` | `test` | `cargo nextest` | Linux |
-| `ui` | `ui` | from P11: `pnpm install` | Linux |
+| `python` | `python` | `uv run pytest` | Linux |
 | `docs` | `not a job` | `cargo doc` with warnings | Linux |
 
 Text after the table, and `not-a-check` in it.
@@ -260,7 +193,7 @@ Text after the table, and `not-a-check` in it.
 |---|---|---|---|
 | `other` | `other` | not in section 1 | Linux |
 ";
-    let expected: BTreeSet<String> = ["gate", "test", "ui"]
+    let expected: BTreeSet<String> = ["gate", "test", "python"]
         .into_iter()
         .map(String::from)
         .collect();
@@ -340,28 +273,6 @@ fn differences_ignore_extra_live_keys_and_order() -> TestResult {
     Ok(())
 }
 
-// AC: CE-08R.2
-#[test]
-fn another_or_a_second_tag_creator_is_a_difference() -> TestResult {
-    let (desired, live) = load()?;
-    let mut other = live.clone();
-    live_ruleset(&mut other, "tag-creation")?["bypass_actors"][0]["actor_id"] = json!(42);
-    assert_eq!(differences(&desired, &other).len(), 1);
-    let mut second = live.clone();
-    let actors = &mut live_ruleset(&mut second, "tag-creation")?["bypass_actors"];
-    let extra = json!({"actor_id": 5, "actor_type": "RepositoryRole", "bypass_mode": "always"});
-    actors
-        .as_array_mut()
-        .ok_or("bypass_actors is not a list")?
-        .push(extra);
-    assert_eq!(differences(&desired, &second).len(), 1);
-    let mut moved = live;
-    live_ruleset(&mut moved, "tags")?["bypass_actors"] =
-        json!([{"actor_id": 6_006_371, "actor_type": "Integration", "bypass_mode": "always"}]);
-    assert_eq!(differences(&desired, &moved).len(), 1);
-    Ok(())
-}
-
 #[test]
 fn missing_ruleset_is_a_difference() -> TestResult {
     let (desired, mut live) = load()?;
@@ -370,15 +281,6 @@ fn missing_ruleset_is_a_difference() -> TestResult {
         differences(&desired, &live),
         ["ruleset main: not on GitHub"]
     );
-    live.rulesets.clear();
-    assert_eq!(
-        differences(&desired, &live),
-        [
-            "ruleset main: not on GitHub",
-            "ruleset tags: not on GitHub",
-            "ruleset tag-creation: not on GitHub"
-        ]
-    );
     Ok(())
 }
 
@@ -386,12 +288,12 @@ fn missing_ruleset_is_a_difference() -> TestResult {
 fn a_changed_value_names_both_sides() -> TestResult {
     let (desired, mut live) = load()?;
     live_ruleset(&mut live, "main")?["enforcement"] = json!("disabled");
-    live_ruleset(&mut live, "tags")?["conditions"]["ref_name"]["include"] = json!(["refs/tags/*"]);
+    live_ruleset(&mut live, "main")?["conditions"]["ref_name"]["include"] = json!(["refs/heads/x"]);
     assert_eq!(
         differences(&desired, &live),
         [
+            r#"ruleset main: conditions.ref_name.include is ["refs/heads/x"], expected ["~DEFAULT_BRANCH"]"#,
             r#"ruleset main: enforcement is "disabled", expected "active""#,
-            r#"ruleset tags: conditions.ref_name.include is ["refs/tags/*"], expected ["refs/tags/v*"]"#,
         ]
     );
     Ok(())
@@ -431,12 +333,11 @@ fn ruleset_key_hidden_from_the_token_is_not_checked() -> TestResult {
 #[test]
 fn a_key_hidden_deeper_in_a_ruleset_is_not_checked_either() -> TestResult {
     let (desired, mut live) = load()?;
-    let tags = live_ruleset(&mut live, "tags")?;
-    tags["conditions"]["ref_name"]
+    let main = live_ruleset(&mut live, "main")?;
+    main["conditions"]["ref_name"]
         .as_object_mut()
         .ok_or("not an object")?
         .remove("exclude");
-    let main = live_ruleset(&mut live, "main")?;
     let rules = main["rules"].as_array_mut().ok_or("rules is not a list")?;
     for rule in rules
         .iter_mut()
@@ -452,9 +353,9 @@ fn a_key_hidden_deeper_in_a_ruleset_is_not_checked_either() -> TestResult {
     assert_eq!(
         comparison.notes,
         [
+            "ruleset main: conditions.ref_name.exclude: not checked, GitHub did not return it",
             "ruleset main: rule pull_request: parameters.allowed_merge_methods: not checked, \
              GitHub did not return it",
-            "ruleset tags: conditions.ref_name.exclude: not checked, GitHub did not return it",
         ]
     );
     Ok(())
@@ -500,8 +401,8 @@ fn required_checks_are_a_set_of_context_and_app() -> TestResult {
         let checks = rule["parameters"]["required_status_checks"]
             .as_array_mut()
             .ok_or("checks is not a list")?;
-        // `coverage` is gone, `test` is pinned to another app, `lint` is new.
-        checks.retain(|check| check["context"] != "coverage");
+        // `python` is gone, `test` is pinned to another app, `lint` is new.
+        checks.retain(|check| check["context"] != "python");
         for check in checks.iter_mut().filter(|check| check["context"] == "test") {
             check["integration_id"] = json!(1);
         }
@@ -510,7 +411,7 @@ fn required_checks_are_a_set_of_context_and_app() -> TestResult {
     assert_eq!(
         differences(&desired, &live),
         [
-            "ruleset main: rule required_status_checks: required check coverage (app 15368) is missing",
+            "ruleset main: rule required_status_checks: required check python (app 15368) is missing",
             "ruleset main: rule required_status_checks: required check test (app 15368) is missing",
             "ruleset main: rule required_status_checks: required check lint (any app) is on \
              GitHub but not in the file",
@@ -546,7 +447,6 @@ fn repo_fields_are_compared_and_the_ones_github_leaves_out_are_notes() -> TestRe
 #[test]
 fn labels_are_found_in_any_case_and_compared_by_name_colour_and_description() -> TestResult {
     let (desired, mut live) = load()?;
-    live.labels.retain(|label| label.name != "macos");
     for label in &mut live.labels {
         match label.name.as_str() {
             "needs-jann" => label.color = "FFFFFF".to_owned(),
@@ -564,8 +464,12 @@ fn labels_are_found_in_any_case_and_compared_by_name_colour_and_description() ->
             "label approved: named \"Approved\", expected \"approved\"",
             "label approved: description is \"\", expected \
              \"Reviewed by Jann; only Jann adds this label\"",
-            "label macos: missing",
         ]
+    );
+    live.labels.retain(|label| label.name != "needs-jann");
+    assert_eq!(
+        differences(&desired, &live).first().map(String::as_str),
+        Some("label needs-jann: missing")
     );
     // The colour is compared without regard to case: GitHub writes hex digits in lower case.
     live.labels = desired.labels.clone();

@@ -1,10 +1,8 @@
-//! Which checks a run needs: every one, only `commit-msg` for a docs-only change
-//! (`docs/specs/phases/P50-leaner-ci.md` §5.3), or the gate's own checks for a change to non-code
-//! paths and gate documents (`docs/specs/phases/P55-coverage-baseline.md` §5.2).
+//! Which checks a run needs: every one, only `commit-msg` for a docs-only change,
+//! or the gate's own checks for a change to non-code paths and gate documents (`docs/gate.md` §1).
 //!
 //! CI jobs and the local `cargo xtask gate` decide here, so they decide alike. Every uncertain
-//! case adds checks; none removes one. A run that a label started is a deliberate request
-//! (§5.6) and runs every check.
+//! case adds checks; none removes one.
 
 use std::path::Path;
 
@@ -57,8 +55,8 @@ pub fn not_needed_reason(scope: &Scope) -> &'static str {
     }
 }
 
-/// Why every check runs under `scope`, when it says so; the gate and `ui` print it and show it in
-/// the job summary.
+/// Why every check runs under `scope`, when it says so; the gate prints it and shows it in the
+/// job summary.
 #[must_use]
 pub fn every_note(scope: &Scope) -> Option<String> {
     match scope {
@@ -99,7 +97,7 @@ fn every_because(note: impl Into<String>) -> Scope {
     }
 }
 
-/// The scope of a change, by the rules of §5.3 in order: an unreadable change list, a `phase/`
+/// The scope of a change, by these rules in order: an unreadable change list, a `phase/`
 /// branch and no changed path each run every check, with a note; only non-code paths is
 /// docs-only; only non-code paths and gate documents, at least one of them a gate document, is
 /// the gate-documents scope; anything else (code) runs every check without a note.
@@ -136,28 +134,12 @@ pub fn decide(changes: Result<Changes>, paths: &CodePaths) -> Scope {
     every()
 }
 
-/// Why a run that `--every` started runs every check.
-pub const EVERY_NOTE: &str = "--every was given (a release run): every selected check runs";
-
-/// Why a run that a label started runs every check.
-const LABEL_NOTE: &str =
-    "a label started this run, a deliberate request: every selected check runs";
-
 /// The scope of this run in the checkout at `root`: a push or any other event runs every check, a
 /// pull request decides from its commits since `origin/main` (not its base, which can change
 /// without a new run), and a run outside CI decides from the working tree.
 /// Every run of every check for a reason other than a code change carries a note that says why.
-///
-/// A pull request run that a label started (`platforms`, §5.6) runs every check, with a note: the
-/// label is a deliberate request, and the rule for changes that touch no code does not apply.
-///
-/// With `every` (`gate --every`, a release run) the answer is every check, with [`EVERY_NOTE`],
-/// before anything else is looked at.
 #[must_use]
-pub fn for_run(root: &Path, ci: Option<&CiEvent>, every: bool) -> Scope {
-    if every {
-        return every_because(EVERY_NOTE);
-    }
+pub fn for_run(root: &Path, ci: Option<&CiEvent>) -> Scope {
     match ci {
         Some(CiEvent::Push(_)) => {
             every_because("this is a push, which has no pull request to narrow by")
@@ -165,7 +147,6 @@ pub fn for_run(root: &Path, ci: Option<&CiEvent>, every: bool) -> Scope {
         Some(CiEvent::Other) => every_because(
             "this event is not a pull request (a manual or scheduled run, for example)",
         ),
-        Some(CiEvent::PullRequest(pr)) if pr.action == "labeled" => every_because(LABEL_NOTE),
         Some(CiEvent::PullRequest(pr)) => with_lists(root, |git, paths| {
             decide(changes::of_pull_request_against_main(git, pr), paths)
         }),
@@ -226,7 +207,11 @@ mod tests {
         for paths in [
             vec![umbrella],
             vec![umbrella, "docs/status.md"],
-            vec!["docs/gate.md", "docs/specs/phases/P55-coverage-baseline.md"],
+            vec!["docs/gate.md", "README.md"],
+            vec![
+                "docs/gate.md",
+                "docs/specs/phases/P00-foundation-and-gate.md",
+            ],
         ] {
             let scope = decide(Ok(changes("docs/x", &paths)), &lists());
             assert_eq!(scope, Scope::GateDocs, "{paths:?}");
@@ -260,7 +245,7 @@ mod tests {
     #[test]
     fn a_gate_document_on_a_phase_branch_runs_every_check_with_a_note() {
         let scope = decide(
-            Ok(changes("phase/P55-coverage-baseline", &["docs/gate.md"])),
+            Ok(changes("phase/P00-foundation-and-gate", &["docs/gate.md"])),
             &lists(),
         );
         assert!(note_of(&scope).contains("phase branch"), "{scope:?}");
@@ -312,7 +297,7 @@ mod tests {
         git(path, &["switch", "-q", "-c", "docs/x"])?;
         write(path, "docs/specs/00-umbrella.md", "u\n")?;
         commit(path, "docs: umbrella")?;
-        assert_eq!(for_run(path, None, false), Scope::GateDocs);
+        assert_eq!(for_run(path, None), Scope::GateDocs);
         Ok(())
     }
 
@@ -321,9 +306,9 @@ mod tests {
     fn a_docs_only_scope_runs_only_commit_msg() {
         assert!(runs(&Scope::DocsOnly, Check::CommitMsg));
         assert!(!runs(&Scope::DocsOnly, Check::Clippy));
-        assert!(!runs(&Scope::DocsOnly, Check::Ui));
+        assert!(!runs(&Scope::DocsOnly, Check::Lints));
         assert!(runs(&every(), Check::Clippy));
-        assert!(runs(&every_because("x"), Check::Ui));
+        assert!(runs(&every_because("x"), Check::Lints));
     }
 
     // AC: CE-08C.2
@@ -344,7 +329,10 @@ mod tests {
     // AC: CE-08C.2
     #[test]
     fn a_phase_branch_runs_every_check_with_a_note() {
-        let scope = decide(Ok(changes("phase/P50-leaner-ci", &["docs/x.md"])), &lists());
+        let scope = decide(
+            Ok(changes("phase/P00-foundation-and-gate", &["docs/x.md"])),
+            &lists(),
+        );
         assert!(note_of(&scope).contains("phase branch"), "{scope:?}");
     }
 
@@ -357,19 +345,11 @@ mod tests {
 
     // AC: CE-08C.2
     #[test]
-    fn the_design_system_the_ui_imports_is_code_but_other_design_files_are_not() {
-        let scope = decide(
-            Ok(changes("docs/x", &["design/theos-ui/tokens.css"])),
-            &lists(),
-        );
-        assert_eq!(scope, every());
-        let scope = decide(
-            Ok(changes("docs/x", &["design/theos-ui/fonts/a.woff2"])),
-            &lists(),
-        );
-        assert_eq!(scope, every());
-        let scope = decide(Ok(changes("docs/x", &["design/notes/ideas.md"])), &lists());
+    fn the_old_probes_are_docs_only_whatever_their_files_are_called() {
+        let scope = decide(Ok(changes("docs/x", &["reference/x/Cargo.toml"])), &lists());
         assert_eq!(scope, Scope::DocsOnly);
+        let scope = decide(Ok(changes("docs/x", &["docs/x.py"])), &lists());
+        assert_eq!(scope, every());
     }
 
     // AC: CE-08C.2
@@ -418,7 +398,7 @@ mod tests {
             before: "a".to_owned(),
             after: "b".to_owned(),
         });
-        let scope = for_run(dir.path(), Some(&event), false);
+        let scope = for_run(dir.path(), Some(&event));
         assert!(note_of(&scope).contains("push"), "{scope:?}");
         Ok(())
     }
@@ -427,7 +407,7 @@ mod tests {
     #[test]
     fn a_manual_or_scheduled_run_runs_every_check_with_a_note() -> TestResult {
         let dir = docs_repo()?;
-        let scope = for_run(dir.path(), Some(&CiEvent::Other), false);
+        let scope = for_run(dir.path(), Some(&CiEvent::Other));
         assert!(note_of(&scope).contains("not a pull request"), "{scope:?}");
         Ok(())
     }
@@ -440,9 +420,9 @@ mod tests {
         git(path, &["switch", "-q", "-c", "docs/x"])?;
         write(path, "docs/a.md", "a\n")?;
         commit(path, "docs: a")?;
-        assert_eq!(for_run(path, None, false), Scope::DocsOnly);
+        assert_eq!(for_run(path, None), Scope::DocsOnly);
         write(path, "crates/a/src/b.rs", "// b\n")?;
-        assert_eq!(for_run(path, None, false), every());
+        assert_eq!(for_run(path, None), every());
         Ok(())
     }
 
@@ -450,7 +430,7 @@ mod tests {
     fn a_detached_head_runs_every_check_with_a_note() -> TestResult {
         let dir = docs_repo()?;
         git(dir.path(), &["switch", "-q", "--detach"])?;
-        let scope = for_run(dir.path(), None, false);
+        let scope = for_run(dir.path(), None);
         assert!(note_of(&scope).contains("detached"), "{scope:?}");
         Ok(())
     }
@@ -459,7 +439,7 @@ mod tests {
     fn missing_lists_run_every_check_with_a_note() -> TestResult {
         let dir = init_repo()?;
         commit(dir.path(), "chore: initial")?;
-        let scope = for_run(dir.path(), None, false);
+        let scope = for_run(dir.path(), None);
         assert!(note_of(&scope).contains("non-code list"), "{scope:?}");
         Ok(())
     }
@@ -474,7 +454,7 @@ mod tests {
             base_sha: base.to_owned(),
             head_sha: head.to_owned(),
             head_ref: head_ref.to_owned(),
-            label: (action == "labeled").then(|| "windows".to_owned()),
+            label: (action == "labeled").then(|| "approved".to_owned()),
         })
     }
 
@@ -487,23 +467,6 @@ mod tests {
         Ok((base, head))
     }
 
-    // AC: CE-08R.6
-    #[test]
-    fn every_runs_every_check_under_a_pull_request() -> TestResult {
-        let dir = docs_repo()?;
-        let path = dir.path();
-        let (base, head) = docs_branch(path)?;
-        let event = pull_request("opened", &base, &head, "docs/x");
-        assert_eq!(for_run(path, Some(&event), false), Scope::DocsOnly);
-        assert_eq!(
-            for_run(path, Some(&event), true),
-            Scope::Every {
-                note: Some(EVERY_NOTE.into())
-            }
-        );
-        Ok(())
-    }
-
     // AC: CE-08C.2
     #[test]
     fn a_pull_request_event_decides_from_its_commits() -> TestResult {
@@ -511,27 +474,19 @@ mod tests {
         let path = dir.path();
         let (base, head) = docs_branch(path)?;
         let event = |head_ref: &str| pull_request("opened", &base, &head, head_ref);
-        assert_eq!(
-            for_run(path, Some(&event("docs/x")), false),
-            Scope::DocsOnly
-        );
-        let phase = for_run(path, Some(&event("phase/P50-x")), false);
+        assert_eq!(for_run(path, Some(&event("docs/x"))), Scope::DocsOnly);
+        let phase = for_run(path, Some(&event("phase/P00-x")));
         assert!(note_of(&phase).contains("phase branch"), "{phase:?}");
         Ok(())
     }
 
-    // AC: CE-08C.6
     #[test]
-    fn a_label_run_runs_every_check_of_a_docs_only_pull_request() -> TestResult {
+    fn a_label_does_not_change_the_scope_of_a_pull_request() -> TestResult {
         let dir = docs_repo()?;
         let path = dir.path();
         let (base, head) = docs_branch(path)?;
         let labeled = pull_request("labeled", &base, &head, "docs/x");
-        let scope = for_run(path, Some(&labeled), false);
-        assert!(note_of(&scope).contains("label"), "{scope:?}");
-        // The same pull request opened is docs-only: the label alone made the difference.
-        let opened = pull_request("opened", &base, &head, "docs/x");
-        assert_eq!(for_run(path, Some(&opened), false), Scope::DocsOnly);
+        assert_eq!(for_run(path, Some(&labeled)), Scope::DocsOnly);
         Ok(())
     }
 
@@ -544,11 +499,11 @@ mod tests {
         let main = commit(path, "feat: a")?;
         git(path, &["update-ref", "refs/remotes/origin/main", &main])?;
         docs_branch(path)?;
-        assert_eq!(for_run(path, None, false), Scope::DocsOnly);
+        assert_eq!(for_run(path, None), Scope::DocsOnly);
         write(path, "crates/a/src/lib.rs", "// changed\n")?;
-        assert_eq!(for_run(path, None, false), every(), "unstaged");
+        assert_eq!(for_run(path, None), every(), "unstaged");
         git(path, &["add", "crates/a/src/lib.rs"])?;
-        assert_eq!(for_run(path, None, false), every(), "staged");
+        assert_eq!(for_run(path, None), every(), "staged");
         Ok(())
     }
 
@@ -565,12 +520,12 @@ mod tests {
         let head = commit(path, "docs: x")?;
         // The event's base is B's tip: the paths since it are docs only, since main they are not.
         let event = pull_request("opened", &b_tip, &head, "docs/x");
-        assert_eq!(for_run(path, Some(&event), false), every());
+        assert_eq!(for_run(path, Some(&event)), every());
         // The same head with main's commit as base gives the same verdict: a base change cannot
         // alter it.
         let main = git(path, &["rev-parse", "origin/main"])?;
         let event = pull_request("opened", &main, &head, "docs/x");
-        assert_eq!(for_run(path, Some(&event), false), every());
+        assert_eq!(for_run(path, Some(&event)), every());
         Ok(())
     }
 
@@ -582,7 +537,7 @@ mod tests {
         let (base, head) = docs_branch(path)?;
         git(path, &["update-ref", "-d", "refs/remotes/origin/main"])?;
         let event = pull_request("opened", &base, &head, "docs/x");
-        let scope = for_run(path, Some(&event), false);
+        let scope = for_run(path, Some(&event));
         assert!(note_of(&scope).contains("could not be read"), "{scope:?}");
         Ok(())
     }
@@ -596,10 +551,7 @@ mod tests {
         let missing = "0123456789abcdef0123456789abcdef01234567";
         let event = pull_request("opened", &base, missing, "docs/x");
         assert!(
-            matches!(
-                for_run(path, Some(&event), false),
-                Scope::Every { note: Some(_) }
-            ),
+            matches!(for_run(path, Some(&event)), Scope::Every { note: Some(_) }),
             "a head that is not in the repository"
         );
         Ok(())

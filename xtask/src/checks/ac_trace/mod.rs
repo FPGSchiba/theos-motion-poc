@@ -1,28 +1,23 @@
 //! The `ac-trace` check: every acceptance criterion of the phase has a test that proves it, and
 //! every tag names a criterion that exists (`docs/gate.md` §4).
 //!
-//! A test proves criteria by a `// AC: <id>[, <id>]*` comment directly above it, in Rust
-//! ([`rust_tags`]) and in TypeScript ([`ts_tags`], which covers Vitest and Playwright). The core
-//! is [`check`]: the umbrella spec, the phase and the tags in, a verdict and a table of criteria
-//! out. [`run`] and [`run_phase`] gather the tags from the repository, the phase from the branch
-//! and the test results from the nextest `JUnit` report ([`junit`]).
+//! A test proves criteria by a `// AC: <id>[, <id>]*` comment directly above it
+//! ([`rust_tags`]). The core is [`check`]: the umbrella spec, the phase and the tags in, a verdict
+//! and a table of criteria out. [`run`] and [`run_phase`] gather the tags from the repository and
+//! the phase from the branch.
 //!
-//! The table is for people. Its lines come from the pull request (paths and test titles), and
+//! The table is for people. Its lines come from the pull request (paths and test names), and
 //! the runner reads a line that starts with `::` as a workflow command, so every line starts with
 //! fixed text and the text from sources has its control characters replaced.
 
-pub mod junit;
 pub mod rust_tags;
-pub mod ts_tags;
 
-use std::collections::{BTreeMap, BTreeSet};
-use std::fs;
-use std::io::{self, Write};
+use std::collections::BTreeSet;
+use std::io::Write;
 use std::path::Path;
 
 use crate::branch::{BranchKind, Phase, parse_branch, phase_of};
 use crate::ci::CiEvent;
-use crate::files::{extension, is_fixture, repo_files};
 use crate::git::Git;
 use crate::umbrella::{self, Umbrella};
 use crate::verdict::{Check, Finding, Verdict};
@@ -41,10 +36,9 @@ pub struct Tag {
     pub line: u32,
     /// The ids the comment names, in the order written.
     pub ids: Vec<String>,
-    /// The name of the test function; in TypeScript the title of the test, when it is a plain
-    /// string.
+    /// The name of the test function.
     pub test: Option<String>,
-    /// Whether the test proves its criteria: it is not ignored or skipped, and no `cfg` can
+    /// Whether the test proves its criteria: it is not ignored, and no `cfg` can
     /// switch it off.
     pub counts: bool,
 }
@@ -53,9 +47,7 @@ pub struct Tag {
 ///
 /// Every id of a tag must be in the umbrella. With a `phase` built in this repository every
 /// criterion of the phase also needs a tag that counts; a phase built in another repository
-/// demands nothing, and without a phase only the rules for tags apply. When `junit` has the
-/// results of the last test run, the table gets a result column; it informs and decides
-/// nothing, because the `test` check fails for a failing test.
+/// demands nothing, and without a phase only the rules for tags apply.
 ///
 /// A table that cannot be written is a note: the report writes to the same `out` right after and
 /// fails there.
@@ -64,7 +56,6 @@ pub fn check(
     umbrella: &Umbrella,
     phase: Option<Phase>,
     tags: &[Tag],
-    junit: Option<&BTreeMap<String, bool>>,
     out: &mut dyn Write,
 ) -> Verdict {
     let mut verdict = Verdict::pass(Check::AcTrace);
@@ -136,23 +127,15 @@ pub fn check(
         },
     };
 
-    let mut lines = vec![format!(
-        "ac-trace: {heading}{}",
-        if junit.is_some() {
-            "; results of the last test run"
-        } else {
-            ""
-        }
-    )];
+    let mut lines = vec![format!("ac-trace: {heading}")];
     for id in &listed {
         lines.extend(
             tags.iter()
                 .filter(|tag| tag.ids.contains(id))
-                .map(|tag| row(id, tag, junit)),
+                .map(|tag| row(id, tag)),
         );
         if !proven(tags, id) {
-            let status = junit.map(|_| NO_RESULT);
-            lines.push(line(id, status, "no counting test"));
+            lines.push(line(id, "no counting test"));
         }
     }
     for text in &lines {
@@ -172,11 +155,8 @@ fn proven(tags: &[Tag], id: &str) -> bool {
         .any(|tag| tag.counts && tag.ids.iter().any(|named| named == id))
 }
 
-/// The result column of a test that has no result.
-const NO_RESULT: &str = "–";
-
 /// The table row of `tag`, which names `id`.
-fn row(id: &str, tag: &Tag, junit: Option<&BTreeMap<String, bool>>) -> String {
+fn row(id: &str, tag: &Tag) -> String {
     let mut place = format!("{}:{}", printable(&tag.file), tag.line);
     if let Some(test) = &tag.test {
         place.push(' ');
@@ -185,44 +165,12 @@ fn row(id: &str, tag: &Tag, junit: Option<&BTreeMap<String, bool>>) -> String {
     if !tag.counts {
         place.push_str(" (does not count)");
     }
-    let status = junit.map(|junit| {
-        let result = tag
-            .test
-            .as_deref()
-            .filter(|_| tag.counts)
-            .and_then(|test| result_of(junit, test));
-        match result {
-            Some(true) => "pass",
-            Some(false) => "FAIL",
-            None => NO_RESULT,
-        }
-    });
-    line(id, status, &place)
+    line(id, &place)
 }
 
-/// One line of the table: the id, the result column when there is one, and the text.
-fn line(id: &str, status: Option<&str>, text: &str) -> String {
-    match status {
-        Some(status) => format!("{id:<9} {status:<4}  {text}"),
-        None => format!("{id:<9} {text}"),
-    }
-}
-
-/// Whether the test `name` passed, or `None` when the report has no such test.
-///
-/// A test of the report is the one when its name is `name` or ends with `::name`. When several
-/// are, the test passed only if all of them did.
-fn result_of(junit: &BTreeMap<String, bool>, name: &str) -> Option<bool> {
-    let mut result = None;
-    for (case, passed) in junit {
-        let is_it = case
-            .strip_suffix(name)
-            .is_some_and(|head| head.is_empty() || head.ends_with("::"));
-        if is_it {
-            result = Some(result.unwrap_or(true) && *passed);
-        }
-    }
-    result
+/// One line of the table: the id and the text.
+fn line(id: &str, text: &str) -> String {
+    format!("{id:<9} {text}")
 }
 
 /// `text` with every control character and line break replaced by `?`.
@@ -241,15 +189,12 @@ fn printable(text: &str) -> String {
 /// Runs the check on the repository at `root`, for the phase of the branch.
 ///
 /// The branch is the head branch of a pull request event, or else the one that is checked out;
-/// only `phase/PNN-…` has a phase. The results are read from the report of the profile `ci`
-/// under GitHub Actions and `default` elsewhere, plus the report of `slow`. The Rust tests come from the workspace view of
-/// `shared`.
+/// only `phase/PNN-…` has a phase. The Rust tests come from the workspace view of `shared`.
 ///
 /// # Errors
 ///
 /// Fails when the umbrella spec or a source file cannot be read, the umbrella lists no criteria,
-/// the workspace view cannot be built, the report exists and does not parse, or `HEAD` is
-/// detached outside a pull request.
+/// the workspace view cannot be built, or `HEAD` is detached outside a pull request.
 pub fn run(
     root: &Path,
     ci: Option<&CiEvent>,
@@ -260,7 +205,7 @@ pub fn run(
     // must not see the ref of the CI job it runs in (on a tag it would take the tag's path).
     let github_ref = ci.and_then(|_| std::env::var("GITHUB_REF").ok());
     let (branch, note) = branch_for(root, ci, github_ref.as_deref())?;
-    let mut verdict = run_phase(root, phase_of(&branch), ci.is_some(), shared, out)?;
+    let mut verdict = run_phase(root, phase_of(&branch), shared, out)?;
     verdict.notes.extend(note);
     Ok(verdict)
 }
@@ -300,24 +245,22 @@ fn branch_for(
     }
 }
 
-/// Runs the check on the repository at `root` for `phase`; `ci` chooses the profile of the test
-/// report, and `shared` holds the workspace view, as in [`run`].
+/// Runs the check on the repository at `root` for `phase`; `shared` holds the workspace
+/// view, as in [`run`].
 ///
 /// # Errors
 ///
 /// Fails when the umbrella spec or a source file cannot be read, the umbrella lists no criteria,
-/// the workspace view cannot be built, or the report exists and does not parse.
+/// or the workspace view cannot be built.
 pub fn run_phase(
     root: &Path,
     phase: Option<Phase>,
-    ci: bool,
     shared: &Shared,
     out: &mut dyn Write,
 ) -> Result<Verdict> {
     let umbrella = umbrella::load(root)?;
-    let (tags, mut findings) = scan_files(root, shared.view(root)?)?;
-    let junit = read_junit(root, ci)?;
-    let mut verdict = check(&umbrella, phase, &tags, junit.as_ref(), out);
+    let (tags, mut findings) = scan_files(shared.view(root)?);
+    let mut verdict = check(&umbrella, phase, &tags, out);
     // The problems with tags come first, in file order, then the ones about ids and criteria.
     findings.append(&mut verdict.findings);
     verdict.findings = findings;
@@ -328,8 +271,8 @@ pub fn run_phase(
 ///
 /// The Rust files are those of the workspace `view`, which compile in some target; the findings
 /// of the view (files that do not parse) come first. A tag in a file that no test target compiles
-/// is dangling. TypeScript files come from the repository ([`is_typescript`]).
-fn scan_files(root: &Path, view: &View) -> Result<(Vec<Tag>, Vec<Finding>)> {
+/// is dangling.
+fn scan_files(view: &View) -> (Vec<Tag>, Vec<Finding>) {
     let mut tags = Vec::new();
     let mut findings = view.findings.clone();
     let test_files = view.test_files();
@@ -338,55 +281,7 @@ fn scan_files(root: &Path, view: &View) -> Result<(Vec<Tag>, Vec<Finding>)> {
         tags.extend(found);
         findings.extend(problems);
     }
-    for path in repo_files(root)?.iter().filter(|path| is_typescript(path)) {
-        let full = root.join(path);
-        let bytes = fs::read(&full).map_err(|source| Error::Io { path: full, source })?;
-        let (found, problems) = ts_tags::scan(path, &String::from_utf8_lossy(&bytes));
-        tags.extend(found);
-        findings.extend(problems);
-    }
-    Ok((tags, findings))
-}
-
-/// Whether `path` (repo-relative, with `/`) is a TypeScript file that is read: `.ts`, except
-/// fixtures (`tests/fixtures/`) and anything under `target/` or `node_modules/`. Research
-/// folders are read like any other.
-fn is_typescript(path: &str) -> bool {
-    let built = path
-        .split('/')
-        .any(|part| part == "target" || part == "node_modules");
-    extension(path) == Some("ts") && !is_fixture(path) && !built
-}
-
-/// The results of the last test runs, if nextest wrote a report.
-///
-/// The report of the profile `ci` (under GitHub Actions) or `default`, and the report of the
-/// profile `slow`, which holds the tests the first one leaves out (`docs/gate.md` §1), are merged.
-/// A report that is missing adds nothing: a slow test whose run did not happen has no result, and
-/// without any report there is no result column.
-fn read_junit(root: &Path, ci: bool) -> Result<Option<BTreeMap<String, bool>>> {
-    let profile = if ci { "ci" } else { "default" };
-    let mut merged: Option<BTreeMap<String, bool>> = None;
-    for profile in [profile, "slow"] {
-        if let Some(results) = read_report(root, profile)? {
-            merged.get_or_insert_with(BTreeMap::new).extend(results);
-        }
-    }
-    Ok(merged)
-}
-
-/// The results of the report of one nextest profile, if it was written.
-fn read_report(root: &Path, profile: &str) -> Result<Option<BTreeMap<String, bool>>> {
-    let path = root
-        .join("target")
-        .join("nextest")
-        .join(profile)
-        .join("junit.xml");
-    match fs::read(&path) {
-        Ok(bytes) => junit::parse(&String::from_utf8_lossy(&bytes)).map(Some),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
-        Err(source) => Err(Error::Io { path, source }),
-    }
+    (tags, findings)
 }
 
 /// What a line is, as far as tags are concerned.
@@ -431,11 +326,6 @@ fn is_tag_id(id: &str) -> bool {
         && id
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_'))
-}
-
-/// The number of the line at `index` (counting from 0) in the unit of a finding: from 1.
-pub(crate) fn line_number(index: usize) -> u32 {
-    u32::try_from(index + 1).unwrap_or(u32::MAX)
 }
 
 /// The finding for a comment that looks like a tag and is not one.
@@ -488,21 +378,10 @@ mod tests {
         }
     }
 
-    fn report(results: &[(&str, bool)]) -> BTreeMap<String, bool> {
-        results
-            .iter()
-            .map(|(name, passed)| ((*name).to_owned(), *passed))
-            .collect()
-    }
-
     /// The verdict and the table of a check against the fixture umbrella (P90, two criteria).
-    fn run_check(
-        phase: Option<Phase>,
-        tags: &[Tag],
-        junit: Option<&BTreeMap<String, bool>>,
-    ) -> TestResult<(Verdict, Vec<String>)> {
+    fn run_check(phase: Option<Phase>, tags: &[Tag]) -> TestResult<(Verdict, Vec<String>)> {
         let mut out = Vec::new();
-        let verdict = check(&umbrella::parse(UMBRELLA)?, phase, tags, junit, &mut out);
+        let verdict = check(&umbrella::parse(UMBRELLA)?, phase, tags, &mut out);
         let table = String::from_utf8(out)?.lines().map(str::to_owned).collect();
         Ok((verdict, table))
     }
@@ -513,19 +392,19 @@ mod tests {
         let p90 = Some(phase("P90")?);
         let first = tag("src/a.rs", 3, &["CE-90.1"], Some("one"), true);
 
-        let (verdict, _) = run_check(p90, std::slice::from_ref(&first), None)?;
+        let (verdict, _) = run_check(p90, std::slice::from_ref(&first))?;
         assert_eq!(verdict.check, Check::AcTrace);
         assert_eq!(verdict.findings.len(), 1, "{:?}", verdict.findings);
         assert!(verdict.findings[0].message.contains("CE-90.2"));
 
         // A tag that does not count proves nothing.
         let ignored = tag("src/a.rs", 9, &["CE-90.2"], Some("two"), false);
-        let (verdict, _) = run_check(p90, &[first.clone(), ignored], None)?;
+        let (verdict, _) = run_check(p90, &[first.clone(), ignored])?;
         assert_eq!(verdict.findings.len(), 1, "{:?}", verdict.findings);
 
         // One tag may prove several criteria.
         let both = tag("src/a.rs", 3, &["CE-90.1", "CE-90.2"], Some("both"), true);
-        let (verdict, _) = run_check(p90, &[both], None)?;
+        let (verdict, _) = run_check(p90, &[both])?;
         assert!(verdict.passed(), "{:?}", verdict.findings);
         Ok(())
     }
@@ -542,7 +421,7 @@ mod tests {
             tag("src/d.rs", 4, &["CE-91.1"], Some("four"), true),
         ];
         for phase in [Some(phase("P90")?), None] {
-            let (verdict, _) = run_check(phase, &tags, None)?;
+            let (verdict, _) = run_check(phase, &tags)?;
             let places: Vec<(Option<&str>, Option<u32>)> = verdict
                 .findings
                 .iter()
@@ -560,7 +439,7 @@ mod tests {
 
     #[test]
     fn without_a_phase_only_the_rules_for_tags_apply() -> TestResult {
-        let (verdict, table) = run_check(None, &[], None)?;
+        let (verdict, table) = run_check(None, &[])?;
         assert!(verdict.passed(), "{:?}", verdict.findings);
         assert_eq!(verdict.notes.len(), 1, "{:?}", verdict.notes);
         assert_eq!(table, ["ac-trace: no phase; criteria with a tag: 0"]);
@@ -570,7 +449,7 @@ mod tests {
     // AC: CE-08.6
     #[test]
     fn a_phase_built_in_another_repository_demands_nothing() -> TestResult {
-        let (verdict, table) = run_check(Some(phase("P91")?), &[], None)?;
+        let (verdict, table) = run_check(Some(phase("P91")?), &[])?;
         assert!(verdict.passed(), "{:?}", verdict.findings);
         assert_eq!(verdict.notes.len(), 1, "{:?}", verdict.notes);
         assert!(
@@ -584,7 +463,7 @@ mod tests {
 
     #[test]
     fn a_phase_that_is_not_in_the_umbrella_is_a_finding() -> TestResult {
-        let (verdict, _) = run_check(Some(phase("P77")?), &[], None)?;
+        let (verdict, _) = run_check(Some(phase("P77")?), &[])?;
         assert_eq!(verdict.findings.len(), 1, "{:?}", verdict.findings);
         assert!(verdict.findings[0].message.contains("P77"));
         Ok(())
@@ -595,37 +474,37 @@ mod tests {
         let tags = [
             tag("src/a.rs", 3, &["CE-90.1"], Some("one"), true),
             tag(
-                "web/a.spec.ts",
+                "tests/a.rs",
                 12,
                 &["CE-90.1", "CE-90.2"],
-                Some("shows a record"),
+                Some("shows_a_record"),
                 true,
             ),
             tag("src/a.rs", 20, &["CE-90.1"], None, true),
             tag("src/a.rs", 30, &["CE-90.2"], Some("later"), false),
         ];
-        let (verdict, table) = run_check(Some(phase("P90")?), &tags, None)?;
+        let (verdict, table) = run_check(Some(phase("P90")?), &tags)?;
         assert!(verdict.passed(), "{:?}", verdict.findings);
         assert_eq!(
             table,
             [
                 "ac-trace: P90 Fixture phase (theos-editor); criteria: 2",
                 "CE-90.1   src/a.rs:3 one",
-                "CE-90.1   web/a.spec.ts:12 shows a record",
+                "CE-90.1   tests/a.rs:12 shows_a_record",
                 "CE-90.1   src/a.rs:20",
-                "CE-90.2   web/a.spec.ts:12 shows a record",
+                "CE-90.2   tests/a.rs:12 shows_a_record",
                 "CE-90.2   src/a.rs:30 later (does not count)",
             ]
         );
 
-        let (_, table) = run_check(Some(phase("P90")?), &tags[..1], None)?;
+        let (_, table) = run_check(Some(phase("P90")?), &tags[..1])?;
         assert_eq!(
             table.last().map(String::as_str),
             Some("CE-90.2   no counting test")
         );
 
         // Without a phase the table is every criterion that has a tag.
-        let (_, table) = run_check(None, &tags[..1], None)?;
+        let (_, table) = run_check(None, &tags[..1])?;
         assert_eq!(
             table,
             [
@@ -637,97 +516,36 @@ mod tests {
     }
 
     #[test]
-    fn a_report_adds_the_result_of_each_test() -> TestResult {
-        let tags = [
-            tag("src/a.rs", 3, &["CE-90.1"], Some("passes"), true),
-            tag("src/a.rs", 9, &["CE-90.1"], Some("fails"), true),
-            tag("src/a.rs", 12, &["CE-90.2"], Some("in_two_modules"), true),
-            tag("src/a.rs", 15, &["CE-90.2"], Some("not_run"), true),
-            tag("src/a.rs", 21, &["CE-90.2"], Some("ignored_one"), false),
-        ];
-        let junit = report(&[
-            ("tests::passes", true),
-            ("tests::fails", false),
-            ("a::in_two_modules", true),
-            ("b::in_two_modules", false),
-            ("ignored_one", true),
-        ]);
-        let (_, table) = run_check(Some(phase("P90")?), &tags, Some(&junit))?;
-        assert_eq!(
-            table,
-            [
-                "ac-trace: P90 Fixture phase (theos-editor); criteria: 2; results of the last \
-                 test run",
-                "CE-90.1   pass  src/a.rs:3 passes",
-                "CE-90.1   FAIL  src/a.rs:9 fails",
-                // It failed in one of the two places, so it did not pass.
-                "CE-90.2   FAIL  src/a.rs:12 in_two_modules",
-                "CE-90.2   –     src/a.rs:15 not_run",
-                "CE-90.2   –     src/a.rs:21 ignored_one (does not count)",
-            ]
-        );
-
-        // A missing criterion has no result either.
-        let (_, table) = run_check(Some(phase("P90")?), &tags[..1], Some(&junit))?;
-        assert_eq!(
-            table.last().map(String::as_str),
-            Some("CE-90.2   –     no counting test")
-        );
-
-        // A test of a top-level function in an integration test file has no path.
-        let junit = report(&[("passes", true)]);
-        let (_, table) = run_check(Some(phase("P90")?), &tags[..1], Some(&junit))?;
-        assert_eq!(table[1], "CE-90.1   pass  src/a.rs:3 passes");
-        Ok(())
-    }
-
-    #[test]
-    fn a_test_is_matched_by_the_end_of_its_path_and_not_by_the_end_of_its_name() -> TestResult {
-        let junit = report(&[("tests::big_test", true), ("tests::test", false)]);
-        let tags = [
-            tag("src/a.rs", 3, &["CE-90.1"], Some("test"), true),
-            tag("src/a.rs", 9, &["CE-90.2"], Some("big_test"), true),
-        ];
-        let (_, table) = run_check(Some(phase("P90")?), &tags, Some(&junit))?;
-        assert_eq!(table[1], "CE-90.1   FAIL  src/a.rs:3 test");
-        assert_eq!(table[2], "CE-90.2   pass  src/a.rs:9 big_test");
-        Ok(())
-    }
-
-    #[test]
     fn every_line_of_the_table_starts_with_fixed_text() -> TestResult {
-        // Paths and titles come from the pull request; the runner reads a line that starts with
+        // Paths and names come from the pull request; the runner reads a line that starts with
         // two colons as a workflow command, and a lone carriage return starts a new line.
         let tags = [
             tag(
-                "a\r::error x.ts",
+                "a\r::error x.rs",
                 1,
                 &["CE-90.1"],
                 Some("t\n::error b\r::warning c"),
                 true,
             ),
             tag(
-                "src/\u{2028}::error.ts",
+                "src/\u{2028}::error.rs",
                 2,
                 &["CE-90.2"],
                 Some("\u{85}::error"),
                 false,
             ),
         ];
-        let junit = report(&[("t", true)]);
-        for junit in [None, Some(&junit)] {
-            let (_, table) = run_check(Some(phase("P90")?), &tags, junit)?;
-            assert!(table.len() >= 3, "{table:?}");
-            for line in &table {
-                assert!(
-                    line.starts_with("ac-trace: ") || line.starts_with("CE-90."),
-                    "{line:?}"
-                );
-                assert!(
-                    !line.contains(['\r', '\n', '\u{85}', '\u{2028}']),
-                    "{line:?}"
-                );
-            }
+        let (_, table) = run_check(Some(phase("P90")?), &tags)?;
+        assert!(table.len() >= 3, "{table:?}");
+        for line in &table {
+            assert!(
+                line.starts_with("ac-trace: ") || line.starts_with("CE-90."),
+                "{line:?}"
+            );
+            assert!(
+                !line.contains(['\r', '\n', '\u{85}', '\u{2028}']),
+                "{line:?}"
+            );
         }
 
         // The umbrella is part of the pull request too, and the name and the repository of the
@@ -768,7 +586,7 @@ mod tests {
                 Ok(())
             }
         }
-        let verdict = check(&umbrella::parse(UMBRELLA)?, None, &[], None, &mut Closed);
+        let verdict = check(&umbrella::parse(UMBRELLA)?, None, &[], &mut Closed);
         assert!(verdict.passed());
         assert!(
             verdict.notes.iter().any(|note| note.contains("closed")),
@@ -776,34 +594,6 @@ mod tests {
             verdict.notes
         );
         Ok(())
-    }
-
-    #[test]
-    fn typescript_files_are_tracked_outside_fixtures_node_modules_and_target() {
-        for path in [
-            "editor-ui/e2e/editor.spec.ts",
-            "editor-ui/src/lib/store.test.ts",
-            "research/prose/prototype.spec.ts",
-            "crates/theos-content/tests/fixturesX/a.ts",
-        ] {
-            assert!(is_typescript(path), "{path}");
-        }
-        for path in [
-            "README.md",
-            "src/lib.rs",
-            "editor-ui/src/App.svelte",
-            "editor-ui/src/main.js",
-            "editor-ui/src/main.tsx",
-            "tests/fixtures/a.ts",
-            "xtask/tests/fixtures/ac-trace/case/e2e/a.ts",
-            "crates/theos-content/tests/fixtures/records/a.ts",
-            "target/debug/build/x.ts",
-            "crates/a/target/x.ts",
-            "editor-ui/node_modules/pkg/index.ts",
-            "node_modules/pkg/index.ts",
-        ] {
-            assert!(!is_typescript(path), "{path}");
-        }
     }
 
     #[test]
@@ -957,122 +747,6 @@ version = \"0.0.0\"
         assert!(
             matches!(&result, Err(Error::Missing { what }) if what.contains("HEAD is detached")),
             "{result:?}"
-        );
-        Ok(())
-    }
-
-    #[test]
-    fn the_report_of_the_profile_is_read_when_there_is() -> TestResult {
-        let dir = repository("phase/P90-fixture")?;
-        let path = dir.path();
-        let first_row = |out: Vec<u8>| -> TestResult<String> {
-            let text = String::from_utf8(out)?;
-            Ok(text.lines().nth(1).unwrap_or_default().to_owned())
-        };
-
-        let mut out = Vec::new();
-        run(path, None, &shared(), &mut out)?;
-        assert_eq!(first_row(out)?, "CE-90.1   src/lib.rs:1 proves_the_first");
-
-        for (profile, ci) in [("default", false), ("ci", true)] {
-            let folder = path.join("target").join("nextest").join(profile);
-            std::fs::create_dir_all(&folder)?;
-            std::fs::write(
-                folder.join("junit.xml"),
-                "<testsuites><testsuite name=\"x\"><testcase name=\"lib::proves_the_first\"/></testsuite></testsuites>",
-            )?;
-            let mut out = Vec::new();
-            run_phase(path, Some(phase("P90")?), ci, &shared(), &mut out)?;
-            assert_eq!(
-                first_row(out)?,
-                "CE-90.1   pass  src/lib.rs:1 proves_the_first",
-                "{profile}"
-            );
-        }
-
-        // A report that is not one is an error, not an empty column.
-        std::fs::write(
-            path.join("target")
-                .join("nextest")
-                .join("default")
-                .join("junit.xml"),
-            "nope",
-        )?;
-        let result = run(path, None, &shared(), &mut Vec::new());
-        assert!(matches!(result, Err(Error::Parse { .. })), "{result:?}");
-        Ok(())
-    }
-
-    /// Writes the nextest report of `profile` with one passed or failed test case.
-    fn write_report(root: &Path, profile: &str, case: &str, passed: bool) -> TestResult {
-        let folder = root.join("target").join("nextest").join(profile);
-        std::fs::create_dir_all(&folder)?;
-        let inside = if passed {
-            String::new()
-        } else {
-            "<failure message=\"x\"/>".to_owned()
-        };
-        std::fs::write(
-            folder.join("junit.xml"),
-            format!(
-                "<testsuites><testsuite name=\"x\"><testcase name=\"{case}\">{inside}</testcase></testsuite></testsuites>"
-            ),
-        )?;
-        Ok(())
-    }
-
-    /// The first row of the table for the fixture repository on the profiles `ci` and `slow`.
-    fn first_row_of_run(path: &Path) -> TestResult<String> {
-        let mut out = Vec::new();
-        run_phase(path, Some(phase("P90")?), true, &shared(), &mut out)?;
-        let text = String::from_utf8(out)?;
-        Ok(text.lines().nth(1).unwrap_or_default().to_owned())
-    }
-
-    // AC: CE-08.6
-    #[test]
-    fn a_slow_test_shows_the_result_of_the_slow_report() -> TestResult {
-        let dir = repository("phase/P90-fixture")?;
-        let path = dir.path();
-        std::fs::write(
-            path.join("src").join("lib.rs"),
-            "// AC: CE-90.1
-#[test]
-fn slow_proves_the_first() {}
-",
-        )?;
-        commit(path, "test: slow")?;
-        write_report(path, "ci", "lib::other", true)?;
-
-        // Without the slow report the slow test has no result.
-        assert_eq!(
-            first_row_of_run(path)?,
-            "CE-90.1   –     src/lib.rs:1 slow_proves_the_first"
-        );
-
-        write_report(path, "slow", "lib::slow_proves_the_first", true)?;
-        assert_eq!(
-            first_row_of_run(path)?,
-            "CE-90.1   pass  src/lib.rs:1 slow_proves_the_first"
-        );
-
-        write_report(path, "slow", "lib::slow_proves_the_first", false)?;
-        assert_eq!(
-            first_row_of_run(path)?,
-            "CE-90.1   FAIL  src/lib.rs:1 slow_proves_the_first"
-        );
-        Ok(())
-    }
-
-    // AC: CE-08.6
-    #[test]
-    fn a_slow_report_alone_does_not_hide_the_missing_default_report() -> TestResult {
-        let dir = repository("phase/P90-fixture")?;
-        let path = dir.path();
-        write_report(path, "slow", "lib::slow_other", true)?;
-        assert_eq!(
-            first_row_of_run(path)?,
-            "CE-90.1   –     src/lib.rs:1 proves_the_first"
         );
         Ok(())
     }

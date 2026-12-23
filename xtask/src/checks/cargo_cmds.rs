@@ -1,5 +1,4 @@
-//! The checks that are one or two cargo commands: `fmt`, `clippy`, `test`, `docs` and `deny`,
-//! and the command of `slow-tests`, which [`crate::checks::slow`] runs when it is needed.
+//! The checks that are one or two cargo commands: `fmt`, `clippy`, `test`, `docs` and `deny`.
 //!
 //! The commands are `docs/gate.md` §1, with `--locked` where cargo takes it. The same lists run
 //! locally and in CI, which is what makes the verdicts the same (CE-08.4). Cargo and the tools
@@ -14,16 +13,16 @@ use crate::process::{CargoCommand, run_cargo};
 use crate::verdict::{Check, Finding, Verdict};
 use crate::{Error, Result};
 
-/// The package of the gate itself, the crate this file belongs to. `slow` leaves it out of the
-/// members with slow tests, and [`Packages::Gate`] tests only it.
-pub const GATE_PACKAGE: &str = "xtask";
+/// The package of the gate itself, the crate this file belongs to. [`Packages::Gate`] tests only
+/// it.
+const GATE_PACKAGE: &str = "xtask";
 
 /// Which packages the `test` check tests.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Packages {
-    /// The whole workspace, with the engine feature.
+    /// The whole workspace.
     Workspace,
-    /// The gate package ([`GATE_PACKAGE`]) only, for a change to gate documents.
+    /// The gate package (`xtask`) only, for a change to gate documents.
     Gate,
 }
 
@@ -41,121 +40,39 @@ pub fn fmt() -> Vec<CargoCommand> {
     vec![cargo(&["fmt", "--all", "--check"])]
 }
 
-/// `cargo clippy --workspace --all-targets --locked -- -D warnings`, then the same with
-/// `--features theos-editor/engine`, so the feature is built too (CE-32.3). The feature is
-/// switched on across the workspace, not with `-p`, so the dependencies are unified as in the
-/// first run and nothing shared is built twice.
+/// `cargo clippy --workspace --all-targets --locked -- -D warnings`.
 #[must_use]
 pub fn clippy() -> Vec<CargoCommand> {
-    vec![
-        cargo(&[
-            "clippy",
-            "--workspace",
-            "--all-targets",
-            "--locked",
-            "--",
-            "-D",
-            "warnings",
-        ]),
-        cargo(&[
-            "clippy",
-            "--workspace",
-            "--all-targets",
-            "--features",
-            "theos-editor/engine",
-            "--locked",
-            "--",
-            "-D",
-            "warnings",
-        ]),
-    ]
+    vec![cargo(&[
+        "clippy",
+        "--workspace",
+        "--all-targets",
+        "--locked",
+        "--",
+        "-D",
+        "warnings",
+    ])]
 }
 
-/// `cargo nextest run --workspace --features theos-editor/engine --locked --profile <ci|default>
-/// -E 'package(theos-editor)'` (CE-32.3: the feature across the workspace, so nothing shared is
-/// rebuilt, and only the tests of `theos-editor`), then
-/// `cargo nextest run --workspace --locked --profile <same>`, then
-/// `cargo test --doc --workspace --locked`. The full run comes second so that its report is the
-/// one left in `target/nextest/<profile>/junit.xml`, which `ac-trace` reads; the filtered run
-/// writes to the same file. The profile is `ci` when `ci` is true. Both profiles leave out the
-/// slow tests, which [`slow_tests`] runs.
+/// `cargo nextest run --workspace --locked --profile <ci|default>`, then
+/// `cargo test --doc --workspace --locked`, because nextest cannot run the doc tests. The profile
+/// is `ci` when `ci` is true.
 ///
-/// For [`Packages::Gate`] it is `cargo nextest run -p xtask --locked --profile <same>`, then
-/// `cargo test --doc -p xtask --locked`.
+/// For [`Packages::Gate`] both commands have `-p xtask` in place of `--workspace`.
 #[must_use]
 pub fn test(ci: bool, packages: Packages) -> Vec<CargoCommand> {
     let profile = if ci { "ci" } else { "default" };
-    match packages {
-        Packages::Workspace => test_workspace(profile),
-        Packages::Gate => vec![cargo(&[
-            "nextest",
-            "run",
-            "-p",
-            GATE_PACKAGE,
-            "--locked",
-            "--profile",
-            profile,
-        ])]
-        .into_iter()
-        .chain(doc_tests(packages))
-        .collect(),
-    }
-}
-
-/// The commands of the whole-workspace `test` check; see [`test`](fn@test).
-fn test_workspace(profile: &str) -> Vec<CargoCommand> {
-    vec![
-        cargo(&[
-            "nextest",
-            "run",
-            "--workspace",
-            "--features",
-            "theos-editor/engine",
-            "--locked",
-            "--profile",
-            profile,
-            "-E",
-            "package(theos-editor)",
-        ]),
-        cargo(&[
-            "nextest",
-            "run",
-            "--workspace",
-            "--locked",
-            "--profile",
-            profile,
-        ]),
-    ]
-    .into_iter()
-    .chain(doc_tests(Packages::Workspace))
-    .collect()
-}
-
-/// The doc tests of `packages`: `cargo test --doc --workspace --locked`, or
-/// `cargo test --doc -p xtask --locked` for [`Packages::Gate`]. Nextest cannot run them, so `test`
-/// and `platforms doc-tests` both run these.
-#[must_use]
-pub fn doc_tests(packages: Packages) -> Vec<CargoCommand> {
-    vec![match packages {
-        Packages::Workspace => cargo(&["test", "--doc", "--workspace", "--locked"]),
-        Packages::Gate => cargo(&["test", "--doc", "-p", GATE_PACKAGE, "--locked"]),
-    }]
-}
-
-/// `cargo nextest run --locked -p <package>… --profile slow --no-tests=warn`: the slow tests, the
-/// ones the profiles of [`test`](fn@test) leave out (`gate/nextest.toml`), locally and in CI alike.
-/// `packages` are the members with slow tests ([`crate::checks::slow::slow_packages`]); building
-/// only them keeps every place that runs the slow tests on one build selection, and needs no
-/// build of the other members (the Tauri app). The `slow-tests` check ([`crate::checks::slow`])
-/// decides whether these run.
-#[must_use]
-pub fn slow_tests(packages: &[&str]) -> Vec<CargoCommand> {
-    let mut args = vec!["nextest", "run", "--locked"];
-    for package in packages {
-        args.extend(["-p", package]);
-    }
-    args.extend(["--profile", "slow", "--no-tests=warn"]);
-    vec![cargo(&args)]
+    let selection: &[&str] = match packages {
+        Packages::Workspace => &["--workspace"],
+        Packages::Gate => &["-p", GATE_PACKAGE],
+    };
+    let nextest = [
+        &["nextest", "run"],
+        selection,
+        &["--locked", "--profile", profile],
+    ];
+    let doc_tests = [&["test", "--doc"], selection, &["--locked"]];
+    vec![cargo(&nextest.concat()), cargo(&doc_tests.concat())]
 }
 
 /// `cargo doc --workspace --no-deps --locked` with `RUSTDOCFLAGS=-D warnings` on the child.
@@ -275,122 +192,43 @@ mod tests {
         assert_eq!(fmt(), [cmd(&["fmt", "--all", "--check"], &[])]);
         assert_eq!(
             clippy(),
-            [
-                cmd(
-                    &[
-                        "clippy",
-                        "--workspace",
-                        "--all-targets",
-                        "--locked",
-                        "--",
-                        "-D",
-                        "warnings"
-                    ],
-                    &[]
-                ),
-                cmd(
-                    &[
-                        "clippy",
-                        "--workspace",
-                        "--all-targets",
-                        "--features",
-                        "theos-editor/engine",
-                        "--locked",
-                        "--",
-                        "-D",
-                        "warnings"
-                    ],
-                    &[]
-                ),
-            ]
+            [cmd(
+                &[
+                    "clippy",
+                    "--workspace",
+                    "--all-targets",
+                    "--locked",
+                    "--",
+                    "-D",
+                    "warnings"
+                ],
+                &[]
+            )]
         );
     }
 
     // AC: CE-08.4
     #[test]
     fn test_and_other_commands_match_gate_md() {
-        assert_eq!(
-            test(true, Packages::Workspace),
-            [
-                cmd(
-                    &[
-                        "nextest",
-                        "run",
-                        "--workspace",
-                        "--features",
-                        "theos-editor/engine",
-                        "--locked",
-                        "--profile",
-                        "ci",
-                        "-E",
-                        "package(theos-editor)"
-                    ],
-                    &[]
-                ),
-                cmd(
-                    &[
-                        "nextest",
-                        "run",
-                        "--workspace",
-                        "--locked",
-                        "--profile",
-                        "ci"
-                    ],
-                    &[]
-                ),
-                cmd(&["test", "--doc", "--workspace", "--locked"], &[]),
-            ]
-        );
-        assert_eq!(
-            test(false, Packages::Workspace),
-            [
-                cmd(
-                    &[
-                        "nextest",
-                        "run",
-                        "--workspace",
-                        "--features",
-                        "theos-editor/engine",
-                        "--locked",
-                        "--profile",
-                        "default",
-                        "-E",
-                        "package(theos-editor)"
-                    ],
-                    &[]
-                ),
-                cmd(
-                    &[
-                        "nextest",
-                        "run",
-                        "--workspace",
-                        "--locked",
-                        "--profile",
-                        "default"
-                    ],
-                    &[]
-                ),
-                cmd(&["test", "--doc", "--workspace", "--locked"], &[]),
-            ]
-        );
-        assert_eq!(
-            slow_tests(&["theos-maps", "theos-map-format"]),
-            [cmd(
-                &[
-                    "nextest",
-                    "run",
-                    "--locked",
-                    "-p",
-                    "theos-maps",
-                    "-p",
-                    "theos-map-format",
-                    "--profile",
-                    "slow",
-                    "--no-tests=warn"
-                ],
-                &[]
-            )]
-        );
+        for (ci, profile) in [(true, "ci"), (false, "default")] {
+            assert_eq!(
+                test(ci, Packages::Workspace),
+                [
+                    cmd(
+                        &[
+                            "nextest",
+                            "run",
+                            "--workspace",
+                            "--locked",
+                            "--profile",
+                            profile
+                        ],
+                        &[]
+                    ),
+                    cmd(&["test", "--doc", "--workspace", "--locked"], &[]),
+                ]
+            );
+        }
         assert_eq!(
             docs(),
             [cmd(
@@ -399,71 +237,6 @@ mod tests {
             )]
         );
         assert_eq!(deny(), [cmd(&["deny", "--locked", "check"], &[])]);
-    }
-
-    #[test]
-    fn clippy_also_builds_the_engine_feature() {
-        assert_eq!(
-            clippy().get(1),
-            Some(&cmd(
-                &[
-                    "clippy",
-                    "--workspace",
-                    "--all-targets",
-                    "--features",
-                    "theos-editor/engine",
-                    "--locked",
-                    "--",
-                    "-D",
-                    "warnings"
-                ],
-                &[]
-            ))
-        );
-    }
-
-    #[test]
-    fn test_also_runs_the_engine_feature() {
-        for (ci, profile) in [(true, "ci"), (false, "default")] {
-            assert_eq!(
-                test(ci, Packages::Workspace).first(),
-                Some(&cmd(
-                    &[
-                        "nextest",
-                        "run",
-                        "--workspace",
-                        "--features",
-                        "theos-editor/engine",
-                        "--locked",
-                        "--profile",
-                        profile,
-                        "-E",
-                        "package(theos-editor)"
-                    ],
-                    &[]
-                ))
-            );
-        }
-    }
-
-    // AC: CE-08.4
-    #[test]
-    fn the_full_workspace_run_is_the_last_nextest_run_so_its_report_stays() {
-        // Both runs write `target/nextest/<profile>/junit.xml`, which `ac-trace` reads for its
-        // result column: the filtered run goes first, or every test outside `theos-editor`
-        // would show no result.
-        for ci in [true, false] {
-            let nextest: Vec<CargoCommand> = test(ci, Packages::Workspace)
-                .into_iter()
-                .filter(|command| command.args.first().is_some_and(|arg| arg == "nextest"))
-                .collect();
-            let [filtered, full] = nextest.as_slice() else {
-                panic!("expected two nextest runs, found {}", nextest.len());
-            };
-            assert!(filtered.args.contains(&"-E".to_owned()));
-            assert!(!full.args.contains(&"-E".to_owned()));
-            assert!(full.args.contains(&"--workspace".to_owned()));
-        }
     }
 
     #[test]
@@ -485,11 +258,6 @@ mod tests {
             Some(deny())
         );
         assert_eq!(commands_for(Check::Lints, None, Packages::Workspace), None);
-        // `slow-tests` first decides whether to run its command (`checks::slow`).
-        assert_eq!(
-            commands_for(Check::SlowTests, None, Packages::Workspace),
-            None
-        );
         assert_eq!(commands_for(Check::Tools, None, Packages::Workspace), None);
     }
 
@@ -530,7 +298,6 @@ mod tests {
             );
             for command in &commands {
                 assert!(!command.args.iter().any(|arg| arg == "--workspace"));
-                assert!(!command.args.iter().any(|arg| arg == "--features"));
             }
         }
     }
@@ -561,10 +328,9 @@ mod tests {
         let mut seen = Vec::new();
         let verdict = run_commands(Check::Test, &cmds, |command| {
             seen.push(command.args[0].clone());
-            // The first nextest run fails: the one without a filter expression.
-            Ok(command.args[0] != "nextest" || command.args.contains(&"-E".to_owned()))
+            Ok(command.args[0] != "nextest")
         })?;
-        assert_eq!(seen, ["nextest", "nextest", "test"]);
+        assert_eq!(seen, ["nextest", "test"]);
         assert_eq!(verdict.check, Check::Test);
         assert_eq!(verdict.findings.len(), 1);
         let message = &verdict.findings[0].message;

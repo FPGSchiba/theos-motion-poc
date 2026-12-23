@@ -244,7 +244,7 @@ fn bad_attributes_in_sources_fail() -> TestResult {
     let expect = "an `expect` without a reason: give one with `reason = \"…\"`";
     let ignore = "an `ignore` without a reason: give one with `#[ignore = \"…\"]`";
     let guard = "an `allow` or `expect` of `clippy::ignore_without_reason`, one of the lints \
-                 that guard the others (spec §5.2)";
+                 that guard the others";
     let warn = "a `warn` attribute: lint levels are set in `gate/lints.toml`; a lower level \
                 here lets `cargo clippy -- -D warnings` pass with the lint printed as a warning";
     let messages: Vec<&str> = verdict
@@ -367,8 +367,8 @@ fn lint_lib(lib_rs: &str) -> TestResult<Verdict> {
 // AC: CE-08.8
 #[test]
 fn code_reached_from_src_but_outside_it_fails() -> TestResult {
-    // The floor of `coverage` counts `crates/<name>/src/**` only, so code that a library builds
-    // from anywhere else is out of its reach: rule 1 reports the file that is compiled.
+    // Library code belongs in `crates/<name>/src/**`, where a reader looks for it: rule 1 reports
+    // the file that is compiled from anywhere else.
     for (lib_rs, file) in [
         (
             "#[path = \"../lib/real.rs\"]\nmod real;\n",
@@ -575,9 +575,9 @@ fn lint_source(lib_rs: &str) -> TestResult<Verdict> {
 
 // AC: CE-08.8
 #[test]
-fn a_cfg_that_hides_code_from_coverage_fails() -> TestResult {
-    // cargo-llvm-cov builds with `--cfg coverage`: code under `not(coverage)` would be built and
-    // shipped, but never counted against the floor. Rule 2 refuses the names.
+fn a_cfg_that_a_tool_sets_fails() -> TestResult {
+    // A coverage tool builds with `--cfg coverage`: code under `not(coverage)` would ship and be
+    // missing from what the tool builds. Rule 2 refuses the names.
     for lib_rs in [
         "#[cfg(not(coverage))]\npub fn f() {}\n",
         "#[cfg(any(test, coverage_nightly))]\npub fn f() {}\n",
@@ -973,7 +973,7 @@ fn library_code_outside_src_fails() -> TestResult {
 #[test]
 fn test_targets_may_compile_anything() -> TestResult {
     // A test target compiles a fixture through `#[path]`: clippy lints what it compiles, and
-    // `coverage` does not measure it.
+    // it does not ship.
     let dir = copy_fixture(None)?;
     write(
         dir.path(),
@@ -1126,7 +1126,7 @@ fn cfg_names_that_stable_rustc_refuses_fail_the_check() -> TestResult {
 // AC: CE-08.8
 #[test]
 fn a_target_outside_the_repository_is_reported_at_its_absolute_path() -> TestResult {
-    // Ruling 4: a file outside the root keeps its absolute normal form, with `/` separators.
+    // A file outside the root keeps its absolute normal form, with `/` separators.
     let outside = tempfile::tempdir()?;
     write(outside.path(), "lib.rs", "pub fn f() {}\n")?;
     let absolute = outside.path().join("lib.rs");

@@ -1,7 +1,6 @@
 //! Lexical paths: where a file is, read from its text alone, and whether it lies under a root.
 //!
-//! The view (dep-info files) and `coverage` (llvm-cov exports) both get paths as text from tools
-//! that run elsewhere or print another operating system's spelling: relative to the workspace,
+//! The view gets paths as text from cargo's dep-info files, which can use another spelling: relative to the workspace,
 //! with `.` and `..`, with a `\\?\` prefix, in another case on Windows. Nothing is canonicalised,
 //! because the file may not exist on this machine or may be reached through a link; the paths are
 //! compared as components. This module is the one place that does it.

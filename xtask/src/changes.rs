@@ -1,10 +1,9 @@
 //! The paths a change touches, read in one place: a pull request, or the working tree of a
 //! developer's machine (`docs/gate.md`).
 //!
-//! `approval`, `slow-tests` and the scope decision of `cargo xtask gate` share this one diff
-//! reader (renames, sorting). The scope measures from `origin/main`; `approval` and `slow-tests`
-//! measure from the event's base (spec §5.3). A rename counts as the old path and the new
-//! path ([`Git::diff_name_only_no_renames`]), so moving a file out of a folder still touches that
+//! `approval` and the scope decision of `cargo xtask gate` share this one diff reader (renames,
+//! sorting). The scope measures from `origin/main`; `approval` measures from the event's base. A
+//! rename counts as the old path and the new path ([`Git::diff_name_only_no_renames`]), so moving a file out of a folder still touches that
 //! folder. Paths are repo-relative, `/`-separated (as git writes them), sorted and unique.
 
 use crate::Result;
@@ -27,19 +26,6 @@ pub struct Changes {
 /// Fails when either revision is unknown or git cannot be run.
 pub fn paths_between(git: &Git, merge_base: &str, head: &str) -> Result<Vec<String>> {
     Ok(sorted(git.diff_name_only_no_renames(merge_base, head)?))
-}
-
-/// What `pr` changes since the merge base of its base and head commits.
-///
-/// # Errors
-///
-/// Fails when either commit is not in the repository or git cannot be run.
-pub fn of_pull_request(git: &Git, pr: &PullRequestEvent) -> Result<Changes> {
-    let merge_base = git.merge_base(&pr.base_sha, &pr.head_sha)?;
-    Ok(Changes {
-        branch: Some(pr.head_ref.clone()),
-        paths: paths_between(git, &merge_base, &pr.head_sha)?,
-    })
 }
 
 /// What `pr` changes since the merge base of `origin/main` and its head commit: the event's base
@@ -102,7 +88,7 @@ mod tests {
             body: None,
             base_sha: base.to_owned(),
             head_sha: head.to_owned(),
-            head_ref: "phase/P50-x".to_owned(),
+            head_ref: "phase/P00-x".to_owned(),
             label: None,
         }
     }
@@ -114,7 +100,7 @@ mod tests {
         let path = dir.path();
         write(path, "README.md", "x\n")?;
         let fork = commit(path, "chore: initial")?;
-        git(path, &["switch", "-q", "-c", "phase/P50-x"])?;
+        git(path, &["switch", "-q", "-c", "phase/P00-x"])?;
         write(path, "crates/a/src/lib.rs", "a\n")?;
         write(path, "docs/b.md", "b\n")?;
         let head = commit(path, "feat: branch")?;
@@ -122,12 +108,13 @@ mod tests {
         write(path, "main-only.txt", "m\n")?;
         let base = commit(path, "feat: main moves on")?;
         assert_ne!(base, fork);
+        git(path, &["update-ref", "refs/remotes/origin/main", &base])?;
 
-        let changes = of_pull_request(&Git::new(path), &pull_request(&base, &head))?;
+        let changes = of_pull_request_against_main(&Git::new(path), &pull_request(&fork, &head))?;
         assert_eq!(
             changes,
             Changes {
-                branch: Some("phase/P50-x".to_owned()),
+                branch: Some("phase/P00-x".to_owned()),
                 paths: vec!["crates/a/src/lib.rs".to_owned(), "docs/b.md".to_owned()],
             }
         );
@@ -158,7 +145,7 @@ mod tests {
         write(path, "crates/b/src/lib.rs", "// one\n")?;
         let initial = commit(path, "chore: initial")?;
         git(path, &["update-ref", "refs/remotes/origin/main", &initial])?;
-        git(path, &["switch", "-q", "-c", "phase/P50-x"])?;
+        git(path, &["switch", "-q", "-c", "phase/P00-x"])?;
         write(path, "docs/a.md", "a\n")?;
         commit(path, "docs: a")?;
         write(path, "crates/b/src/lib.rs", "// two\n")?;
@@ -166,7 +153,7 @@ mod tests {
         write(path, "target/debug/out.txt", "ignored\n")?;
 
         let changes = of_worktree(&Git::new(path))?;
-        assert_eq!(changes.branch.as_deref(), Some("phase/P50-x"));
+        assert_eq!(changes.branch.as_deref(), Some("phase/P00-x"));
         assert_eq!(
             changes.paths,
             ["crates/b/src/lib.rs", "crates/c/src/new.rs", "docs/a.md"]

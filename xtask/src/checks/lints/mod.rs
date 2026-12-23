@@ -7,9 +7,9 @@
 //! rule is one module and one entry in the list.
 //!
 //! - `sources` (rule 1): library, binary and build-script code is compiled from the `src/` of its
-//!   crate only, and has no `include!`, so that `coverage` measures what ships.
+//!   crate only, and has no `include!`, so that a reader finds what ships in one place.
 //! - `cfg_names` (rule 2): `cfg` and `cfg_attr` attributes use only the names of
-//!   `gate/cfg-names.toml`, so that every check builds and measures the same code.
+//!   `gate/cfg-names.toml`, so that every check builds the same code.
 //! - `attributes` (rule 3): no `allow` or `warn` attribute anywhere, no `expect` or `ignore`
 //!   without a reason anywhere (clippy does not see macro tokens, nor an item that a `cfg` strips
 //!   on the checking machine), and no `allow` or `expect` of a lint that guards the others

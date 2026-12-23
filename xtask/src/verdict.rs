@@ -12,24 +12,16 @@ pub enum Check {
     Fmt,
     /// `cargo clippy` with warnings denied.
     Clippy,
-    /// The tests, through nextest, and the doc tests; the slow tests are left out.
+    /// The tests, through nextest, and the doc tests.
     Test,
-    /// The slow tests (a segment of the name starts with `slow_`), through nextest.
-    SlowTests,
     /// `cargo doc` with warnings denied.
     Docs,
     /// `cargo deny check`.
     Deny,
-    /// No engine crate is a dependency without the feature `engine`.
-    EngineFree,
-    /// Line coverage per crate against floors and the baseline on `main`.
-    Coverage,
     /// The lint list, the tool configuration and the attribute scan.
     Lints,
     /// Every acceptance criterion of the phase has a tagged test and every tag names one.
     AcTrace,
-    /// The checks of `editor-ui/`: install, svelte-check, eslint, vitest and playwright.
-    Ui,
     /// Every commit of the PR is a Conventional Commit.
     CommitMsg,
     /// The PR title is a Conventional Commit that matches the branch.
@@ -54,14 +46,10 @@ impl Check {
             Self::Fmt => "fmt",
             Self::Clippy => "clippy",
             Self::Test => "test",
-            Self::SlowTests => "slow-tests",
             Self::Docs => "docs",
             Self::Deny => "deny",
-            Self::EngineFree => "engine-free",
-            Self::Coverage => "coverage",
             Self::Lints => "lints",
             Self::AcTrace => "ac-trace",
-            Self::Ui => "ui",
             Self::CommitMsg => "commit-msg",
             Self::PrTitle => "pr-title",
             Self::PrBody => "pr-body",
@@ -78,14 +66,10 @@ impl Check {
             "fmt" => Self::Fmt,
             "clippy" => Self::Clippy,
             "test" => Self::Test,
-            "slow-tests" => Self::SlowTests,
             "docs" => Self::Docs,
             "deny" => Self::Deny,
-            "engine-free" => Self::EngineFree,
-            "coverage" => Self::Coverage,
             "lints" => Self::Lints,
             "ac-trace" => Self::AcTrace,
-            "ui" => Self::Ui,
             "commit-msg" => Self::CommitMsg,
             "pr-title" => Self::PrTitle,
             "pr-body" => Self::PrBody,
@@ -96,22 +80,17 @@ impl Check {
     }
 }
 
-/// The checks `cargo xtask gate` runs, in order: cheap and local ones first. `ac-trace` comes after
-/// them, because it reads the reports of `test` and `slow-tests`; `ui` is last and needs Node.
-pub const GATE_ORDER: [Check; 13] = [
+/// The checks `cargo xtask gate` runs, in order: cheap and local ones first.
+pub const GATE_ORDER: [Check; 9] = [
     Check::Tools,
     Check::Fmt,
     Check::Lints,
-    Check::EngineFree,
     Check::CommitMsg,
     Check::Clippy,
     Check::Docs,
     Check::Deny,
     Check::Test,
-    Check::Coverage,
-    Check::SlowTests,
     Check::AcTrace,
-    Check::Ui,
 ];
 
 /// The checks that need a pull request, which the gate leaves out.
@@ -157,7 +136,7 @@ pub struct Verdict {
     pub check: Check,
     /// What it found wrong; empty when it passed.
     pub findings: Vec<Finding>,
-    /// Remarks that do not fail the check, such as a crate with no instrumented lines.
+    /// Remarks that do not fail the check, such as a setting that could not be compared.
     pub notes: Vec<String>,
     /// Why the check did not run because the change does not need it; such a verdict passes.
     pub not_needed: Option<String>,
@@ -212,19 +191,15 @@ impl Verdict {
 mod tests {
     use super::*;
 
-    const ALL: [Check; 17] = [
+    const ALL: [Check; 13] = [
         Check::Tools,
         Check::Fmt,
         Check::Clippy,
         Check::Test,
-        Check::SlowTests,
         Check::Docs,
         Check::Deny,
-        Check::EngineFree,
-        Check::Coverage,
         Check::Lints,
         Check::AcTrace,
-        Check::Ui,
         Check::CommitMsg,
         Check::PrTitle,
         Check::PrBody,
@@ -262,10 +237,8 @@ mod tests {
 
     #[test]
     fn notes_do_not_fail_a_verdict() {
-        let mut verdict = Verdict::pass(Check::Coverage);
-        verdict
-            .notes
-            .push("theos-vcs has no instrumented lines".to_owned());
+        let mut verdict = Verdict::pass(Check::Github);
+        verdict.notes.push("a setting was not compared".to_owned());
         assert!(verdict.passed());
     }
 
@@ -290,14 +263,10 @@ mod tests {
                 "fmt",
                 "clippy",
                 "test",
-                "slow-tests",
                 "docs",
                 "deny",
-                "engine-free",
-                "coverage",
                 "lints",
                 "ac-trace",
-                "ui",
                 "commit-msg",
                 "pr-title",
                 "pr-body",
@@ -315,16 +284,12 @@ mod tests {
                 "tools",
                 "fmt",
                 "lints",
-                "engine-free",
                 "commit-msg",
                 "clippy",
                 "docs",
                 "deny",
                 "test",
-                "coverage",
-                "slow-tests",
                 "ac-trace",
-                "ui",
             ]
         );
         assert_eq!(names(&PR_ONLY), ["pr-title", "pr-body", "approval"]);
