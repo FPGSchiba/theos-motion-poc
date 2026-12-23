@@ -8,7 +8,8 @@
 # out the head and runs the gate found there. That is the pull request that adds the gate (P00).
 # It is acceptable because the condition looks at the files of the base, which a pull request cannot
 # change: once `main` has a gate, no pull request to `main` can take that way. Jann reads and merges
-# the pull request that adds the gate by hand.
+# the pull request that adds the gate by hand. All this holds for pull requests to `main`: one to
+# another branch is judged by the gate of that branch.
 #
 # GitHub takes this file itself from the pull request, as for every `pull_request` event. A change to
 # it is a change to a protected path, which the working rules leave to Jann (CLAUDE.md, hard rules).
@@ -28,7 +29,9 @@ env:
 permissions:
   contents: read
 
-# A run is never cancelled halfway through its changes to the labels.
+# A run is never cancelled halfway through its changes to the labels. A run that still waits can be
+# replaced by the run of a newer event. That fails closed: when it was the run of the label
+# `approved`, no approval is recorded, the check stays red and Jann adds the label again.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
   cancel-in-progress: false

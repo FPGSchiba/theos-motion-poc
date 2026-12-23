@@ -7,6 +7,11 @@ description: >-
 runs:
   using: composite
   steps:
+    - name: Read the runner image
+      id: image
+      shell: bash
+      run: echo "os=${ImageOS}" >> "$GITHUB_OUTPUT"
+
     # The path and the key of the save step in the setup action. No `restore-keys`: a binary of other
     # source must never stand in for this one.
     - name: Restore the xtask binary
@@ -14,7 +19,7 @@ runs:
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: target/xtask-bin/debug/xtask
-        key: xtask-bin-${{ runner.os }}-${{ hashFiles('xtask/**', 'Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', '.cargo/**') }}
+        key: xtask-bin-${{ runner.os }}-${{ runner.arch }}-${{ steps.image.outputs.os }}-${{ hashFiles('xtask/**', 'Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', '.cargo/**') }}
 
     - name: Build xtask
       if: steps.restore.outputs.cache-hit != 'true'

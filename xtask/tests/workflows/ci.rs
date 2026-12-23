@@ -248,7 +248,8 @@ fn a_newer_run_cancels_the_older_one_except_for_approval() -> TestResult {
         (CI, number_or_run, "true"),
         (crate::support::PLATFORMS, number_or_run, "true"),
         (PR, number, "true"),
-        // A run that is cut off could have changed one label and not the other.
+        // A run that is cut off could have changed one label and not the other. A run that still
+        // waits can be replaced by a newer event, which fails closed: Jann adds the label again.
         (APPROVAL, number, "false"),
     ] {
         let expected = [("group", group), ("cancel-in-progress", cancels)]

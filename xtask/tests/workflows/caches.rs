@@ -18,6 +18,18 @@ const RUST_CACHE: &str = "Swatinem/rust-cache";
 const CACHE_SAVE: &str = "actions/cache/save";
 const CACHE_RESTORE: &str = "actions/cache/restore";
 
+/// The runner image in the key of the cached xtask, and the step that reads it.
+const IMAGE: &str = "steps.image.outputs.os";
+const READS_IMAGE: &str = r#"echo "os=${ImageOS}" >> "$GITHUB_OUTPUT""#;
+
+/// The step of a local action with the id `id`.
+fn step_with_id(file: &str, id: &str) -> TestResult<Yaml> {
+    action_steps(file)?
+        .into_iter()
+        .find(|step| step["id"].as_str() == Some(id))
+        .ok_or_else(|| format!("{file} has no step {id}").into())
+}
+
 /// The one step of a local action that uses `action`.
 fn step_of(file: &str, action: &str) -> TestResult<Yaml> {
     let steps: Vec<Yaml> = action_steps(file)?
@@ -111,6 +123,8 @@ fn the_cached_xtask_is_the_one_of_the_same_source() -> TestResult {
     let key = &with[1].1;
     for source in [
         "runner.os",
+        "runner.arch",
+        IMAGE,
         "xtask/**",
         "Cargo.toml",
         "Cargo.lock",
@@ -120,6 +134,12 @@ fn the_cached_xtask_is_the_one_of_the_same_source() -> TestResult {
         assert!(key.contains(source), "{source} is not in {key}");
     }
 
+    // Both read the image the same way: a binary of a newer image may not start on an older one.
+    for file in [SETUP_ACTION, XTASK_ACTION] {
+        let image = step_with_id(file, "image")?;
+        assert_eq!(image["run"].as_str(), Some(READS_IMAGE), "{file}");
+    }
+
     // On a miss the binary is built, by the action and into the folder `cargo xtask` uses.
     let build = step_of(XTASK_ACTION, USES_SETUP)?;
     assert_eq!(
@@ -127,6 +147,7 @@ fn the_cached_xtask_is_the_one_of_the_same_source() -> TestResult {
         Some("steps.restore.outputs.cache-hit != 'true'")
     );
     assert_eq!(build["with"]["save-cache"].as_str(), Some("false"));
+    assert_eq!(build["with"]["cache-key"].as_str(), Some("gate"));
     let folder = "--target-dir target/xtask-bin";
     assert!(read(".cargo/config.toml")?.contains(folder));
     let builds = action_steps(SETUP_ACTION)?.iter().any(|step| {
@@ -165,5 +186,33 @@ fn the_setup_action_installs_uv_for_python_alone() -> TestResult {
         uv["with"]["version"].as_str(),
         Some("${{ steps.uv.outputs.version }}")
     );
+    Ok(())
+}
+
+// AC: MP-00.3
+#[test]
+fn the_setup_action_installs_the_pinned_tools_of_the_checks_it_is_given() -> TestResult {
+    let tools = step_with_id(SETUP_ACTION, "tools")?;
+    assert_eq!(
+        entries(&tools["env"])?,
+        [("CHECKS".to_owned(), "${{ inputs.checks }}".to_owned())]
+    );
+    let command = tools["run"].as_str().ok_or("no command")?;
+    let reads = r#"spec="$(cargo xtask tools --print-install-spec --for "$CHECKS")""#;
+    assert!(command.contains(reads), "{command}");
+    assert!(command.contains(r#"echo "spec=${spec}" >> "$GITHUB_OUTPUT""#));
+    let install = step_of(SETUP_ACTION, "taiki-e/install-action")?;
+    assert_eq!(
+        entries(&install["with"])?,
+        [(
+            "tool".to_owned(),
+            "${{ steps.tools.outputs.spec }}".to_owned()
+        )]
+    );
+
+    let uv = step_with_id(SETUP_ACTION, "uv")?;
+    let command = uv["run"].as_str().ok_or("no command")?;
+    assert!(command.contains(r#"version="$(cargo xtask tools --print-pin uv)""#));
+    assert!(command.contains(r#"echo "version=${version}" >> "$GITHUB_OUTPUT""#));
     Ok(())
 }
