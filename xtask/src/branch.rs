@@ -120,12 +120,7 @@ mod tests {
         assert_eq!(parse_branch("docs/x"), BranchKind::Docs);
         assert_eq!(parse_branch("fix/x"), BranchKind::Fix);
         assert_eq!(parse_branch("main"), BranchKind::Main);
-        for other in [
-            "feature/x",
-            "phase/P2-x",
-            "phase/P02",
-            "release-plz-2026-10-31",
-        ] {
+        for other in ["feature/x", "phase/P2-x", "phase/P02", "renovate-1"] {
             assert_eq!(
                 parse_branch(other),
                 BranchKind::Other(other.to_owned()),
@@ -193,7 +188,7 @@ mod tests {
             "docs/x",
             "fix/x",
             "main",
-            "release-plz-1", // not a kind of this repo
+            "renovate-2",
             "x",
         ] {
             assert_eq!(phase_of(&parse_branch(name)), None, "{name}");

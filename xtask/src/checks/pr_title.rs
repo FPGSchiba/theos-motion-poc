@@ -229,6 +229,7 @@ mod tests {
     fn assert_fails(title: &str, branch: &str, needle: &str) {
         let verdict = check(title, branch);
         assert_eq!(verdict.check, Check::PrTitle);
+        assert!(!verdict.passed(), "{title:?} on {branch} passed");
         assert!(
             messages(&verdict).contains(needle),
             "{title:?} on {branch}: {:?}",
@@ -286,14 +287,14 @@ mod tests {
         assert_fails("feat(sim): doll and world (P03)", "phase/P02-doll", "(P02)");
         assert_fails("Feat: x (gate)", "gate/x", "not allowed");
         assert_fails("feat(editor): x (gate)", "gate/x", "editor");
-        assert_fails("(P02)", "phase/P02-doll", "");
+        assert_fails("(P02)", "phase/P02-doll", "is not `type(scope)!: summary`");
         // Release titles are not a thing of this repo.
-        assert_fails("chore(release): v0.1.0", "phase/P02-doll", "");
         assert_fails(
             "chore(release): v0.1.0",
-            "release-plz-2026-11-01",
-            "CONTRIBUTING.md §1",
+            "phase/P02-doll",
+            "the scope `release` is not allowed",
         );
+        assert_fails("chore(release): v0.1.0", "renovate-1", "CONTRIBUTING.md §1");
     }
 
     // AC: MP-00.6
