@@ -358,7 +358,6 @@ fn run_for_with(
     root: &Path,
     checks: &[Check],
     probe: impl Fn(&Path, &ToolPin) -> Result<Installed>,
-    _out: &mut dyn Write,
 ) -> Result<Verdict> {
     let needed = needed_by_all(checks);
     let mut verdict = check_installed_with(root, &needed, probe)?;
@@ -377,8 +376,8 @@ fn run_for_with(
 /// # Errors
 ///
 /// Fails when the pins cannot be loaded or a program cannot be started.
-pub fn run_for(root: &Path, checks: &[Check], out: &mut dyn Write) -> Result<Verdict> {
-    run_for_with(root, checks, probe, out)
+pub fn run_for(root: &Path, checks: &[Check]) -> Result<Verdict> {
+    run_for_with(root, checks, probe)
 }
 
 /// Runs `cargo install --locked <tool> --version <v>` for every pinned cargo tool that is missing
@@ -696,12 +695,10 @@ mod tests {
     #[test]
     fn a_run_without_tool_checks_passes_with_no_tool_installed() -> crate::Result<()> {
         let root = repo_with_impossible_pins()?;
-        let mut out = Vec::new();
         let verdict = run_for_with(
             root.path(),
             &[Check::Tools, Check::Fmt],
             nothing_installed(),
-            &mut out,
         )?;
         assert!(verdict.passed(), "{verdict:?}");
         assert!(
@@ -715,9 +712,7 @@ mod tests {
     #[test]
     fn only_the_tools_of_the_selected_checks_are_asked_for() -> crate::Result<()> {
         let root = repo_with_impossible_pins()?;
-        let mut out = Vec::new();
-        let mut run =
-            |checks: &[Check]| run_for_with(root.path(), checks, nothing_installed(), &mut out);
+        let run = |checks: &[Check]| run_for_with(root.path(), checks, nothing_installed());
         assert_eq!(mentioned(&run(&[Check::Test])?), ["cargo-nextest"]);
         assert_eq!(
             mentioned(&run(&[Check::Deny, Check::Lints])?),

@@ -217,7 +217,7 @@ fn run_check(
     out: &mut dyn Write,
 ) -> Result<Verdict> {
     match check {
-        Check::Tools => tools::run_for(root, running, out),
+        Check::Tools => tools::run_for(root, running),
         Check::Fmt | Check::Clippy | Check::Test | Check::Docs | Check::Deny => {
             let packages = scope::test_packages(scope);
             cargo_cmds::run(check, root, ci, packages, out)

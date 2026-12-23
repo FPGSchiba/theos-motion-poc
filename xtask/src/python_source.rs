@@ -109,7 +109,8 @@ impl PythonSource {
     /// something in it through the file's own imports. Anything but a dotted name is `None`; for
     /// a call, ask for its function.
     ///
-    /// Scopes are not told apart: an import inside a function counts for the whole file.
+    /// Scopes are not told apart: an import inside a function counts for the whole file. The
+    /// names of `from pytest import *` are not resolved.
     #[must_use]
     pub fn pytest_name(&self, expr: &Expr) -> Option<String> {
         let name = UnqualifiedName::from_expr(expr)?;
@@ -243,11 +244,12 @@ mod tests {
     }
 
     #[test]
-    fn lines_are_right_with_crlf_a_byte_order_mark_and_non_ascii_text() -> TestResult {
+    fn lines_are_right_with_any_line_end_a_byte_order_mark_and_non_ascii_text() -> TestResult {
         let lf = "# ü €\nx = \"é\"  # trailing 🦀\n\n# alone\ny = 2\n";
         for text in [
             lf.to_owned(),
             lf.replace('\n', "\r\n"),
+            lf.replace('\n', "\r"),
             format!("\u{feff}{lf}"),
             format!("\u{feff}{}", lf.replace('\n', "\r\n")),
         ] {
