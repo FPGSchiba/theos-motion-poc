@@ -69,14 +69,14 @@ pub fn parse_selectable(name: &str) -> std::result::Result<Check, String> {
 pub struct Outcome {
     /// The verdict of every check, run or not needed, in order.
     pub verdicts: Vec<Verdict>,
-    /// Why every check ran, when the scope says so ([`scope::Scope::Every`]); the job summary
-    /// shows it.
+    /// Why no check was skipped as docs-only, when the scope says so ([`scope::Scope::Every`]); the
+    /// job summary shows it.
     pub every_because: Option<String>,
 }
 
 /// Runs the checks of `selection` in `root`, and writes the verdict table to `out` after the
 /// output of the checks themselves. Returns the verdicts, which pass when all of them do, and why
-/// every check ran if the scope gives a reason.
+/// no check was skipped as docs-only if the scope gives a reason.
 ///
 /// The scope is decided once ([`scope::for_run`]): when the change touches only paths no check
 /// reads, every selected check but `commit-msg` is not needed and is not run; when it touches no
@@ -228,7 +228,7 @@ fn run_check(
         Check::Lints => lints::run(root, ci, shared, out),
         Check::AcTrace => ac_trace::run(root, ci, shared, out),
         Check::CommitMsg => commit_msg::run(root, ci, out),
-        Check::Python => python::run(root, ci, out),
+        Check::Python => python::run(root),
         Check::PrTitle | Check::PrBody | Check::Approval | Check::Github => Err(Error::Missing {
             what: format!(
                 "a way to run the `{}` check in the gate: it needs a pull request or GitHub",
@@ -815,9 +815,33 @@ mod tests {
         assert_eq!(checks_of(&outcome.verdicts), [Check::Fmt]);
         assert_eq!(outcome.every_because.as_deref(), Some("HEAD is detached"));
         assert!(
-            out.starts_with("note: every check runs: HEAD is detached\n"),
+            out.starts_with("note: no check is skipped as docs-only: HEAD is detached\n"),
             "{out}"
         );
+        Ok(())
+    }
+
+    // AC: MP-00.7
+    #[test]
+    fn the_note_does_not_say_that_every_check_runs_when_python_is_not_needed() -> TestResult {
+        let scope = RunScope {
+            scope: Scope::Every {
+                note: Some("the branch is a phase branch".to_owned()),
+            },
+            python: PythonNeed::NotNeeded,
+        };
+        let mut out = Vec::new();
+        let outcome = run_scoped(
+            &[Check::Fmt, Check::Python],
+            &scope,
+            |check, _| Ok(Verdict::pass(check)),
+            &mut out,
+        )?;
+        let summary = report::summary_markdown(&outcome.verdicts, outcome.every_because.as_deref());
+        for text in [String::from_utf8(out)?, summary] {
+            assert!(text.contains("phase branch"), "{text}");
+            assert!(!text.to_lowercase().contains("every check"), "{text}");
+        }
         Ok(())
     }
 
@@ -845,7 +869,7 @@ mod tests {
         let out = String::from_utf8(out)?;
         assert!(
             out.starts_with(
-                "note: every check runs: the changed paths could not be read: first\n  | \
+                "note: no check is skipped as docs-only: the changed paths could not be read: first\n  | \
                  ::error::x\n"
             ),
             "{out}"

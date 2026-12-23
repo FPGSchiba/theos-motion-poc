@@ -4,7 +4,7 @@
 //!   comments that ruff and the type checkers act on count, so prose that mentions `noqa` and a
 //!   directive that ruff rejects are left alone.
 //! - A `skip`, `skipif` or `xfail` mark and a call of `pytest.skip` or `pytest.xfail` has a
-//!   reason that is not an empty string. A reason that is not a string literal is not judged.
+//!   reason that is not `None` or an empty string. Any other expression is not judged.
 
 use std::fs;
 use std::path::Path;
@@ -143,8 +143,8 @@ impl<'a> Visitor<'a> for MarkerVisitor<'_> {
     }
 }
 
-/// Whether the call of `marker` with `arguments` gives a reason. One that is not a string literal
-/// counts, and so does `**options`, which may hold it.
+/// Whether the call of `marker` with `arguments` gives a reason. `None` and an empty string are
+/// none. Any other expression counts, and so does `**options`, which may hold it.
 fn has_reason(marker: &Marker, arguments: &Arguments) -> bool {
     let positional = arguments.args.first().filter(|_| marker.reason_first);
     let reason = arguments
@@ -152,6 +152,7 @@ fn has_reason(marker: &Marker, arguments: &Arguments) -> bool {
         .map(|keyword| &keyword.value)
         .or(positional);
     match reason {
+        Some(Expr::NoneLiteral(_)) => false,
         Some(Expr::StringLiteral(text)) => !text.value.to_str().trim().is_empty(),
         Some(_) => true,
         None => arguments
@@ -195,6 +196,8 @@ mod tests {
             "# noqa: F401 -   ",
             "# noqa: F401 re-exported",
             "# noqa:, F401",
+            "# noqa: F401F841",
+            "# ruff: noqa: F401F841",
             "# noqa : F401",
             "# NOQA:F401",
             "# noqa for a good cause",
@@ -248,6 +251,8 @@ mod tests {
             "x = 1  # noqa: why",
             "x = 1  # noqa: f401",
             "x = 1  # noqa: F401x",
+            "x = 1  # noqa: F401F",
+            "x = 1  # noqa: F401F841x",
             "x = 1  # x ruff: noqa",
             "x = 1  # RUFF: noqa",
             "x = 1  # ruff: noqa: why",
@@ -285,6 +290,8 @@ mod tests {
             "skip(\"\")",
             "skip(reason=\"\")",
             "skip(reason=\"  \")",
+            "skip(reason=None)",
+            "skipif(cond, reason=None)",
             "skipif(cond)",
             "skipif(cond, \"why\")",
             "skipif(cond, reason=\"\")",
@@ -305,7 +312,13 @@ mod tests {
                 assert_lines(&text, &[2])?;
             }
         }
-        for call in ["skip()", "skip(\"\")", "skip(reason=\"\")", "xfail(\" \")"] {
+        for call in [
+            "skip()",
+            "skip(\"\")",
+            "skip(reason=\"\")",
+            "skip(None)",
+            "xfail(\" \")",
+        ] {
             assert_lines(&format!("import pytest\n\npytest.{call}\n"), &[3])?;
             assert_lines(
                 &format!("from pytest import skip, xfail\ndef f():\n    {call}\n"),

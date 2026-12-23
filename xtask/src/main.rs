@@ -288,7 +288,7 @@ fn run(cli: &Cli) -> anyhow::Result<bool> {
         Command::Lints => lints::run(&root, ci.as_ref(), &shared, &mut out)?,
         Command::AcTrace { phase: None } => ac_trace::run(&root, ci.as_ref(), &shared, &mut out)?,
         Command::AcTrace { phase } => ac_trace::run_phase(&root, *phase, &shared, &mut out)?,
-        Command::Python => python::run(&root, ci.as_ref(), &mut out)?,
+        Command::Python => python::run(&root)?,
         Command::Needs { checks } => {
             return Ok(needs::run(&root, ci.as_ref(), checks, &mut out)?);
         }
@@ -422,8 +422,8 @@ fn check_body_file(root: &Path, path: &Path) -> anyhow::Result<Verdict> {
     Ok(pr_body::check_body(&template, Some(&body)))
 }
 
-/// Publishes the verdicts of a multi-check run under GitHub Actions, with why every check ran
-/// when the gate says so, and says whether all passed.
+/// Publishes the verdicts of a multi-check run under GitHub Actions, with why no check was skipped
+/// as docs-only when the gate says so, and says whether all passed.
 fn finish(
     verdicts: &[Verdict],
     every_because: Option<&str>,

@@ -100,13 +100,14 @@ fn is_noqa(text: &str) -> bool {
     }
 }
 
-/// Whether `text` starts with a rule code such as `F401`: capital letters, then digits.
+/// Whether `text` starts with a rule code such as `F401`: capital letters, then digits. Another
+/// code may follow without a separator: ruff warns about `F401F841` and acts on both.
 fn starts_with_code(text: &str) -> bool {
     let digits = text.trim_start_matches(|c: char| c.is_ascii_uppercase());
     let rest = digits.trim_start_matches(|c: char| c.is_ascii_digit());
     digits.len() < text.len()
         && rest.len() < digits.len()
-        && (ends_word(rest) || rest.starts_with(','))
+        && (ends_word(rest) || rest.starts_with(',') || starts_with_code(rest))
 }
 
 /// Whether a word that `rest` follows is over: at the end, a space or the next `#`.

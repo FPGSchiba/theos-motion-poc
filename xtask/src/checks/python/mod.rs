@@ -9,11 +9,9 @@
 //! Every step runs, whatever the ones before it found. Findings name the file and the line and
 //! never repeat the text of the repository, because the CI runner reads commands from output.
 
-use std::io::Write;
 use std::path::Path;
 
 use crate::Result;
-use crate::ci::CiEvent;
 use crate::process::{Program, run_program_in};
 use crate::verdict::{Check, Verdict};
 
@@ -29,7 +27,7 @@ mod suppressions;
 ///
 /// Fails when the files of the repository cannot be listed or read. A uv that cannot be started
 /// is a finding.
-pub fn run(root: &Path, _ci: Option<&CiEvent>, _out: &mut dyn Write) -> Result<Verdict> {
+pub fn run(root: &Path) -> Result<Verdict> {
     check_with(root, |program| run_program_in(root, program))
 }
 

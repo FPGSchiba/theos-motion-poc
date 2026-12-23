@@ -125,3 +125,22 @@ fn every_member_inherits_the_package_settings_and_lints_of_the_workspace() -> Te
     }
     Ok(())
 }
+
+// AC: MP-00.7
+#[test]
+fn ruff_leaves_out_the_files_that_do_not_run_the_python_check() -> TestResult {
+    let (root, _) = load_workspace()?;
+    let project = read_manifest(&root.join("pyproject.toml"))?;
+    let ruff = &project["tool"]["ruff"];
+    for (list, pattern) in [
+        (&ruff["extend-exclude"], "*.ipynb"),
+        (&ruff["format"]["exclude"], "*.md"),
+    ] {
+        let list = list.as_array().ok_or("not a list")?;
+        assert!(
+            list.iter().any(|item| item.as_str() == Some(pattern)),
+            "{pattern}"
+        );
+    }
+    Ok(())
+}

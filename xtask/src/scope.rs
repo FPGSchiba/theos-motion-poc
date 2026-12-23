@@ -40,7 +40,8 @@ pub const GATE_DOCS_CHECKS: [Check; 5] = [
 /// What a run has to check.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Scope {
-    /// Every check runs; `note` says why when the reason is not a change to code.
+    /// Every check runs, but `python` only when the change needs it ([`PythonNeed`]); `note` says
+    /// why when the reason is not a change to code.
     Every {
         /// Why every check runs, when it is not because the change touches code.
         note: Option<String>,

@@ -117,13 +117,18 @@ pub fn write_note(out: &mut dyn Write, note: &str) -> io::Result<()> {
     write_labelled(out, "note: ", note)
 }
 
-/// Writes the note "every check runs: `why`" to `out`, marked line by line like any note.
+/// How the note of a run that is not narrowed to the checks of a docs change starts. It does not
+/// say that every check runs, because `python` has a rule of its own.
+const EVERY_NOTE: &str = "no check is skipped as docs-only";
+
+/// Writes the note that no check is skipped as docs-only, because of `why`, to `out`, marked line
+/// by line like any note.
 ///
 /// # Errors
 ///
 /// Fails when `out` cannot be written to.
 pub fn write_every_note(out: &mut dyn Write, why: &str) -> Result<()> {
-    write_note(out, &format!("every check runs: {why}")).map_err(output_error)
+    write_note(out, &format!("{EVERY_NOTE}: {why}")).map_err(output_error)
 }
 
 /// Writes `text`, its first line after `label` and every further line after `  | `.
@@ -182,16 +187,16 @@ pub fn annotation(check: Check, finding: &Finding) -> String {
     command
 }
 
-/// The verdicts as markdown: why every check ran, when `every_because` says so, then a table with
-/// a row per check, then a section for every check that has findings or notes or was not needed.
-/// This is what goes to `$GITHUB_STEP_SUMMARY`.
+/// The verdicts as markdown: why no check was skipped as docs-only, when `every_because` says so,
+/// then a table with a row per check, then a section for every check that has findings or notes or
+/// was not needed. This is what goes to `$GITHUB_STEP_SUMMARY`.
 #[must_use]
 pub fn summary_markdown(verdicts: &[Verdict], every_because: Option<&str>) -> String {
     let mut text = String::from("### xtask\n\n");
     if let Some(note) = every_because {
         let note = note.lines().collect::<Vec<_>>().join(" ");
         // Writing to a `String` cannot fail.
-        let _ = write!(text, "Why every check ran: {note}\n\n");
+        let _ = write!(text, "Note: {EVERY_NOTE}: {note}\n\n");
     }
     text.push_str("| Check | Result |\n|---|---|\n");
     for verdict in verdicts {
@@ -262,8 +267,8 @@ fn emit_with(
 }
 
 /// Writes the annotation of every finding of `verdicts` to `out`, and appends one markdown
-/// summary of all of them, with why every check ran when `every_because` says so, to the file
-/// named by `$GITHUB_STEP_SUMMARY` when it is set.
+/// summary of all of them, with why no check was skipped as docs-only when `every_because` says
+/// so, to the file named by `$GITHUB_STEP_SUMMARY` when it is set.
 ///
 /// # Errors
 ///
@@ -719,7 +724,7 @@ mod tests {
             "{written}"
         );
         assert!(written.contains("| `test` | not needed |"), "{written}");
-        assert!(!written.contains("Why every check ran"), "{written}");
+        assert!(!written.contains("docs-only"), "{written}");
         Ok(())
     }
 
@@ -728,19 +733,19 @@ mod tests {
         let mut out = Vec::new();
         write_note(
             &mut out,
-            "every check runs: git failed\n::error::x\r\nlast\n",
+            "no check is skipped as docs-only: git failed\n::error::x\r\nlast\n",
         )?;
         let text = String::from_utf8(out)?;
         assert_eq!(
             text,
-            "note: every check runs: git failed\n  | ::error::x\n  | last\n"
+            "note: no check is skipped as docs-only: git failed\n  | ::error::x\n  | last\n"
         );
         assert_eq!(command_lines(&text), Vec::<&str>::new());
         Ok(())
     }
 
     #[test]
-    fn publish_says_in_the_summary_why_every_check_ran() -> TestResult {
+    fn publish_says_in_the_summary_why_no_check_was_skipped_as_docs_only() -> TestResult {
         let summary = tempfile::NamedTempFile::new()?;
         let mut out = Vec::new();
         publish_with(
@@ -752,7 +757,7 @@ mod tests {
         let written = std::fs::read_to_string(summary.path())?;
         assert!(
             written.starts_with(
-                "### xtask\n\nWhy every check ran: the changed paths could not be read: first \
+                "### xtask\n\nNote: no check is skipped as docs-only: the changed paths could not be read: first \
                  ::error::x\n\n| Check | Result |\n"
             ),
             "{written}"

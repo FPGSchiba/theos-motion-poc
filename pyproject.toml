@@ -16,7 +16,14 @@ dev = [
 
 [tool.ruff]
 line-length = 100
-extend-exclude = ["reference", "xtask/tests/fixtures"]
+# No notebooks: ruff reads them by default, but a pull request that changes only a notebook does not
+# run the `python` check (`python` in gate/code-paths.toml), and the check for reasons skips them.
+extend-exclude = ["reference", "xtask/tests/fixtures", "*.ipynb"]
+
+[tool.ruff.format]
+# ruff also formats the Python blocks in Markdown files, but a pull request that changes only docs
+# does not run the `python` check.
+exclude = ["*.md"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "PGH004"]
