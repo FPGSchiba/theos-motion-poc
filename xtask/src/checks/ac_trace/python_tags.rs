@@ -1,15 +1,17 @@
 //! Tags in Python sources: a `# AC: <id>` comment above a test.
 //!
-//! A test is a function `test_*` at the top level of a file `test_*.py` or `*_test.py`, or a method
-//! `test_*` of a class `Test*` there (or of such a class inside another). Its tags are in the run
-//! of `#` comments, each alone on its line, that ends on the line above the test or its first
-//! decorator, as for Rust. A test counts as proof unless it is switched off:
+//! A test is a function `test_*` at the top level of a file `test_*.py` or `*_test.py` under
+//! `tests/`, the folder pytest runs, or a method `test_*` of a class `Test*` there (or of such a
+//! class inside another). Its tags are in the run of `#` comments, each alone on its line, that
+//! ends on the line above the test or its first decorator, as for Rust. A test counts as proof
+//! unless it is switched off:
 //!
 //! - it or a class around it is decorated with the mark `skip`, `skipif`, `xfail` or `needs`, or
-//!   the `pytestmark` of the class or the file holds one. A mark that the file gives a name of its
-//!   own (`slow = pytest.mark.skip(…)`) is known by that name too;
-//! - `pytest.skip(…)` is a statement directly in the body of the test, the class or the file.
-//!   Inside an `if` it leaves the test counting, because some runs go on.
+//!   the `pytestmark` of the class or the file holds one. A mark or a list of marks that the file
+//!   gives a name of its own (`slow = pytest.mark.skip(…)`) is known by that name too;
+//! - `pytest.skip(…)`, `pytest.xfail(…)` or `pytest.importorskip(…)` is a statement, or the value
+//!   of an assignment, directly in the body of the test, the class or the file. Inside an `if` it
+//!   leaves the test counting, because some runs go on.
 //!
 //! A mark on a single parameter set of a test does not switch the test off.
 
@@ -28,8 +30,14 @@ const SWITCHING_OFF: [&str; 4] = [
     "pytest.mark.needs",
 ];
 
+/// The functions that may end a test, or the import of its file, without a pass.
+const STOPPING: [&str; 3] = ["pytest.skip", "pytest.xfail", "pytest.importorskip"];
+
 /// The variable whose marks pytest gives to every test of a file or a class.
 const PYTESTMARK: &str = "pytestmark";
+
+/// The folder whose tests pytest runs: `testpaths` in `pyproject.toml`.
+const TESTS_FOLDER: &str = "tests";
 
 /// Why a tag of a test file is dangling.
 const NO_TEST: &str = "no test follows: a tag must be in the run of `#` comment lines, each alone \
@@ -37,7 +45,8 @@ on its line, that ends directly above a test or its first decorator, and a test 
 `test_*` at the top level or in a class `Test*`";
 
 /// Why every tag of any other file is dangling.
-const NO_TEST_FILE: &str = "tests are only in files named `test_*.py` or `*_test.py`";
+const NO_TEST_FILE: &str = "pytest runs only the tests under `tests/`, in files \
+named `test_*.py` or `*_test.py`";
 
 /// Finds the tags in the Python file `source`, whose repo-relative path is `path`.
 ///
@@ -62,11 +71,15 @@ pub fn scan(path: &str, source: &PythonSource) -> (Vec<Tag>, Vec<Finding>) {
     resolve(path, "#", &lines, &tests, why)
 }
 
-/// Whether pytest looks for tests in a file with the name of `path`.
+/// Whether pytest looks for tests in the file `path`: its folder and its name say so.
 fn is_test_file(path: &str) -> bool {
-    let name = path.rsplit('/').next().unwrap_or(path);
-    name.strip_suffix(".py")
-        .is_some_and(|stem| stem.starts_with("test_") || stem.ends_with("_test"))
+    let Some((folder, name)) = path.rsplit_once('/') else {
+        return false;
+    };
+    folder.split('/').next() == Some(TESTS_FOLDER)
+        && name
+            .strip_suffix(".py")
+            .is_some_and(|stem| stem.starts_with("test_") || stem.ends_with("_test"))
 }
 
 /// The tests of `source`, by the line of the `def` or of the first decorator.
@@ -76,13 +89,12 @@ fn tests(source: &PythonSource) -> BTreeMap<u32, Test> {
         named_marks: BTreeSet::new(),
         tests: BTreeMap::new(),
     };
-    finder.named_marks = source
-        .body()
-        .iter()
-        .filter_map(assignment)
-        .filter(|(_, value)| finder.is_switching_off(value))
-        .map(|(name, _)| name)
-        .collect();
+    // In order, so that a list may hold a mark that was named before it.
+    for (name, value) in source.body().iter().filter_map(assignment) {
+        if finder.holds_switching_off(value) {
+            finder.named_marks.insert(name);
+        }
+    }
     finder.visit(source.body(), false);
     finder.tests
 }
@@ -90,7 +102,7 @@ fn tests(source: &PythonSource) -> BTreeMap<u32, Test> {
 /// Collects the tests of a file.
 struct TestFinder<'a> {
     source: &'a PythonSource,
-    /// The names that the file gives to marks that switch a test off.
+    /// The names that the file gives to marks that switch a test off, and to lists with one.
     named_marks: BTreeSet<&'a str>,
     tests: BTreeMap<u32, Test>,
 }
@@ -100,7 +112,7 @@ impl<'a> TestFinder<'a> {
     /// whether something around it switches them off.
     fn visit(&mut self, body: &'a [Stmt], switched_off: bool) {
         let switched_off = switched_off
-            || self.skips(body)
+            || self.stops(body)
             || body
                 .iter()
                 .filter_map(assignment)
@@ -112,7 +124,7 @@ impl<'a> TestFinder<'a> {
                         name: function.name.to_string(),
                         counts: !(switched_off
                             || self.is_decorated_off(&function.decorator_list)
-                            || self.skips(&function.body)),
+                            || self.stops(&function.body)),
                     };
                     self.tests.insert(self.source.line_of(function), test);
                 }
@@ -140,28 +152,37 @@ impl<'a> TestFinder<'a> {
         }
     }
 
-    /// Whether `mark` is one of [`SWITCHING_OFF`], called or not, or a name the file gives one.
+    /// Whether `mark` is one of [`SWITCHING_OFF`] or a name the file gives one, called or not.
     fn is_switching_off(&self, mark: &Expr) -> bool {
-        if let Expr::Name(name) = mark
-            && self.named_marks.contains(name.id.as_str())
-        {
-            return true;
-        }
         let function = match mark {
             Expr::Call(call) => &call.func,
             other => other,
         };
-        self.source
-            .pytest_name(function)
-            .is_some_and(|name| SWITCHING_OFF.contains(&name.as_str()))
+        let is_named = matches!(function, Expr::Name(name)
+            if self.named_marks.contains(name.id.as_str()));
+        is_named
+            || self
+                .source
+                .pytest_name(function)
+                .is_some_and(|name| SWITCHING_OFF.contains(&name.as_str()))
     }
 
-    /// Whether a call of `pytest.skip` is a statement directly in `body`.
-    fn skips(&self, body: &[Stmt]) -> bool {
+    /// Whether a call of one of [`STOPPING`] is a statement, or the value of an assignment,
+    /// directly in `body`.
+    fn stops(&self, body: &[Stmt]) -> bool {
         body.iter().any(|stmt| {
-            matches!(stmt, Stmt::Expr(statement)
-                if matches!(&*statement.value, Expr::Call(call)
-                    if self.source.pytest_name(&call.func).as_deref() == Some("pytest.skip")))
+            let value = match stmt {
+                Stmt::Expr(statement) => Some(&statement.value),
+                Stmt::Assign(assign) => Some(&assign.value),
+                Stmt::AnnAssign(assign) => assign.value.as_ref(),
+                _ => None,
+            };
+            let Some(Expr::Call(call)) = value.map(|value| &**value) else {
+                return false;
+            };
+            self.source
+                .pytest_name(&call.func)
+                .is_some_and(|name| STOPPING.contains(&name.as_str()))
         })
     }
 }
@@ -267,7 +288,7 @@ mod tests {
     #[test]
     fn a_test_may_have_several_ids_and_several_tags() -> TestResult {
         let text = "# AC: MP-00.1, MP-00.2\n# AC: MP-00.3\ndef test_x():\n    pass\n";
-        let (tags, findings) = scan_file("a_test.py", text)?;
+        let (tags, findings) = scan_file("tests/a_test.py", text)?;
         assert!(findings.is_empty(), "{findings:?}");
         let ids: Vec<&[String]> = tags.iter().map(|tag| tag.ids.as_slice()).collect();
         assert_eq!(ids, [&["MP-00.1", "MP-00.2"][..], &["MP-00.3"]]);
@@ -314,7 +335,7 @@ mod tests {
     #[test]
     fn only_the_files_pytest_collects_have_tests() -> TestResult {
         let text = "# AC: MP-00.1\ndef test_x():\n    pass\n";
-        for path in ["test_a.py", "tests/test_.py", "tests/unit/a_test.py"] {
+        for path in ["tests/test_a.py", "tests/test_.py", "tests/unit/a_test.py"] {
             let (tags, findings) = scan_file(path, text)?;
             assert_eq!((tags.len(), findings.len()), (1, 0), "{path}");
         }
@@ -323,13 +344,27 @@ mod tests {
             "tests/helpers.py",
             "tests/conftest.py",
             "test_x/helpers.py",
+            "test_a.py",
+            "tools/test_a.py",
+            "tools/tests/test_a.py",
+            "tests_old/test_a.py",
             "tests/testing.py",
             "tests/latest.py",
             "tests/test_a.pyi",
         ] {
             let message = only_finding(path, text, 1)?;
+            assert!(message.contains("`tests/`"), "{message}");
             assert!(message.contains("`test_*.py`"), "{message}");
         }
+        Ok(())
+    }
+
+    #[test]
+    fn the_tests_folder_is_the_one_pytest_reads() -> TestResult {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../pyproject.toml");
+        let project: toml::Table = std::fs::read_to_string(path)?.parse()?;
+        let paths = &project["tool"]["pytest"]["ini_options"]["testpaths"];
+        assert_eq!(paths, &toml::Value::from(vec![TESTS_FOLDER]));
         Ok(())
     }
 
@@ -383,7 +418,7 @@ mod tests {
     ];
 
     /// The places of a mark that decide about `test_x`; `MARK` stands for the mark.
-    const PLACES: [&str; 11] = [
+    const PLACES: [&str; 13] = [
         "# AC: MP-00.1\n@MARK\ndef test_x():\n    pass\n",
         "# AC: MP-00.1\n@other\n@MARK\nasync def test_x():\n    pass\n",
         "@MARK\nclass TestA:\n    # AC: MP-00.1\n    def test_x(self):\n        pass\n",
@@ -398,6 +433,9 @@ mod tests {
         "pytestmark = []\npytestmark += [MARK]\n\n# AC: MP-00.1\ndef test_x():\n    pass\n",
         "# AC: MP-00.1\ndef test_x():\n    pass\n\n\npytestmark = MARK\n",
         "slow = MARK\n\n\n# AC: MP-00.1\n@slow\ndef test_x():\n    pass\n",
+        "marks = [other, MARK]\npytestmark = marks\n\n# AC: MP-00.1\ndef test_x():\n    pass\n",
+        "slow = MARK\nmarks = [slow]\npytestmark = marks\n\n\
+         # AC: MP-00.1\ndef test_x():\n    pass\n",
     ];
 
     // AC: MP-00.5
@@ -407,6 +445,45 @@ mod tests {
             for place in PLACES {
                 let text = format!("{import}\n{}", place.replace("MARK", mark));
                 assert!(!only_tag(&text)?.counts, "{text}");
+            }
+        }
+        Ok(())
+    }
+
+    // AC: MP-00.5
+    #[test]
+    fn a_named_mark_that_is_called_switches_the_test_off() -> TestResult {
+        for (mark, counts) in [("needs", false), ("skipif", false), ("slow", true)] {
+            let text = format!(
+                "import pytest\nnamed = pytest.mark.{mark}\n\n\n\
+                 # AC: MP-00.1\n@named(\"gpu\")\ndef test_x():\n    pass\n"
+            );
+            assert_eq!(only_tag(&text)?.counts, counts, "{text}");
+        }
+        Ok(())
+    }
+
+    // AC: MP-00.5
+    #[test]
+    fn a_call_that_ends_the_test_directly_in_a_body_switches_it_off() -> TestResult {
+        let function = "# AC: MP-00.1\ndef test_x():\n";
+        let method = "    # AC: MP-00.1\n    def test_x(self):\n        pass\n";
+        for stop in [
+            "pytest.skip(\"why\")",
+            "pytest.xfail(\"why\")",
+            "pytest.importorskip(\"numpy\")",
+            "np = pytest.importorskip(\"numpy\")",
+            "np: object = pytest.importorskip(\"numpy\")",
+        ] {
+            for (text, counts) in [
+                (format!("{function}    {stop}\n"), false),
+                (format!("{stop}\n\n{function}    pass\n"), false),
+                (format!("class TestA:\n    {stop}\n\n{method}"), false),
+                (format!("{function}    if x:\n        {stop}\n"), true),
+                (format!("if x:\n    {stop}\n\n{function}    pass\n"), true),
+            ] {
+                let text = format!("import pytest\n{text}");
+                assert_eq!(only_tag(&text)?.counts, counts, "{text}");
             }
         }
         Ok(())
