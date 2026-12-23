@@ -32,22 +32,66 @@ fn read_manifest(path: &Path) -> Result<toml::Table, Box<dyn Error>> {
     Ok(fs::read_to_string(path)?.parse::<toml::Table>()?)
 }
 
+/// What is wrong with the places of `members`, each a package name and its folder relative to the
+/// root: `xtask` is a member at `xtask`, and every other member is at `crates/<its name>`.
+fn misplaced_members(members: &[(String, String)]) -> Vec<String> {
+    let missing = (!members.iter().any(|(name, _)| name == "xtask"))
+        .then(|| "`xtask` is no member".to_owned());
+    let misplaced = members.iter().filter_map(|(name, dir)| {
+        let expected = match name.as_str() {
+            "xtask" => name.clone(),
+            _ => format!("crates/{name}"),
+        };
+        (*dir != expected).then(|| format!("`{name}` is at `{dir}`, not at `{expected}`"))
+    });
+    missing.into_iter().chain(misplaced).collect()
+}
+
 // AC: MP-00.1
 #[test]
-fn the_workspace_has_no_other_member_than_expected() -> TestResult {
+fn xtask_is_at_the_root_and_every_other_member_under_crates() -> TestResult {
     let (root, packages) = load_workspace()?;
-    let mut actual = Vec::new();
-    for package in &packages {
-        actual.push(format!(
-            "{}@{}",
-            package.name,
-            relative_dir(&root, package)?
-        ));
-    }
-    actual.sort();
-    let expected = ["xtask@xtask"];
-    assert_eq!(actual, expected);
+    let members = packages
+        .iter()
+        .map(|package| Ok((package.name.to_string(), relative_dir(&root, package)?)))
+        .collect::<Result<Vec<_>, Box<dyn Error>>>()?;
+    assert_eq!(misplaced_members(&members), Vec::<String>::new());
     Ok(())
+}
+
+// AC: MP-00.1
+#[test]
+fn a_misplaced_member_is_named() {
+    let misplaced = |members: &[(&str, &str)]| {
+        let members: Vec<(String, String)> = members
+            .iter()
+            .map(|(name, dir)| ((*name).to_owned(), (*dir).to_owned()))
+            .collect();
+        misplaced_members(&members)
+    };
+    let xtask = ("xtask", "xtask");
+    for good in [
+        vec![xtask],
+        vec![("motion-core", "crates/motion-core"), xtask],
+    ] {
+        assert_eq!(misplaced(&good), Vec::<String>::new(), "{good:?}");
+    }
+    for (bad, named) in [
+        (vec![], "xtask"),
+        (vec![("motion-core", "crates/motion-core")], "xtask"),
+        (vec![("xtask", "crates/xtask")], "xtask"),
+        (vec![xtask, ("a", "a")], "a"),
+        (vec![xtask, ("a", "crates/b")], "a"),
+        (vec![xtask, ("a", "crates/x/a")], "a"),
+        (vec![xtask, ("a", "")], "a"),
+    ] {
+        let problems = misplaced(&bad);
+        assert_eq!(problems.len(), 1, "{bad:?}: {problems:?}");
+        assert!(
+            problems[0].starts_with(&format!("`{named}` ")),
+            "{problems:?}"
+        );
+    }
 }
 
 // AC: MP-00.1

@@ -259,7 +259,7 @@ mod tests {
         fs::create_dir_all(&data)?;
         fs::write(data.join(OsStr::from_bytes(b"bad\xff.bvh")), "abc")?;
         let scan = scan(dir.path())?;
-        assert!(scan.files.is_empty());
+        assert_eq!(scan.files, []);
         assert_eq!(scan.findings.len(), 1);
         Ok(())
     }
