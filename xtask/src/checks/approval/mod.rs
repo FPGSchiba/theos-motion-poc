@@ -10,7 +10,7 @@
 //!    and nothing is read from or written to GitHub.
 //!    Then the head of the pull request as GitHub has it: an event for an earlier commit fails and
 //!    changes nothing.
-//! 2. [`fingerprint::compute`]: the fingerprint of its protected changes.
+//! 2. [`fingerprint::compute`]: the fingerprint of its changes.
 //! 3. The comments and the labels as they are now, read from GitHub (the event may be stale).
 //! 4. [`decide::decide`]: a verdict, and the actions to make on GitHub, which are made in order.
 //!    The verdict is returned only when they all worked, so an approval that could not be recorded
@@ -94,7 +94,7 @@ pub fn check(
             vec![Finding::new(STALE_RUN)],
         ));
     }
-    let current = fingerprint::compute(git, rules, &merge_base, &head)?;
+    let current = fingerprint::compute(git, &merge_base, &head)?;
     let comments = gh.comments(pr.number)?;
     // Labels last, so that they are as fresh as they can be.
     let on_pr = gh.labels(pr.number)?;
@@ -329,7 +329,7 @@ mod tests {
         )?;
         assert!(verdict.passed(), "{verdict:?}");
         let merge_base = git_repo.merge_base(&base, &first)?;
-        let fingerprint = fingerprint::compute(&git_repo, &rules()?, &merge_base, &first)?;
+        let fingerprint = fingerprint::compute(&git_repo, &merge_base, &first)?;
         assert_eq!(
             gh.writes().last(),
             Some(&Call::Comment(7, marker(&fingerprint, &first)))
@@ -355,21 +355,7 @@ mod tests {
         assert!(verdict.passed(), "{verdict:?}");
         assert_eq!(gh.writes().len(), writes_before, "nothing is changed");
 
-        // A push that changes only what is not protected: nothing Jann had to approve changed.
-        let code = change(path, "src/lib.rs", "// more code\n")?;
-        gh.set_head(&code);
-        let verdict = check(
-            &git_repo,
-            &rules()?,
-            &labels()?,
-            &event("synchronize", None, &tip, &code),
-            &gh,
-        )?;
-        assert!(verdict.passed(), "{verdict:?}");
-        assert_eq!(gh.writes().len(), writes_before, "nothing is changed");
-        assert_eq!(gh.current_labels(), ["needs-jann", "approved"]);
-
-        // A push that changes protected content: the approval goes, `needs-jann` stays.
+        // A push that changes the PR: the approval goes, `needs-jann` stays.
         let changed = change(path, "docs/a.md", "three\n")?;
         gh.set_head(&changed);
         let verdict = check(
@@ -381,9 +367,9 @@ mod tests {
         )?;
         assert!(!verdict.passed());
         let changed_merge_base = git_repo.merge_base(&tip, &changed)?;
-        let now = fingerprint::compute(&git_repo, &rules()?, &changed_merge_base, &changed)?;
+        let now = fingerprint::compute(&git_repo, &changed_merge_base, &changed)?;
         let reason = format!(
-            "approval removed: protected content changed after the approval ({} → {})",
+            "approval removed: the PR changed after approval ({} → {})",
             fingerprint.0, now.0
         );
         assert_eq!(verdict.findings[0].message, reason);
@@ -408,6 +394,41 @@ mod tests {
             verdict.findings[0].message,
             "waits for Jann: add the label `approved` after review"
         );
+        Ok(())
+    }
+
+    // AC: MP-00.4
+    #[test]
+    fn a_push_of_unprotected_code_after_the_approval_removes_it() -> TestResult {
+        let (dir, base) = main_repo()?;
+        let path = dir.path();
+        let git_repo = Git::new(path);
+        git(path, &["switch", "-q", "-c", "topic"])?;
+        let approved = change(path, "docs/a.md", "two\n")?;
+        let gh = FakeGitHub::new()
+            .with_labels(&["needs-jann", "approved"])
+            .with_head(&approved);
+        let run = |action: &str, label: Option<&str>, head: &str| -> TestResult<Verdict> {
+            let pr = event(action, label, &base, head);
+            Ok(check(&git_repo, &rules()?, &labels()?, &pr, &gh)?)
+        };
+        let verdict = run("labeled", Some("approved"), &approved)?;
+        assert!(verdict.passed(), "{verdict:?}");
+
+        // The approval was for the whole diff of the PR, not only for its protected part.
+        let code = change(path, "src/lib.rs", "// more code\n")?;
+        gh.set_head(&code);
+        let verdict = run("synchronize", None, &code)?;
+        assert!(!verdict.passed());
+        assert!(
+            verdict.findings[0].message.starts_with("approval removed"),
+            "{verdict:?}"
+        );
+        assert!(
+            gh.writes()
+                .contains(&Call::RemoveLabel(7, "approved".to_owned()))
+        );
+        assert_eq!(gh.current_labels(), ["needs-jann"]);
         Ok(())
     }
 
@@ -465,7 +486,7 @@ mod tests {
         let head = change(dir.path(), "docs/a.md", "two\n")?;
         let git_repo = Git::new(dir.path());
         let merge_base = git_repo.merge_base(&base, &head)?;
-        let current = fingerprint::compute(&git_repo, &rules()?, &merge_base, &head)?;
+        let current = fingerprint::compute(&git_repo, &merge_base, &head)?;
         let at = "2026-10-31T10:00:00Z";
         let forged = |author: &str, updated: &str| Comment {
             author: author.to_owned(),

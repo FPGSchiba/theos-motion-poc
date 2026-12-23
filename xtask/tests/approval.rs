@@ -1,5 +1,5 @@
 //! What `approval` reads from git, over temporary repositories made with the `git` command line:
-//! the protected paths and tables a pull request touches, and the fingerprint of those changes.
+//! the protected paths and tables a pull request touches, and the fingerprint of its changes.
 //! The last test keeps `gate/protected-paths.toml` and `docs/gate.md` §5 saying the same.
 
 use std::collections::BTreeSet;
@@ -113,11 +113,11 @@ impl Repo {
         Ok(touched)
     }
 
-    /// The fingerprint of the protected changes of `head` since the merge base of `onto` and `head`.
+    /// The fingerprint of the changes of `head` since the merge base of `onto` and `head`.
     fn fingerprint(&self, onto: &str, head: &str) -> TestResult<Fingerprint> {
         let git = self.repository();
         let merge_base = git.merge_base(onto, head)?;
-        Ok(fingerprint::compute(&git, &rules()?, &merge_base, head)?)
+        Ok(fingerprint::compute(&git, &merge_base, head)?)
     }
 }
 
@@ -476,68 +476,25 @@ fn fingerprint_changes_on_mode_change() -> TestResult {
 
 // AC: MP-00.4
 #[test]
-fn fingerprint_ignores_changes_outside_the_protected_content() -> TestResult {
+fn fingerprint_changes_when_only_an_unprotected_file_changes() -> TestResult {
     let (repo, _) = base_repo()?;
     repo.write("docs/a.md", "text\n")?;
-    repo.write("Cargo.toml", &LINTS.replace("\"deny\"", "\"forbid\""))?;
-    let first = repo.fingerprint("main", &repo.commit("docs: change a and a lint")?)?;
-
-    // Code, a file `except` names, and the manifest outside the protected table.
+    let first = repo.commit("docs: change a")?;
     repo.write("src/lib.rs", "// two\n")?;
-    repo.write("docs/status.md", "the status\n")?;
-    repo.write(
-        "Cargo.toml",
-        &LINTS
-            .replace("\"deny\"", "\"forbid\"")
-            .replace("0.0.0", "0.1.0"),
-    )?;
-    let head = repo.commit("feat: change what is not protected")?;
-    assert_eq!(repo.fingerprint("main", &head)?, first);
-
-    // One more protected file moves it, a deletion of the first one too.
-    repo.write("gate/new.toml", "")?;
-    let more = repo.fingerprint("main", &repo.commit("chore: add a gate file")?)?;
-    assert_ne!(more, first);
-    repo.git(&["rm", "-q", "docs/a.md"])?;
-    let head = repo.commit("docs: delete a")?;
-    assert_ne!(repo.fingerprint("main", &head)?, more);
-    Ok(())
-}
-
-// AC: MP-00.4
-#[test]
-fn fingerprint_follows_the_content_of_a_protected_table() -> TestResult {
-    let (repo, _) = base_repo()?;
-    let mut seen = Vec::new();
-    // The last two cannot be read as TOML; each text is a content of its own.
-    for text in [
-        LINTS.replace("\"deny\"", "\"warn\""),
-        LINTS.replace("\"deny\"", "\"allow\""),
-        "[workspace]\n".to_owned(),
-        "this is [not toml".to_owned(),
-        "this is [not toml either".to_owned(),
-    ] {
-        repo.write("Cargo.toml", &text)?;
-        let head = repo.commit("chore: change the lints")?;
-        let fingerprint = repo.fingerprint("main", &head)?;
-        assert!(!seen.contains(&fingerprint), "{text}");
-        seen.push(fingerprint);
-    }
-
-    // The first table again, written in another way.
-    let same = LINTS.replace("\"deny\"", "'warn' # a comment");
-    repo.write("Cargo.toml", &same)?;
-    let head = repo.commit("style: reformat the lints")?;
-    assert_eq!(repo.fingerprint("main", &head)?, seen[0]);
+    let code = repo.commit("feat: change code")?;
+    assert_ne!(
+        repo.fingerprint("main", &first)?,
+        repo.fingerprint("main", &code)?
+    );
     Ok(())
 }
 
 #[test]
 fn fingerprint_changes_when_a_binary_changes() -> TestResult {
     let (repo, _) = base_repo()?;
-    fs::write(repo.path().join("docs").join("a.bin"), [0_u8, 1, 2, 3])?;
+    fs::write(repo.path().join("docs.bin"), [0_u8, 1, 2, 3])?;
     let first = repo.commit("feat: binary")?;
-    fs::write(repo.path().join("docs").join("a.bin"), [0_u8, 1, 2, 4])?;
+    fs::write(repo.path().join("docs.bin"), [0_u8, 1, 2, 4])?;
     let second = repo.commit("feat: binary again")?;
     assert_ne!(
         repo.fingerprint("main", &first)?,
@@ -547,11 +504,11 @@ fn fingerprint_changes_when_a_binary_changes() -> TestResult {
 }
 
 #[test]
-fn fingerprint_is_a_sha256_that_does_not_depend_on_when_it_is_asked() -> TestResult {
+fn fingerprint_is_the_sha256_of_the_raw_diff() -> TestResult {
     let (repo, base) = base_repo()?;
     repo.write("docs/a.md", "text\n")?;
     let head = repo.commit("docs: change a")?;
-    let fingerprint = fingerprint::compute(&repo.repository(), &rules()?, &base, &head)?;
+    let fingerprint = fingerprint::compute(&repo.repository(), &base, &head)?;
     assert_eq!(fingerprint.0.len(), 64);
     assert!(
         Fingerprint::parse(&fingerprint.0).is_some(),
@@ -560,10 +517,10 @@ fn fingerprint_is_a_sha256_that_does_not_depend_on_when_it_is_asked() -> TestRes
     // The same changes at the same base give the same fingerprint, whenever it is asked.
     assert_eq!(
         fingerprint,
-        fingerprint::compute(&repo.repository(), &rules()?, &base, &head)?
+        fingerprint::compute(&repo.repository(), &base, &head)?
     );
     // No changes is a fingerprint too: the hash of nothing.
-    let none = fingerprint::compute(&repo.repository(), &rules()?, &head, &head)?;
+    let none = fingerprint::compute(&repo.repository(), &head, &head)?;
     assert_eq!(
         none.0,
         "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"

@@ -40,7 +40,7 @@ pub const MARKER: &str = "<!-- theos-gate:approval";
 pub const BOT: &str = "github-actions[bot]";
 
 /// The sentence that follows the marker line, for the person who reads the comment.
-const RECORDED_SENTENCE: &str = "Approval recorded for this protected content of the PR.";
+const RECORDED_SENTENCE: &str = "Approval recorded for this content of the PR.";
 
 /// The failure of a protected pull request without the label `approved`.
 const WAITS: &str = "waits for Jann: add the label `approved` after review";
@@ -179,7 +179,7 @@ pub fn decide(
     };
     // Row 5a.
     let reason = format!(
-        "approval removed: protected content changed after the approval ({} → {})",
+        "approval removed: the PR changed after approval ({} → {})",
         old.0, current.0
     );
     actions.push(Action::RemoveLabel(APPROVED.to_owned()));
@@ -348,7 +348,7 @@ mod tests {
             HEAD,
         );
         let reason = format!(
-            "approval removed: protected content changed after the approval ({} → {})",
+            "approval removed: the PR changed after approval ({} → {})",
             "b".repeat(64),
             "a".repeat(64)
         );
@@ -501,7 +501,7 @@ mod tests {
             text,
             format!(
                 "<!-- theos-gate:approval fingerprint={} head={HEAD} -->\n\nApproval recorded for \
-                 this protected content of the PR.",
+                 this content of the PR.",
                 "a".repeat(64)
             )
         );

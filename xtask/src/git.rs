@@ -18,15 +18,6 @@ pub struct Git {
     root: PathBuf,
 }
 
-/// One changed file of a raw diff.
-#[derive(Clone, PartialEq, Eq, Debug)]
-pub struct RawChange {
-    /// `:<mode> <mode> <id> <id> <status>`: the modes and full object ids before and after.
-    pub entry: String,
-    /// The file, repo-relative with `/`.
-    pub path: String,
-}
-
 impl Git {
     /// The repository whose work tree is at `root`.
     #[must_use]
@@ -144,39 +135,16 @@ impl Git {
         Ok(split_nul(&names))
     }
 
-    /// The raw diff between two revisions: one [`RawChange`] per changed file, in the order of the
-    /// paths (`git diff --raw --no-renames --no-abbrev`).
+    /// The raw diff between two revisions: one line per changed file with modes, full object
+    /// ids and status (`git diff --raw --no-renames --no-abbrev`).
     ///
     /// # Errors
     ///
     /// Fails when either revision is unknown.
-    pub fn diff_raw(&self, base: &str, head: &str) -> Result<Vec<RawChange>> {
+    pub fn diff_raw(&self, base: &str, head: &str) -> Result<String> {
         refuse_option(base)?;
         refuse_option(head)?;
-        let raw = self.run(&[
-            "diff",
-            "--raw",
-            "--no-renames",
-            "--no-abbrev",
-            "-z",
-            base,
-            head,
-        ])?;
-        // Each record is `<entry> NUL <path> NUL`: without renames there is one path.
-        let fields = split_nul(&raw);
-        fields
-            .chunks(2)
-            .map(|record| match record {
-                [entry, path] => Ok(RawChange {
-                    entry: entry.clone(),
-                    path: path.clone(),
-                }),
-                _ => Err(Error::Parse {
-                    what: "git diff --raw".to_owned(),
-                    message: "a record has no path".to_owned(),
-                }),
-            })
-            .collect()
+        self.run(&["diff", "--raw", "--no-renames", "--no-abbrev", base, head])
     }
 
     /// The text of `path` at `rev`, or `None` when the revision has no such file.
@@ -544,31 +512,21 @@ mod tests {
         );
 
         let raw = repo.diff_raw(&base, &head)?;
-        let found: Vec<(&str, &str)> = raw
-            .iter()
-            .map(|change| {
-                let status = change.entry.rsplit(' ').next().unwrap_or_default();
-                (status, change.path.as_str())
-            })
-            .collect();
-        assert_eq!(
-            found,
-            [
-                ("M", "edited.txt"),
-                ("A", "new name.txt"),
-                ("D", "old name.txt"),
-                ("A", "sub/new.txt"),
-            ]
-        );
-        assert!(raw[0].entry.starts_with(":100644 100644 "), "{raw:?}");
+        let mut lines: Vec<&str> = raw.lines().collect();
+        lines.sort_by_key(|line| line.split('\t').nth(1).map(str::to_owned));
+        assert_eq!(lines.len(), 4, "{raw}");
+        assert!(lines[0].starts_with(":100644 100644 "), "{raw}");
+        assert!(lines[0].ends_with(" M\tedited.txt"), "{raw}");
+        assert!(lines[1].ends_with(" A\tnew name.txt"), "{raw}");
+        assert!(lines[2].ends_with(" D\told name.txt"), "{raw}");
+        assert!(lines[3].ends_with(" A\tsub/new.txt"), "{raw}");
         // `--no-abbrev`: both object ids are complete.
-        let ids: Vec<&str> = raw[0].entry.split(' ').collect();
+        let ids: Vec<&str> = lines[0].split(' ').collect();
         assert_eq!(
             (ids[2].len(), ids[3].len()),
             (base.len(), base.len()),
-            "{raw:?}"
+            "{raw}"
         );
-        assert_eq!(repo.diff_raw(&head, &head)?, []);
         Ok(())
     }
 
