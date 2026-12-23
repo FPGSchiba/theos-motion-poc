@@ -29,17 +29,6 @@ which only the gate's own checks and tests and `data-licences` read (docs/gate.m
 pub const NO_PYTHON_REASON: &str = "the change touches no path of the list `python` of \
 gate/code-paths.toml: no Python file and no file of the Python project (docs/gate.md §1)";
 
-/// The checks that run under [`Scope::GateDocs`]: the ones that read a gate document, and
-/// `data-licences`, which every change needs (a motion file can be added under any path).
-pub const GATE_DOCS_CHECKS: [Check; 6] = [
-    Check::Tools,
-    Check::CommitMsg,
-    Check::DataLicences,
-    Check::Lints,
-    Check::AcTrace,
-    Check::Test,
-];
-
 /// What a run has to check.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Scope {
@@ -111,13 +100,59 @@ pub fn every_note(scope: &Scope) -> Option<String> {
 }
 
 /// Whether `check` runs under `scope`: every check does, but for a change that touches no code
-/// only `commit-msg` and `data-licences` (which looks at what git tracks, whatever changed), and
-/// for one that touches gate documents the checks of [`GATE_DOCS_CHECKS`].
+/// only those of [`runs_for_docs`], and for one that touches gate documents those of
+/// [`runs_for_gate_docs`].
 fn runs(scope: &Scope, check: Check) -> bool {
     match scope {
         Scope::Every { .. } => true,
-        Scope::DocsOnly => matches!(check, Check::CommitMsg | Check::DataLicences),
-        Scope::GateDocs => GATE_DOCS_CHECKS.contains(&check),
+        Scope::DocsOnly => runs_for_docs(check),
+        Scope::GateDocs => runs_for_gate_docs(check),
+    }
+}
+
+/// Whether `check` runs under [`Scope::DocsOnly`]: `commit-msg`, and `data-licences`, which looks
+/// at what git tracks (a motion file can be added under any path).
+///
+/// The match has no wildcard, so that a new check has to decide here whether it reads a non-code
+/// path.
+fn runs_for_docs(check: Check) -> bool {
+    match check {
+        Check::CommitMsg | Check::DataLicences => true,
+        Check::Tools
+        | Check::Fmt
+        | Check::Clippy
+        | Check::Test
+        | Check::Docs
+        | Check::Deny
+        | Check::Lints
+        | Check::AcTrace
+        | Check::Python
+        | Check::PrTitle
+        | Check::PrBody
+        | Check::Approval
+        | Check::Github => false,
+    }
+}
+
+/// Whether `check` runs under [`Scope::GateDocs`]: the checks that read a gate document, and those
+/// that every change needs. No wildcard here either, for the same reason.
+fn runs_for_gate_docs(check: Check) -> bool {
+    match check {
+        Check::Tools
+        | Check::CommitMsg
+        | Check::DataLicences
+        | Check::Lints
+        | Check::AcTrace
+        | Check::Test => true,
+        Check::Fmt
+        | Check::Clippy
+        | Check::Docs
+        | Check::Deny
+        | Check::Python
+        | Check::PrTitle
+        | Check::PrBody
+        | Check::Approval
+        | Check::Github => false,
     }
 }
 
