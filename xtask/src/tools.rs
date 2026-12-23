@@ -79,6 +79,7 @@ pub fn needed_by(check: Check) -> &'static [Tool] {
         | Check::Lints
         | Check::AcTrace
         | Check::CommitMsg
+        | Check::DataLicences
         | Check::PrTitle
         | Check::PrBody
         | Check::Approval

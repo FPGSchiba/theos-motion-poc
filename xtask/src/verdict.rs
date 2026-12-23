@@ -26,6 +26,8 @@ pub enum Check {
     Python,
     /// Every commit of the PR is a Conventional Commit.
     CommitMsg,
+    /// No motion data is tracked and every file in `data/` has a matching licence entry.
+    DataLicences,
     /// The PR title is a Conventional Commit that matches the branch.
     PrTitle,
     /// The PR description has every section of the template.
@@ -54,6 +56,7 @@ impl Check {
             Self::AcTrace => "ac-trace",
             Self::Python => "python",
             Self::CommitMsg => "commit-msg",
+            Self::DataLicences => "data-licences",
             Self::PrTitle => "pr-title",
             Self::PrBody => "pr-body",
             Self::Approval => "approval",
@@ -75,6 +78,7 @@ impl Check {
             "ac-trace" => Self::AcTrace,
             "python" => Self::Python,
             "commit-msg" => Self::CommitMsg,
+            "data-licences" => Self::DataLicences,
             "pr-title" => Self::PrTitle,
             "pr-body" => Self::PrBody,
             "approval" => Self::Approval,
@@ -85,11 +89,12 @@ impl Check {
 }
 
 /// The checks `cargo xtask gate` runs, in order: cheap and local ones first.
-pub const GATE_ORDER: [Check; 10] = [
+pub const GATE_ORDER: [Check; 11] = [
     Check::Tools,
     Check::Fmt,
     Check::Lints,
     Check::CommitMsg,
+    Check::DataLicences,
     Check::Clippy,
     Check::Docs,
     Check::Deny,
@@ -196,7 +201,7 @@ impl Verdict {
 mod tests {
     use super::*;
 
-    const ALL: [Check; 14] = [
+    const ALL: [Check; 15] = [
         Check::Tools,
         Check::Fmt,
         Check::Clippy,
@@ -207,6 +212,7 @@ mod tests {
         Check::AcTrace,
         Check::Python,
         Check::CommitMsg,
+        Check::DataLicences,
         Check::PrTitle,
         Check::PrBody,
         Check::Approval,
@@ -275,6 +281,7 @@ mod tests {
                 "ac-trace",
                 "python",
                 "commit-msg",
+                "data-licences",
                 "pr-title",
                 "pr-body",
                 "approval",
@@ -292,6 +299,7 @@ mod tests {
                 "fmt",
                 "lints",
                 "commit-msg",
+                "data-licences",
                 "clippy",
                 "docs",
                 "deny",

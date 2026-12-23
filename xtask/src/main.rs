@@ -21,7 +21,7 @@ use xtask::branch::Phase;
 use xtask::checks::{
     ac_trace, approval,
     cargo_cmds::{self, Packages},
-    commit_msg, lints, pr_body, pr_title, python,
+    commit_msg, data_licences, lints, pr_body, pr_title, python,
 };
 use xtask::gate;
 use xtask::git::Git;
@@ -94,6 +94,9 @@ enum Command {
     /// reason on every suppression, `skip` and `xfail`, and no ruff configuration outside the root
     /// `pyproject.toml`.
     Python,
+    /// Check `data/`: no motion data is tracked by git, and every file in `data/` has an entry in
+    /// `data/LICENSES.md` with its SHA-256.
+    DataLicences,
     /// Say whether a run needs any of the checks: `true` or `false`.
     ///
     /// Decides as `gate` does (`docs/gate.md` §1, pull requests that change no code), so CI can
@@ -153,8 +156,8 @@ enum Command {
     Approval,
     /// Run every check that needs no pull request, in order, and print one verdict table.
     ///
-    /// Runs `tools`, `fmt`, `lints`, `commit-msg`, `clippy`, `docs`, `deny`, `test`, `ac-trace` and
-    /// `python` with the same code as their subcommands (the CI jobs run this command too), and
+    /// Runs `tools`, `fmt`, `lints`, `commit-msg`, `clippy`, `docs`, `deny`, `test`, `ac-trace`,
+    /// `python` and `data-licences` with the same code as their subcommands (the CI jobs run this command too), and
     /// goes on after a check fails. It leaves out `pr-title`, `pr-body` and `approval`. When a tool
     /// is not the pinned version, nothing but `tools` runs, because versions decide verdicts. Exit
     /// code 1 when any check failed.
@@ -289,6 +292,7 @@ fn run(cli: &Cli) -> anyhow::Result<bool> {
         Command::AcTrace { phase: None } => ac_trace::run(&root, ci.as_ref(), &shared, &mut out)?,
         Command::AcTrace { phase } => ac_trace::run_phase(&root, *phase, &shared, &mut out)?,
         Command::Python => python::run(&root)?,
+        Command::DataLicences => data_licences::run(&root)?,
         Command::Needs { checks } => {
             return Ok(needs::run(&root, ci.as_ref(), checks, &mut out)?);
         }

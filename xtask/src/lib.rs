@@ -30,7 +30,8 @@
 //!   cargo commands (`fmt`, `clippy`, `test`, `docs`, `deny`), [`checks::commit_msg`] the
 //!   `commit-msg` check, [`checks::pr_title`] the `pr-title` check, [`checks::pr_body`] the
 //!   `pr-body` check, [`checks::ac_trace`] the `ac-trace` check, [`checks::lints`] the `lints`
-//!   check, [`checks::python`] the `python` check and [`checks::approval`] the `approval` check.
+//!   check, [`checks::python`] the `python` check, [`checks::data_licences`] the `data-licences`
+//!   check and [`checks::approval`] the `approval` check.
 //! - [`umbrella`]: the umbrella spec's phases and acceptance criteria, which `ac-trace` and
 //!   `commit-msg` read their ids from.
 //! - [`tools`]: the pinned tools (`gate/tools.toml`) and the `tools` check.

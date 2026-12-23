@@ -278,6 +278,12 @@ impl Git {
         Ok(split_nul(&names))
     }
 
+    /// The files git tracks: the index only, unlike [`Git::ls_files`], which adds files it does not
+    /// ignore. Includes tracked files that were deleted from disk and not yet staged.
+    pub(crate) fn tracked_files(&self) -> Result<Vec<String>> {
+        Ok(split_nul(&self.run(&["ls-files", "-z"])?))
+    }
+
     /// Runs git and returns its stdout, or the failure as an [`Error::Command`].
     fn run<S: AsRef<OsStr>>(&self, args: &[S]) -> Result<String> {
         let output = self.output(args)?;

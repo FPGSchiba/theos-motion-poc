@@ -14,7 +14,9 @@ use std::io::Write;
 use std::path::Path;
 
 use crate::checks::cargo_cmds::Packages;
-use crate::checks::{ac_trace, cargo_cmds, commit_msg, lints, pr_body, pr_title, python};
+use crate::checks::{
+    ac_trace, cargo_cmds, commit_msg, data_licences, lints, pr_body, pr_title, python,
+};
 use crate::ci::CiEvent;
 use crate::scope::{self, RunScope};
 use crate::verdict::{Check, Finding, GATE_ORDER, PR_ONLY, Verdict};
@@ -153,6 +155,7 @@ fn run_pr_check(
         | Check::AcTrace
         | Check::Python
         | Check::CommitMsg
+        | Check::DataLicences
         | Check::Approval
         | Check::Github => Err(Error::Missing {
             what: format!(
@@ -229,6 +232,7 @@ fn run_check(
         Check::AcTrace => ac_trace::run(root, ci, shared, out),
         Check::CommitMsg => commit_msg::run(root, ci, out),
         Check::Python => python::run(root),
+        Check::DataLicences => data_licences::run(root),
         Check::PrTitle | Check::PrBody | Check::Approval | Check::Github => Err(Error::Missing {
             what: format!(
                 "a way to run the `{}` check in the gate: it needs a pull request or GitHub",
@@ -321,6 +325,7 @@ mod tests {
         AcTrace => Gate,
         Python => Gate,
         CommitMsg => Gate,
+        DataLicences => Gate,
         PrTitle => PrOnly,
         PrBody => PrOnly,
         Approval => PrOnly,

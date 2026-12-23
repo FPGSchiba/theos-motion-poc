@@ -7,6 +7,7 @@ pub mod ac_trace;
 pub mod approval;
 pub mod cargo_cmds;
 pub mod commit_msg;
+pub mod data_licences;
 pub mod lints;
 pub mod pr_body;
 pub mod pr_title;

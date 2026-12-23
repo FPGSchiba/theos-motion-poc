@@ -63,6 +63,7 @@ thiserror = "2.0"
 toml = "1.1"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+unicode-normalization = "0.1"
 
 # Third-party crates are optimised also in the dev profile, which `cargo test` and nextest use.
 # Workspace crates keep the dev profile, so debugging sees their code as written.
