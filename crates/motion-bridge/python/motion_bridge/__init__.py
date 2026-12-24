@@ -2,6 +2,16 @@
 
 from __future__ import annotations
 
+from motion_bridge import _native
 from motion_bridge.errors import EnvironmentFailed
+from motion_bridge.vector_env import BridgeVectorEnv
 
-__all__ = ["EnvironmentFailed"]
+__all__ = ["BridgeVectorEnv", "EnvironmentFailed", "make"]
+
+
+def make(task: str, num_envs: int, config: str = "", threads: int | None = None) -> BridgeVectorEnv:
+    """Return a batch of `num_envs` environments of a shipped task.
+
+    `config` is a text that only the task reads. `threads` is one per logical processor by default.
+    """
+    return BridgeVectorEnv(_native.make_batch(task, num_envs, config, threads))

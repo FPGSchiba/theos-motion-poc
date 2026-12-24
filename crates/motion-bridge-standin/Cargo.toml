@@ -14,7 +14,12 @@ test = false
 doctest = false
 
 [dependencies]
+motion-bridge.workspace = true
+motion-env.workspace = true
+motion-formats.workspace = true
 pyo3.workspace = true
+serde.workspace = true
+serde_json.workspace = true
 
 [build-dependencies]
 pyo3-build-config.workspace = true

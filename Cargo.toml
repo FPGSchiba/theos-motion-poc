@@ -49,9 +49,12 @@ git-conventional = "0.12"
 globset = "0.4"
 proc-macro2 = { version = "1.0", features = ["span-locations"] }
 pulldown-cmark = { version = "0.13", default-features = false }
+motion-bridge = { path = "crates/motion-bridge" }
+motion-env = { path = "crates/motion-env" }
 motion-formats = { path = "crates/motion-formats" }
 motion-provenance = { path = "crates/motion-provenance" }
 motion-sim = { path = "crates/motion-sim" }
+numpy = "0.30.0"
 pyo3 = { version = "0.30.1", features = ["abi3-py314"] }
 pyo3-build-config = "0.30.1"
 rapier3d = "=0.36.1"

@@ -13,7 +13,16 @@ crate-type = ["cdylib", "rlib"]
 test = false
 doctest = false
 
+[features]
+# Only maturin sets this, for the extension itself (see `pyproject.toml`). It adds the entry point
+# `PyInit__native`. Without it the entry point is missing, so that a crate which links this one and
+# has a `_native` of its own does not define the symbol twice.
+extension = []
+
 [dependencies]
+motion-env.workspace = true
+motion-formats.workspace = true
+numpy.workspace = true
 pyo3.workspace = true
 
 [build-dependencies]

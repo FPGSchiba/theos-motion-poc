@@ -11,6 +11,7 @@ build-backend = "maturin"
 [tool.maturin]
 module-name = "motion_bridge._native"
 python-source = "python"
+features = ["extension"]
 
 [tool.uv]
 cache-keys = [
