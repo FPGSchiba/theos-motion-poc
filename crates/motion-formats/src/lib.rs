@@ -3,7 +3,8 @@
 //! Every format is one module with its types and a validator. What they share lives here:
 //! [`error`] for the errors and [`envelope`] for the `format` and `version` keys. Loading and
 //! saving RON and JSON (`text`) and the rules every validator uses (`checks`) are private to the
-//! crate. [`physics`] and [`conditions`] are parts that more than one format holds.
+//! crate. [`physics`] and [`conditions`] are parts that more than one format holds. [`angles`] and
+//! [`kinematics`] are the maths every phase shares.
 
 pub mod angles;
 pub mod body;
@@ -14,6 +15,7 @@ pub mod envelope;
 pub mod episode;
 pub mod error;
 pub mod ground;
+pub mod kinematics;
 pub mod layout;
 pub mod physics;
 pub mod results;

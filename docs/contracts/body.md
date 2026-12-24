@@ -7,7 +7,8 @@ the doll in Rapier, to retarget clips and to name the inputs and outputs of a po
 - **File name:** `<name>.body.ron`, text in RON. Written by hand.
 - **Example:** [`examples/doll.body.ron`](examples/doll.body.ron), a synthetic doll for tests.
 - **Code:** `motion_formats::body` has `load`, `save` and `validate`; `motion_formats::angles` has
-  the joint angles of the section below.
+  the joint angles of the section below; `motion_formats::kinematics` has `part_poses`, the position
+  and rotation of every part from the pelvis and the joint rotations.
 - **Version:** 1. A file of another version is refused; there is no migration.
 
 Optional keys may be left out. In RON they are written without `Some`, a vector is `(x, y, z)`, and
@@ -118,9 +119,10 @@ it needs no conversion. It is not an Euler angle.
   [-1, 1].
 - A rotation the joint cannot reach is first replaced by one it can: the parts of `q` on locked
   axes become 0 and the rest is scaled back to length 1, or it is the identity when nothing is left.
-  A rotation of length 0 counts as the identity.
+  A rotation of length 0 counts as the identity. `reachable_rotation` gives the replacement as `r`.
 - **A failed simulation stays visible.** When any part of the rotation given to `joint_angles` is
-  NaN or infinite, every angle of the joint is NaN. When an angle given to `rotation_from_angles`
+  NaN or infinite, every angle of the joint is NaN; `reachable_rotation` then gives four NaN and
+  `part_poses` NaN for the part and all parts below it. When an angle given to `rotation_from_angles`
   that belongs to one of the joint's axes is NaN or infinite, the quaternion is four NaN. Angles
   beyond the joint's axes are ignored, also when they are not finite.
 - `rotation_from_angles` sets `q_i = sin(angle_i / 2)` and `w = sqrt(1 - Σ q_i²)`. When the sum of

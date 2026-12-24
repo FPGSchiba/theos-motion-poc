@@ -1,5 +1,4 @@
-//! Which paths no check reads, and which the `python` check reads: `gate/code-paths.toml`
-//! (`docs/gate.md` §1).
+//! Which paths no check reads: `gate/code-paths.toml` (`docs/gate.md` §1).
 //!
 //! A path is non-code when it matches `non_code` and not `always_code`. Everything else is code, so
 //! a new path counts as code until someone lists it. `non_code` matches exactly, `always_code`
@@ -8,9 +7,6 @@
 //!
 //! `gate_docs` is a third list: the documents only the gate's own checks and tests read. Each
 //! entry stays in `always_code`, so every other rule still treats it as code. It matches exactly.
-//!
-//! `python` is the fourth: the files whose change makes the `python` check run. It ignores letter
-//! case, and nothing under `reference/` counts.
 //!
 //! Errors never quote the file; a bad glob is named by its list and place in it.
 
@@ -28,7 +24,7 @@ use crate::{Error, Result};
 /// The lists file, relative to the root of the checkout the gate runs from.
 pub const FILE: &str = "gate/code-paths.toml";
 
-/// The four lists of `gate/code-paths.toml`.
+/// The three lists of `gate/code-paths.toml`.
 #[derive(Debug)]
 pub struct CodePaths {
     non_code: Vec<String>,
@@ -37,7 +33,6 @@ pub struct CodePaths {
     non_code_set: GlobSet,
     always_code_set: GlobSet,
     gate_docs_set: GlobSet,
-    python_set: GlobSet,
 }
 
 #[derive(Deserialize)]
@@ -46,7 +41,6 @@ struct Lists {
     non_code: Vec<String>,
     always_code: Vec<String>,
     gate_docs: Vec<String>,
-    python: Vec<String>,
 }
 
 impl CodePaths {
@@ -75,8 +69,8 @@ impl CodePaths {
         })?;
         let lists: Lists = table.try_into().map_err(|_| {
             config_error(
-                "has an unexpected shape: `non_code`, `always_code`, `gate_docs` and `python` are \
-                 lists of patterns",
+                "has an unexpected shape: `non_code`, `always_code` and `gate_docs` are lists of \
+                 patterns",
             )
         })?;
         let set = |list: &str, patterns: &[String], ignore_case: bool| {
@@ -87,7 +81,6 @@ impl CodePaths {
             non_code_set: set("non_code", &lists.non_code, false)?,
             always_code_set: set("always_code", &lists.always_code, true)?,
             gate_docs_set: set("gate_docs", &lists.gate_docs, false)?,
-            python_set: set("python", &lists.python, true)?,
             non_code: lists.non_code,
             always_code: lists.always_code,
             gate_docs: lists.gate_docs,
@@ -117,14 +110,6 @@ impl CodePaths {
             || (path != FILE
                 && self.non_code_set.is_match(path)
                 && !self.always_code_set.is_match(path))
-    }
-
-    /// Whether `path` (repo-relative, with `/`) is a Python file or configures the Python project,
-    /// so that a change to it needs the `python` check. Ignores letter case; false for a path
-    /// outside every check ([`is_outside`]).
-    #[must_use]
-    pub fn is_python(&self, path: &str) -> bool {
-        !is_outside(path) && self.python_set.is_match(path)
     }
 
     /// The `non_code` patterns, in file order.
@@ -191,6 +176,7 @@ mod tests {
             "uv.lock",
             "docs/ruff.toml",
             ".claude/.ruff.toml",
+            ".python-version",
             "docs/contracts/body.md",
             "docs/contracts/examples/x.json",
         ] {
@@ -227,8 +213,7 @@ mod tests {
         ] {
             assert!(paths.is_non_code(path), "{path}");
         }
-        let empty =
-            CodePaths::parse("non_code = []\nalways_code = [\"**\"]\ngate_docs = []\npython = []")?;
+        let empty = CodePaths::parse("non_code = []\nalways_code = [\"**\"]\ngate_docs = []")?;
         assert!(empty.is_non_code("reference/x.rs"));
         assert!(!empty.is_non_code("docs/x.md"));
         Ok(())
@@ -247,8 +232,7 @@ mod tests {
         let paths = CodePaths::parse(
             "non_code = [\"gate/**\", \"**\"]
 always_code = []
-gate_docs = []
-python = []",
+gate_docs = []",
         )?;
         assert!(paths.is_non_code("gate/tools.toml"));
         assert!(!paths.is_non_code(FILE));
@@ -289,45 +273,10 @@ python = []",
         Ok(())
     }
 
-    // AC: MP-00.7
-    #[test]
-    fn python_files_and_the_files_of_the_python_project_are_python() -> Result<()> {
-        let paths = real()?;
-        for path in [
-            "a.py",
-            "pkg/sub/b.pyi",
-            "docs/x.py",
-            "tests/A.PY",
-            "pyproject.toml",
-            "sub/pyproject.toml",
-            "uv.lock",
-            ".python-version",
-            "ruff.toml",
-            "docs/ruff.toml",
-            "sub/.ruff.toml",
-            "sub/Ruff.toml",
-        ] {
-            assert!(paths.is_python(path), "{path}");
-            assert!(!paths.is_non_code(path), "{path} must count as code too");
-        }
-        for path in [
-            "xtask/src/python_source.rs",
-            "a.pyc",
-            "sub/uv.lock",
-            "Cargo.toml",
-            "docs/python.md",
-            "reference/x.py",
-            "reference/pyproject.toml",
-        ] {
-            assert!(!paths.is_python(path), "{path}");
-        }
-        Ok(())
-    }
-
     #[test]
     fn the_lists_are_kept_in_file_order() -> Result<()> {
         let paths = CodePaths::parse(
-            "non_code = [\"b/**\", \"a\"]\nalways_code = [\"z\", \"y\"]\ngate_docs = [\"x\", \"w\"]\npython = []",
+            "non_code = [\"b/**\", \"a\"]\nalways_code = [\"z\", \"y\"]\ngate_docs = [\"x\", \"w\"]",
         )?;
         assert_eq!(paths.non_code(), ["b/**", "a"]);
         assert_eq!(paths.always_code(), ["z", "y"]);
@@ -344,23 +293,14 @@ python = []",
             }
             other => panic!("expected a config error for {text:?}, got {other:?}"),
         };
-        let bad = message(
-            "non_code = [\"ok\", \"SECRET[\"]\nalways_code = []\ngate_docs = []\npython = []",
-        );
+        let bad = message("non_code = [\"ok\", \"SECRET[\"]\nalways_code = []\ngate_docs = []");
         assert!(bad.contains("`non_code` pattern 2"), "{bad}");
         assert!(!bad.contains("SECRET"), "{bad}");
-        let bad =
-            message("non_code = []\nalways_code = [\"SECRET{a\"]\ngate_docs = []\npython = []");
+        let bad = message("non_code = []\nalways_code = [\"SECRET{a\"]\ngate_docs = []");
         assert!(bad.contains("`always_code` pattern 1"), "{bad}");
         assert!(!bad.contains("SECRET"), "{bad}");
-        let bad = message(
-            "non_code = []\nalways_code = []\ngate_docs = [\"a\", \"SECRET{a\"]\npython = []",
-        );
+        let bad = message("non_code = []\nalways_code = []\ngate_docs = [\"a\", \"SECRET{a\"]");
         assert!(bad.contains("`gate_docs` pattern 2"), "{bad}");
-        assert!(!bad.contains("SECRET"), "{bad}");
-        let bad =
-            message("non_code = []\nalways_code = []\ngate_docs = []\npython = [\"SECRET{a\"]");
-        assert!(bad.contains("`python` pattern 1"), "{bad}");
         assert!(!bad.contains("SECRET"), "{bad}");
     }
 
@@ -371,9 +311,8 @@ python = []",
             "always_code = [\"a\"]",
             "",
             "non_code = [\"a\"]\nalways_code = []",
-            "non_code = [\"a\"]\nalways_code = []\ngate_docs = []",
-            "non_code = [\"a\"]\nalways_code = []\ngate_docs = []\npython = []\nother = 1",
-            "non_code = \"a\"\nalways_code = []\ngate_docs = []\npython = []",
+            "non_code = [\"a\"]\nalways_code = []\ngate_docs = []\nother = 1",
+            "non_code = \"a\"\nalways_code = []\ngate_docs = []",
         ] {
             let result = CodePaths::parse(text);
             assert!(
