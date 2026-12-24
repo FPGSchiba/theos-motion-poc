@@ -49,7 +49,7 @@ names the key. Nothing has a hidden default except `device`.
 | Key | Meaning |
 |---|---|
 | `name` | Name of the run and its folder `runs/<name>`: `a-z`, `0-9`, `-`, `_` |
-| `seed` | Seed of the run; every segment's seed is derived from it |
+| `seed` | Seed of the run, 0 to 2**63 - 1; every segment's seed is derived from it |
 | `device` | `"cpu"` (default), `"cuda"` or `"mps"` for networks and update; environments run on the CPU. A device that is not available is an error |
 | `torch_threads` | Number of PyTorch threads |
 | `[env] factory` | `"module:function"`, called as `function(num_envs=…, **args)`; returns the vector environment |

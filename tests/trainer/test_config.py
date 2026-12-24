@@ -225,6 +225,7 @@ def test_an_int_for_a_float_becomes_a_float() -> None:
         ("name", 'name = "A"', "name"),
         ("name", 'name = ""', "name"),
         ("seed", "seed = -1", "seed"),
+        ("seed", f"seed = {2**63}", "seed"),
         ("torch_threads", "torch_threads = 0", "torch_threads"),
         ("seed", 'seed = 1\ndevice = "gpu"', "device"),
         ("factory", 'factory = "toy_pendulum"', "env.factory"),

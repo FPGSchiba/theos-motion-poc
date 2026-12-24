@@ -104,6 +104,9 @@ def _unit(v: Any) -> bool:
     return math.isfinite(v) and 0 <= v <= 1
 
 
+MAX_SEED = 2**63 - 1
+
+
 def _non_negative(v: Any) -> bool:
     return math.isfinite(v) and v >= 0
 
@@ -111,7 +114,10 @@ def _non_negative(v: Any) -> bool:
 # path -> (check on a value of the right type, what a valid value is)
 RULES: dict[str, tuple[Callable[[Any], bool], str]] = {
     "name": (lambda v: NAME_PATTERN.fullmatch(v) is not None, "only a-z, 0-9, '-' and '_'"),
-    "seed": (lambda v: v >= 0, "at least 0"),
+    "seed": (
+        lambda v: 0 <= v <= MAX_SEED,
+        f"from 0 to {MAX_SEED} (2**63 - 1, the limit of PyTorch)",
+    ),
     "torch_threads": (lambda v: v >= 1, "at least 1"),
     "device": (lambda v: v in DEVICES, f"one of {', '.join(DEVICES)}"),
     "env.factory": (lambda v: re.fullmatch(r"[^:\s]+:[^:\s]+", v) is not None, "'module:function'"),

@@ -69,6 +69,14 @@ REFUSALS = {
     "no layout_json": ({"layout_json": None}, "layout_json"),
     "layout is not JSON": ({"layout_json": "{nope"}, "layout_json"),
     "layout is not a text": ({"layout_json": 7}, "layout_json"),
+    "physics_json is a dict": (
+        {"physics_json": {"step": 0.016}},
+        r"physics_json.*text or None.*dict",
+    ),
+    "physics_json is a bound method": (
+        {"physics_json": FakeEnv().close},
+        r"physics_json.*text or None.*method",
+    ),
     "observation sizes": (
         wrong_layout(lambda lay: lay["observations"][0].update(size=3, components=["a", "b", "c"])),
         "observation",

@@ -100,9 +100,14 @@ def inspect(env: VectorEnv, num_envs: int) -> EnvInfo:
         raise EnvironmentProblem(
             f"the layout has {action_size} action numbers, the action space {action_space.shape[0]}"
         )
+    physics_json = getattr(env, "physics_json", None)
+    if physics_json is not None and not isinstance(physics_json, str):
+        raise EnvironmentProblem(
+            f"physics_json must be text or None, got {type(physics_json).__name__}"
+        )
     return EnvInfo(
         layout_json=layout_json,
-        physics_json=getattr(env, "physics_json", None),
+        physics_json=physics_json,
         observation_size=obs_space.shape[0],
         action_size=action_space.shape[0],
         observation_names=names,
