@@ -51,25 +51,42 @@ fn sweep(step: u64, size: usize) -> Vec<f32> {
         .collect()
 }
 
-/// The buffers of one episode, filled with `filler` before every call.
+/// What the buffers hold before each call of an episode, one number for each buffer.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Fillers {
+    pub(super) observation: f32,
+    pub(super) rewards: f32,
+}
+
+impl Fillers {
+    /// The same number in both buffers.
+    pub(super) fn both(filler: f32) -> Self {
+        Self {
+            observation: filler,
+            rewards: filler,
+        }
+    }
+}
+
+/// The buffers of one episode, filled with the fillers before every call.
 struct Buffers {
-    filler: f32,
+    fillers: Fillers,
     observation: Vec<f32>,
     rewards: Vec<f32>,
 }
 
 impl Buffers {
-    fn new(shape: &Shape, filler: f32) -> Self {
+    fn new(shape: &Shape, fillers: Fillers) -> Self {
         Self {
-            filler,
-            observation: vec![filler; shape.observation_size],
-            rewards: vec![filler; shape.reward_terms.len()],
+            fillers,
+            observation: vec![fillers.observation; shape.observation_size],
+            rewards: vec![fillers.rewards; shape.reward_terms.len()],
         }
     }
 
     fn refill(&mut self) {
-        self.observation.fill(self.filler);
-        self.rewards.fill(self.filler);
+        self.observation.fill(self.fillers.observation);
+        self.rewards.fill(self.fillers.rewards);
     }
 
     /// Checks what a call left in the buffers and records it.
@@ -79,9 +96,9 @@ impl Buffers {
         step: u64,
         outcome: Option<Outcome>,
     ) -> Result<Frame, Violation> {
-        check_written(self.filler, "observation", &self.observation)?;
+        check_written(self.fillers.observation, "observation", &self.observation)?;
         if outcome.is_some() {
-            check_written(self.filler, "rewards", &self.rewards)?;
+            check_written(self.fillers.rewards, "rewards", &self.rewards)?;
         }
         shape
             .check_observation(&self.observation)
@@ -103,15 +120,32 @@ impl Buffers {
     }
 }
 
-/// Plays one episode of `seed`, up to its end or 64 steps, with `filler` in the buffers.
+/// Runs a call of an environment; with `hop` on a thread of its own, so that two calls of one
+/// episode never share a thread, as the calls of a batch may not.
+fn call<T: Send>(hop: bool, f: impl FnOnce() -> Result<T, Cause> + Send) -> Result<T, Cause> {
+    if !hop {
+        return f();
+    }
+    std::thread::scope(|scope| {
+        scope
+            .spawn(f)
+            .join()
+            .unwrap_or_else(|_| Err(Cause::Panic("the thread of the call panicked".to_owned())))
+    })
+}
+
+/// Plays one episode of `seed`, up to its end or 64 steps, with `fillers` in the buffers and,
+/// when `hop` is set, every call on another thread.
 pub(super) fn play(
     env: &mut dyn Environment,
     shape: &Shape,
     seed: u64,
-    filler: f32,
+    fillers: Fillers,
+    hop: bool,
 ) -> Result<Vec<Frame>, Violation> {
-    let mut buffers = Buffers::new(shape, filler);
-    run(|| env.reset(seed, &mut buffers.observation)).map_err(|cause| failed(0, cause))?;
+    let mut buffers = Buffers::new(shape, fillers);
+    call(hop, || run(|| env.reset(seed, &mut buffers.observation)))
+        .map_err(|cause| failed(0, cause))?;
     shape.check(0, env).map_err(changed)?;
     let mut frames = vec![buffers.inspect(shape, 0, None)?];
     let mut action = vec![0.0; shape.action_size];
@@ -119,8 +153,10 @@ pub(super) fn play(
         scale_action(&shape.layout, &sweep(step, shape.action_size), &mut action)
             .map_err(|error| failed(step, Cause::Error(crate::EnvError::new(error.to_string()))))?;
         buffers.refill();
-        let outcome = run(|| env.step(&action, &mut buffers.observation, &mut buffers.rewards))
-            .map_err(|cause| failed(step, cause))?;
+        let outcome = call(hop, || {
+            run(|| env.step(&action, &mut buffers.observation, &mut buffers.rewards))
+        })
+        .map_err(|cause| failed(step, cause))?;
         shape.check(0, env).map_err(changed)?;
         frames.push(buffers.inspect(shape, step, Some(outcome))?);
         if outcome != Outcome::Running {

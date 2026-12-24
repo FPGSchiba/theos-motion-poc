@@ -9,12 +9,13 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use motion_env::conformance::{Violation, check};
 use motion_env::{BatchError, Cause, EnvError, Environment, Factory, Outcome};
 use motion_formats::layout::Layout;
-use motion_formats::physics::PhysicsSettings;
+use motion_formats::physics::{JointKind, PhysicsSettings};
 
 use super::support::layout;
 
 thread_local! {
     static RESETS_ON_THREAD: Cell<u64> = const { Cell::new(0) };
+    static SEED_ON_THREAD: Cell<u64> = const { Cell::new(0) };
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -23,7 +24,11 @@ enum Fault {
     CountsResets,
     ReadsThreadLocal,
     ReadsGlobalAtBuild,
+    ReadsThreadLocalInStep,
+    OutcomeReadsObservation,
     ChangesLayout,
+    ChangesTerms,
+    ChangesPhysics,
     SkipsObservation,
     SkipsReward,
     PanicsInStepThree,
@@ -35,6 +40,7 @@ struct Faulty {
     fault: Fault,
     layout: Layout,
     terms: Vec<String>,
+    physics: Option<PhysicsSettings>,
     built_with: u64,
     resets: u64,
     step: u64,
@@ -47,6 +53,7 @@ impl Faulty {
             Fault::CountsResets => self.resets,
             Fault::ReadsThreadLocal => RESETS_ON_THREAD.with(Cell::get),
             Fault::ReadsGlobalAtBuild => self.built_with,
+            Fault::ReadsThreadLocalInStep if self.step > 0 => SEED_ON_THREAD.with(Cell::get),
             _ => 0,
         }
     }
@@ -71,7 +78,7 @@ impl Environment for Faulty {
     }
 
     fn physics(&self) -> Option<&PhysicsSettings> {
-        None
+        self.physics.as_ref()
     }
 
     fn reset(&mut self, seed: u64, observation: &mut [f32]) -> Result<(), EnvError> {
@@ -79,6 +86,7 @@ impl Environment for Faulty {
         RESETS_ON_THREAD.with(|count| count.set(count.get() + 1));
         self.step = 0;
         self.seed = seed;
+        SEED_ON_THREAD.with(|stored| stored.set(seed & 0xffff));
         self.write(observation, 0.0);
         Ok(())
     }
@@ -96,12 +104,37 @@ impl Environment for Faulty {
         if self.fault == Fault::ChangesLayout {
             "changed".clone_into(&mut self.layout.name);
         }
+        let reads_old_observation = observation[0].is_nan();
+        if self.fault == Fault::ChangesTerms {
+            "changed".clone_into(&mut self.terms[1]);
+        }
+        if self.fault == Fault::ChangesPhysics {
+            self.physics = Some(settings(120));
+        }
         self.write(observation, action[0]);
         rewards[0] = 1.0;
         if self.fault != Fault::SkipsReward {
             rewards[1] = -action[0];
         }
+        if self.fault == Fault::OutcomeReadsObservation && reads_old_observation {
+            return Ok(Outcome::Terminated);
+        }
         Ok(Outcome::Running)
+    }
+}
+
+fn settings(steps: u32) -> PhysicsSettings {
+    PhysicsSettings {
+        rapier_version: "0.36.1".to_owned(),
+        features: Vec::new(),
+        steps_per_second: steps,
+        gravity: [0.0, -9.81, 0.0],
+        joints: JointKind::Impulse,
+        solver_iterations: 8,
+        internal_pgs_iterations: 1,
+        stabilization_iterations: 1,
+        warmstart_joints: true,
+        max_ccd_substeps: 1,
     }
 }
 
@@ -117,6 +150,7 @@ fn factory(fault: Fault) -> Factory {
             fault,
             layout: layout(),
             terms: vec!["alive".to_owned(), second.to_owned()],
+            physics: (fault == Fault::ChangesPhysics).then(|| settings(60)),
             built_with: builds.fetch_add(1, Ordering::SeqCst),
             resets: 0,
             step: 0,
@@ -255,5 +289,66 @@ fn a_violation_says_what_was_promised() {
     assert!(
         text.contains("rewards") && text.contains("every element"),
         "{text}"
+    );
+}
+
+// AC: MP-05.4
+#[test]
+fn a_thread_local_written_in_reset_and_read_in_step_is_not_repeated_on_another_thread() {
+    let result = check(&factory(Fault::ReadsThreadLocalInStep));
+    assert!(
+        matches!(
+            result,
+            Err(Violation::NotRepeated {
+                how: "on another thread",
+                ..
+            })
+        ),
+        "{result:?}"
+    );
+}
+
+// AC: MP-05.4
+#[test]
+fn an_outcome_that_follows_the_old_observation_is_not_written() {
+    let result = check(&factory(Fault::OutcomeReadsObservation));
+    assert!(
+        matches!(
+            result,
+            Err(Violation::NotWritten {
+                what: "observation"
+            })
+        ),
+        "{result:?}"
+    );
+}
+
+// AC: MP-05.4
+#[test]
+fn reward_terms_that_change_after_a_step_are_reported() {
+    let result = check(&factory(Fault::ChangesTerms));
+    assert!(
+        matches!(
+            result,
+            Err(Violation::Changed {
+                what: "reward terms"
+            })
+        ),
+        "{result:?}"
+    );
+}
+
+// AC: MP-05.4
+#[test]
+fn physics_settings_that_change_after_a_step_are_reported() {
+    let result = check(&factory(Fault::ChangesPhysics));
+    assert!(
+        matches!(
+            result,
+            Err(Violation::Changed {
+                what: "physics settings"
+            })
+        ),
+        "{result:?}"
     );
 }

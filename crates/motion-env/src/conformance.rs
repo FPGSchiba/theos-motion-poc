@@ -11,7 +11,7 @@ use crate::error::{BatchError, Cause};
 use crate::shape::Shape;
 use crate::{Environment, Factory};
 
-use trace::{Frame, first_difference, play};
+use trace::{Fillers, Frame, first_difference, play};
 
 /// The seeds of the episodes that are played.
 const SEEDS: [u64; 3] = [0, 1, u64::MAX];
@@ -33,13 +33,15 @@ pub enum Violation {
         /// `"layout"`, `"reward terms"` or `"physics settings"`.
         what: &'static str,
     },
-    /// The environment left a number of `observation` or `rewards` as it was before the call.
+    /// The environment left a number of `observation` or `rewards` as it was before the call, or
+    /// reads that content: its output, outcome or episode length follows what the buffer held.
     #[error(
-        "`{what}` depends on what the buffer held before the call; the environment must write \
-         every element of `observation` and `rewards` itself"
+        "what the environment did depends on what `{what}` held before the call (an element \
+         was left unwritten, or the old content was read); it must write every element of \
+         `observation` and `rewards` itself and never read them"
     )]
     NotWritten {
-        /// `"observation"` or `"rewards"`.
+        /// `"observation"` or `"rewards"`: the buffer that was left or read.
         what: &'static str,
     },
     /// The same seed gave another episode.
@@ -97,34 +99,72 @@ fn build(factory: &Factory, index: usize) -> Result<Box<dyn Environment>, Violat
     build_one(factory, index).map_err(Violation::Shape)
 }
 
-/// Builds a fresh environment and plays `seed` once with `filler`.
+/// Builds a fresh environment and plays `seed` once with `fillers`, on this thread.
 fn fresh(
     factory: &Factory,
     shape: &Shape,
     seed: u64,
-    filler: f32,
+    fillers: Fillers,
 ) -> Result<Vec<Frame>, Violation> {
     let mut env = build(factory, 0)?;
-    play(env.as_mut(), shape, seed, filler)
+    play(env.as_mut(), shape, seed, fillers, false)
+}
+
+/// Like [`fresh`], but every call of the episode runs on a thread of its own.
+fn fresh_hopping(
+    factory: &Factory,
+    shape: &Shape,
+    seed: u64,
+    fillers: Fillers,
+) -> Result<Vec<Frame>, Violation> {
+    let mut env = build(factory, 0)?;
+    play(env.as_mut(), shape, seed, fillers, true)
+}
+
+/// The buffer that an episode depends on when a NaN filler changes its outcome or length: the one
+/// whose NaN alone does it; `observation` when it takes both.
+fn buffer_read(
+    factory: &Factory,
+    shape: &Shape,
+    seed: u64,
+    reference: &[Frame],
+) -> Result<&'static str, Violation> {
+    let only_rewards = Fillers {
+        observation: FINITE_FILLER,
+        rewards: f32::NAN,
+    };
+    let frames = on_new_thread(|| fresh(factory, shape, seed, only_rewards))?;
+    Ok(match first_difference(reference, &frames) {
+        Some(_) => "rewards",
+        None => "observation",
+    })
 }
 
 /// What one seed must give in a fresh environment, on a thread of its own, and on this thread.
 fn check_seed(factory: &Factory, shape: &Shape, seed: u64) -> Result<Vec<Frame>, Violation> {
-    let reference = on_new_thread(|| fresh(factory, shape, seed, FINITE_FILLER))?;
-    let again = on_new_thread(|| fresh(factory, shape, seed, FINITE_FILLER))?;
+    let finite = Fillers::both(FINITE_FILLER);
+    let reference = on_new_thread(|| fresh(factory, shape, seed, finite))?;
+    let again = on_new_thread(|| fresh(factory, shape, seed, finite))?;
     not_repeated("in a fresh environment", &reference, &again)?;
     // A NaN that survives is found while playing; a difference in the bits is the same fault.
-    let other_filler = on_new_thread(|| fresh(factory, shape, seed, f32::NAN))?;
+    let nan = Fillers::both(f32::NAN);
+    let other_filler = on_new_thread(|| fresh(factory, shape, seed, nan))?;
     if let Some(difference) = first_difference(&reference, &other_filler) {
-        return Err(Violation::NotWritten {
-            what: difference.what,
-        });
+        let what = match difference.what {
+            "observation" | "rewards" => difference.what,
+            // An outcome or a length that follows the filler: some buffer was read.
+            _ => buffer_read(factory, shape, seed, &reference)?,
+        };
+        return Err(Violation::NotWritten { what });
     }
     // Twice, so that a thread-local that counts differs the second time even if it starts at 0.
     for _ in 0..2 {
-        let here = fresh(factory, shape, seed, FINITE_FILLER)?;
+        let here = fresh(factory, shape, seed, finite)?;
         not_repeated("on another thread", &reference, &here)?;
     }
+    // Every call of an episode on a thread of its own, as a batch may move its environments.
+    let hopping = fresh_hopping(factory, shape, seed, finite)?;
+    not_repeated("on another thread", &reference, &hopping)?;
     Ok(reference)
 }
 
@@ -147,7 +187,13 @@ pub fn check(factory: &Factory) -> Result<(), Violation> {
     let mut env = build(factory, 0)?;
     for round in 0..2 {
         for (seed, reference) in SEEDS.into_iter().zip(&references) {
-            let frames = play(env.as_mut(), &shape, seed, FINITE_FILLER)?;
+            let frames = play(
+                env.as_mut(),
+                &shape,
+                seed,
+                Fillers::both(FINITE_FILLER),
+                false,
+            )?;
             // The first episode of a fresh environment is what the reference was.
             if round > 0 || seed != SEEDS[0] {
                 not_repeated("after another episode", reference, &frames)?;
