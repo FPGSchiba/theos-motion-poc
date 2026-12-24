@@ -143,9 +143,9 @@ pub(crate) fn problems(
 /// when there is none.
 ///
 /// A pull request is checked from the base to the head of the event, with the head's branch
-/// name, and its title is compared with the commits. A push is checked from the tip before to the tip after, and a push that creates a branch
-/// passes with a note, because there is no earlier tip. Otherwise the range starts at the merge
-/// base with `origin/main`.
+/// name, and its title is compared with the commits. A push is checked from the tip before to the
+/// tip after, and a push that creates a branch passes with a note, because there is no earlier tip.
+/// Otherwise the range starts at the merge base with `origin/main`.
 ///
 /// # Errors
 ///

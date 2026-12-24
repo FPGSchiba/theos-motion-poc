@@ -275,11 +275,25 @@ fn breaking_problems(message: &Message, problems: &mut Vec<String>) {
     }
 }
 
+/// The lines of a footer value up to the first blank one.
+///
+/// A footer value runs on to the next footer. In a squash commit, whose body is the messages of the
+/// commits one after the other, the last footer of a commit so takes in the header of the next one,
+/// or the `---------` that GitHub writes before the co-authors.
+fn first_paragraph(value: &str) -> String {
+    value
+        .lines()
+        .take_while(|line| !line.trim().is_empty())
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 fn phase_problems(message: &Message, branch: &BranchKind, problems: &mut Vec<String>) {
     let wanted = phase_of(branch);
     let mut found = false;
     for (_, value) in message.footers.iter().filter(|(key, _)| key == "Phase") {
         found = true;
+        let value = first_paragraph(value);
         let value = value.trim();
         match (value.parse::<Phase>(), wanted) {
             (Err(_), _) => problems.push(format!(
@@ -303,7 +317,7 @@ fn phase_problems(message: &Message, branch: &BranchKind, problems: &mut Vec<Str
 
 fn refs_problems(message: &Message, known_acs: &BTreeSet<String>, problems: &mut Vec<String>) {
     for (_, value) in message.footers.iter().filter(|(key, _)| key == "Refs") {
-        for id in value.split(',').map(str::trim) {
+        for id in first_paragraph(value).split(',').map(str::trim) {
             let known = if known_acs.is_empty() {
                 is_ac_id(id)
             } else {
@@ -870,6 +884,66 @@ BREAKING CHANGE: it is renamed";
     fn scopes_and_types_are_the_lists_of_contributing() -> TestResult {
         assert_eq!(contributing_list("**Scopes:**")?, SCOPES);
         assert_eq!(contributing_list("**Types:**")?, TYPES);
+        Ok(())
+    }
+
+    /// The body GitHub gives a squash commit of two commits, whose first one ends with `footer`.
+    fn squashed(footer: &str) -> String {
+        format!(
+            "feat(xtask): x (#3)\n\n* feat(xtask): first\n\nWhy.\n\n{footer}\n\n\
+             * fix(xtask): second\n\nPhase: P00"
+        )
+    }
+
+    // AC: MP-00.6
+    #[test]
+    fn a_footer_of_a_squashed_commit_ends_before_the_next_commit() -> TestResult {
+        let acs = ["MP-00.1", "MP-00.2"];
+        for footer in ["Phase: P00", "Refs: MP-00.1", "Refs: MP-00.1,\n MP-00.2"] {
+            for text in [squashed(footer), squashed(footer).replace('\n', "\r\n")] {
+                assert_eq!(
+                    problems(&text, "main", &acs)?,
+                    Vec::<String>::new(),
+                    "{text:?}"
+                );
+            }
+        }
+        Ok(())
+    }
+
+    // AC: MP-00.6
+    #[test]
+    fn a_footer_before_the_co_author_line_of_github_ends_there() -> TestResult {
+        for footer in ["Refs: MP-00.1", "Phase: P00"] {
+            let text = format!(
+                "feat(xtask): x (#3)\n\n* feat(xtask): first\n\n{footer}\n\n---------\n\n\
+                 Co-authored-by: Claude <noreply@anthropic.com>"
+            );
+            assert_eq!(
+                problems(&text, "main", &["MP-00.1"])?,
+                Vec::<String>::new(),
+                "{footer}"
+            );
+        }
+        Ok(())
+    }
+
+    // AC: MP-00.6
+    #[test]
+    fn a_wrong_footer_of_a_squashed_commit_still_fails() -> TestResult {
+        let acs = ["MP-00.1"];
+        let malformed = problems(&squashed("Phase: P7"), "main", &acs)?;
+        assert_eq!(malformed.len(), 1, "{malformed:?}");
+        assert!(malformed[0].contains("`Phase: P7`"), "{malformed:?}");
+
+        // The right phase of the second commit does not hide the wrong one of the first.
+        let other = problems(&squashed("Phase: P01"), "phase/P00-x", &acs)?;
+        assert_eq!(other.len(), 1, "{other:?}");
+        assert!(other[0].contains("`Phase: P01`"), "{other:?}");
+
+        let continued = problems(&squashed("Refs: MP-00.1,\n MP-99.9"), "main", &acs)?;
+        assert_eq!(continued.len(), 1, "{continued:?}");
+        assert!(continued[0].contains("`MP-99.9`"), "{continued:?}");
         Ok(())
     }
 
