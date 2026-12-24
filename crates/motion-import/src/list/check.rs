@@ -124,6 +124,8 @@ fn text_problem(key: &'static str, text: &str) -> Option<Problem> {
             key,
             "has a line break or another control character".to_owned(),
         ))
+    } else if text.trim() != text {
+        Some((key, "has white space at its start or end".to_owned()))
     } else {
         None
     }
@@ -197,6 +199,8 @@ fn stem_problem(stem: &str) -> Option<String> {
         )
     } else if stem.eq_ignore_ascii_case("clips") {
         Some("the part of the file name before `.map.ron` cannot be `clips`, which `data/clips` holds".to_owned())
+    } else if stem.eq_ignore_ascii_case("LICENSES.md") {
+        Some("the part of the file name before `.map.ron` cannot be `LICENSES.md`, which `data/` holds".to_owned())
     } else if is_device_name(stem) {
         Some("a Windows device name cannot be a folder name".to_owned())
     } else {

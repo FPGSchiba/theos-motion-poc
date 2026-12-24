@@ -361,3 +361,21 @@ fn licences_are_not_judged_when_the_list_loads() {
     let text = one(&[("licence", "\"CC-BY-NC-4.0\"")]);
     assert!(ClipList::load(&text).is_ok());
 }
+
+#[test]
+fn white_space_at_the_start_or_end_of_a_text_is_refused() {
+    for key in ["title", "author", "url", "licence"] {
+        for value in ["\" x\"", "\"x \""] {
+            let (clip, found, _, _) = key_error(&one(&[(key, value)]));
+            assert_eq!((clip.as_deref(), found), (Some("walk"), key), "{value}");
+        }
+    }
+}
+
+#[test]
+fn a_map_whose_stem_is_the_licence_file_is_refused_in_any_case() {
+    for map in ["clips/LICENSES.md.map.ron", "clips/licenses.MD.map.ron"] {
+        let (_, key, _, _) = key_error(&one(&[("map", &format!("\"{map}\""))]));
+        assert_eq!(key, "map", "{map}");
+    }
+}

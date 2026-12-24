@@ -34,6 +34,23 @@ pub enum TableError {
     /// No table has all of the columns File, Source, URL, Licence, Fetched and SHA-256.
     #[error("the text has no table with the columns File, Source, URL, Licence, Fetched, SHA-256")]
     NoTable,
+    /// Two tables have all of the columns, so it is not clear which one is meant.
+    #[error(
+        "the text has two tables with the columns of the licence table; only one may have them"
+    )]
+    TwoTables,
+    /// A file is not a path of `[A-Za-z0-9._-]` parts joined by `/`.
+    #[error("`{file}` is not a path of letters, digits, `.`, `_` and `-` joined by `/`")]
+    BadFile {
+        /// The file as given.
+        file: String,
+    },
+    /// A cell has a line break.
+    #[error("the column {column} has a line break")]
+    LineBreak {
+        /// The column.
+        column: &'static str,
+    },
 }
 
 /// The text of `data/LICENSES.md`, with a table in it.
@@ -48,7 +65,7 @@ impl LicenceTable {
     /// # Errors
     /// [`TableError::NoTable`] when it has none.
     pub fn parse(text: &str) -> Result<Self, TableError> {
-        locate(text).ok_or(TableError::NoTable)?;
+        locate(text)?;
         Ok(Self {
             text: text.to_owned(),
         })
@@ -57,7 +74,8 @@ impl LicenceTable {
     /// The row of `file`, if the table has one.
     #[must_use]
     pub fn row(&self, file: &str) -> Option<Row> {
-        locate(&self.text)?
+        locate(&self.text)
+            .ok()?
             .rows
             .into_iter()
             .map(|(_, row)| row)
@@ -66,21 +84,23 @@ impl LicenceTable {
 
     /// The table with `row` added after the last row, or in the place of the row of the same file.
     /// Every other byte stays.
-    #[must_use]
-    pub fn with(&self, row: &Row) -> Self {
-        let Some(found) = locate(&self.text) else {
-            return self.clone();
-        };
+    ///
+    /// # Errors
+    /// A [`TableError`] when the text has no table any more, the file is not a clean path or a cell
+    /// has a line break.
+    pub fn with(&self, row: &Row) -> Result<Self, TableError> {
+        check_row(row)?;
+        let found = locate(&self.text)?;
         let line = found.format(row);
         let text = match found.rows.iter().find(|(_, old)| old.file == row.file) {
-            Some((_, old)) if old == row => return self.clone(),
+            Some((_, old)) if old == row => return Ok(self.clone()),
             Some((range, _)) => splice(&self.text, range.clone(), &line),
             None => {
                 let at = found.insert_at;
                 splice(&self.text, at..at, &format!("{}{line}", found.eol))
             }
         };
-        Self { text }
+        Ok(Self { text })
     }
 
     /// The whole text of the file.
@@ -137,9 +157,60 @@ impl Located {
     }
 }
 
-/// `text` as the text of a cell: `|` escaped, line breaks as spaces.
-fn escape(text: &str) -> String {
-    text.replace(['\r', '\n'], " ").replace('|', "\\|")
+/// `value` as the text of a cell that reads back as `value`: `\` and `|` escaped, and when
+/// that is not enough (`*x*`, `<b>`, `&amp;` …) every ASCII punctuation character escaped.
+fn escape(value: &str) -> String {
+    let light = value.replace('\\', "\\\\").replace('|', "\\|");
+    if reads_back(&light, value) {
+        return light;
+    }
+    let mut heavy = String::new();
+    for c in value.chars() {
+        if c.is_ascii_punctuation() {
+            heavy.push('\\');
+        }
+        heavy.push(c);
+    }
+    heavy
+}
+
+/// Whether a cell written as `written` is read as `value`.
+fn reads_back(written: &str, value: &str) -> bool {
+    let text = format!("| A |\n|---|\n| {written} |\n");
+    raw_tables(&text)
+        .first()
+        .and_then(|table| table.rows.first())
+        .is_some_and(|(_, cells)| {
+            cells
+                .first()
+                .is_some_and(|cell| cell.trim() == value.trim())
+        })
+}
+
+/// The refusals of [`LicenceTable::with`] that need no table.
+fn check_row(row: &Row) -> Result<(), TableError> {
+    let clean = |part: &str| {
+        !matches!(part, "" | "." | "..")
+            && part
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))
+    };
+    if !row.file.split('/').all(clean) {
+        return Err(TableError::BadFile {
+            file: row.file.clone(),
+        });
+    }
+    let cells = [
+        (COLUMNS[1], &row.source),
+        (COLUMNS[2], &row.url),
+        (COLUMNS[3], &row.licence),
+        (COLUMNS[4], &row.fetched),
+        (COLUMNS[5], &row.sha256),
+    ];
+    match cells.iter().find(|(_, text)| text.contains(['\r', '\n'])) {
+        Some((column, _)) => Err(TableError::LineBreak { column }),
+        None => Ok(()),
+    }
 }
 
 /// A table as the parser sees it.
@@ -149,45 +220,67 @@ struct Raw {
     rows: Vec<(Range<usize>, Vec<String>)>,
 }
 
-/// The first table that has every column.
-fn locate(text: &str) -> Option<Located> {
-    raw_tables(text).into_iter().find_map(|raw| {
-        let position = |name: &str| {
-            raw.header
-                .iter()
-                .position(|cell| cell.trim().eq_ignore_ascii_case(name))
-        };
-        let at: Vec<usize> = COLUMNS.iter().filter_map(|name| position(name)).collect();
-        let [file, source, url, licence, fetched, sha256] = at[..] else {
-            return None;
-        };
-        let rows = raw
-            .rows
-            .iter()
-            .map(|(range, cells)| {
-                let cell = |index: usize| cells.get(index).map_or("", |c| c.trim()).to_owned();
-                let row = Row {
-                    file: cell(file),
-                    source: cell(source),
-                    url: cell(url),
-                    licence: cell(licence),
-                    fetched: cell(fetched),
-                    sha256: cell(sha256),
-                };
-                (range.clone(), row)
-            })
-            .collect();
-        let eol = if text[raw.range.clone()].contains("\r\n") {
-            "\r\n"
-        } else {
-            "\n"
-        };
-        Some(Located {
-            header: raw.header,
-            rows,
-            insert_at: raw.range.end,
-            eol,
+/// The table that has every column, in the text.
+fn locate(text: &str) -> Result<Located, TableError> {
+    let mut found = raw_tables(text)
+        .into_iter()
+        .filter(|raw| starts_lines(text, raw))
+        .filter_map(|raw| located(text, raw));
+    let first = found.next().ok_or(TableError::NoTable)?;
+    if found.next().is_some() {
+        return Err(TableError::TwoTables);
+    }
+    Ok(first)
+}
+
+/// Whether the table and its rows start at the start of a line, which they do not inside a quote
+/// or a list (an indented table is taken for one too).
+fn starts_lines(text: &str, raw: &Raw) -> bool {
+    std::iter::once(&raw.range)
+        .chain(raw.rows.iter().map(|(range, _)| range))
+        .all(|range| {
+            let before = &text[..range.start];
+            before.rsplit('\n').next().is_some_and(str::is_empty)
         })
+}
+
+/// `raw` as the licence table, if it has every column.
+fn located(text: &str, raw: Raw) -> Option<Located> {
+    let position = |name: &str| {
+        raw.header
+            .iter()
+            .position(|cell| cell.trim().eq_ignore_ascii_case(name))
+    };
+    let at: Vec<usize> = COLUMNS.iter().filter_map(|name| position(name)).collect();
+    let [file, source, url, licence, fetched, sha256] = at[..] else {
+        return None;
+    };
+    let rows = raw
+        .rows
+        .iter()
+        .map(|(range, cells)| {
+            let cell = |index: usize| cells.get(index).map_or("", |c| c.trim()).to_owned();
+            let row = Row {
+                file: cell(file),
+                source: cell(source),
+                url: cell(url),
+                licence: cell(licence),
+                fetched: cell(fetched),
+                sha256: cell(sha256),
+            };
+            (range.clone(), row)
+        })
+        .collect();
+    let eol = if text[raw.range.clone()].contains("\r\n") {
+        "\r\n"
+    } else {
+        "\n"
+    };
+    Some(Located {
+        header: raw.header,
+        rows,
+        insert_at: raw.range.end,
+        eol,
     })
 }
 
@@ -249,206 +342,4 @@ fn trim_end(text: &str, range: Range<usize>) -> Range<usize> {
 }
 
 #[cfg(test)]
-mod tests {
-    use xtask::checks::data_licences::{DataFile, check};
-
-    use super::*;
-
-    const HASH: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
-
-    /// The committed file when it holds no clip yet.
-    const EMPTY: &str = "# Motion data licences\n\nOne entry per file in `data/` (umbrella G8). \
-Written by `motion fetch-clips`; checked by\n`cargo xtask data-licences`.\n\n\
-| File | Source | URL | Licence | Fetched | SHA-256 |\n|---|---|---|---|---|---|\n";
-
-    fn row(file: &str, source: &str, hash: &str) -> Row {
-        Row {
-            file: file.to_owned(),
-            source: source.to_owned(),
-            url: "https://example.org/a.zip".to_owned(),
-            licence: "CC-BY-3.0".to_owned(),
-            fetched: "2026-12-24".to_owned(),
-            sha256: hash.to_owned(),
-        }
-    }
-
-    fn line_of(row: &Row) -> String {
-        format!(
-            "| `{}` | {} | {} | {} | {} | {} |\n",
-            row.file, row.source, row.url, row.licence, row.fetched, row.sha256
-        )
-    }
-
-    fn table(text: &str) -> LicenceTable {
-        LicenceTable::parse(text).expect("has a table")
-    }
-
-    fn passes(text: &str, files: &[(&str, &str)]) {
-        let files: Vec<DataFile> = files
-            .iter()
-            .map(|(path, sha256)| DataFile {
-                path: (*path).to_owned(),
-                sha256: (*sha256).to_owned(),
-            })
-            .collect();
-        let verdict = check(&[], text, &files);
-        assert!(verdict.passed(), "{:?}\n{text}", verdict.findings);
-    }
-
-    // AC: MP-03.4
-    #[test]
-    fn a_row_is_added_to_the_empty_committed_table_and_the_check_accepts_it() {
-        let new = row("accad-male2/Male2_B3_Walk.bvh", "ACCAD, Male2 walk", HASH);
-        let result = table(EMPTY).with(&new);
-        assert_eq!(result.text(), format!("{EMPTY}{}", line_of(&new)));
-        assert_eq!(result.row("accad-male2/Male2_B3_Walk.bvh"), Some(new));
-        passes(result.text(), &[("accad-male2/Male2_B3_Walk.bvh", HASH)]);
-        passes(result.text(), &[]);
-    }
-
-    // AC: MP-03.4
-    #[test]
-    fn a_new_row_follows_the_last_one_and_a_changed_row_replaces_its_own_bytes() {
-        let (a, b) = (row("s/a.bvh", "A", HASH), row("s/b.bvh", "B", HASH));
-        let two = table(EMPTY).with(&a).with(&b);
-        assert_eq!(two.text(), format!("{EMPTY}{}{}", line_of(&a), line_of(&b)));
-        let changed = row("s/a.bvh", "A, retargeted", &"f".repeat(64));
-        let result = two.with(&changed);
-        assert_eq!(
-            result.text(),
-            format!("{EMPTY}{}{}", line_of(&changed), line_of(&b))
-        );
-        assert_eq!(result.row("s/b.bvh"), Some(b));
-        assert_eq!(result.row("s/none.bvh"), None);
-    }
-
-    // AC: MP-03.4
-    #[test]
-    fn the_same_row_gives_the_same_text() {
-        let a = row("s/a.bvh", "A", HASH);
-        let once = table(EMPTY).with(&a);
-        assert_eq!(once.with(&a), once);
-        let odd = format!(
-            "{EMPTY}|  `s/a.bvh`  |A|https://example.org/a.zip| CC-BY-3.0 |2026-12-24|{HASH}|\n"
-        );
-        let odd = table(&odd);
-        assert_eq!(odd.with(&a).text(), odd.text());
-    }
-
-    // AC: MP-03.4
-    #[test]
-    fn a_bar_in_a_text_is_escaped_and_read_back() {
-        let a = row("s/a.bvh", "A | B, the walk", HASH);
-        let result = table(EMPTY).with(&a);
-        assert!(
-            result.text().contains("A \\| B, the walk"),
-            "{}",
-            result.text()
-        );
-        assert_eq!(result.row("s/a.bvh"), Some(a));
-        passes(result.text(), &[("s/a.bvh", HASH)]);
-    }
-
-    // AC: MP-03.4
-    #[test]
-    fn a_table_without_a_final_newline_gets_a_row_and_stays_without_one() {
-        let bare = EMPTY.trim_end();
-        let a = row("s/a.bvh", "A", HASH);
-        let result = table(bare).with(&a);
-        assert_eq!(result.text(), format!("{bare}\n{}", line_of(&a).trim_end()));
-        let b = row("s/b.bvh", "B", HASH);
-        let more = result.with(&b);
-        assert_eq!(
-            more.text(),
-            format!("{bare}\n{}{}", line_of(&a), line_of(&b).trim_end())
-        );
-        passes(more.text(), &[]);
-    }
-
-    // AC: MP-03.4
-    #[test]
-    fn a_hand_edited_row_stays_as_it_is_whatever_the_column_order() {
-        let text = "# Licences\n\n| SHA-256   |  File |Source|URL|Licence | Fetched |\n|--|--|--|--|--|--|\n\
-| 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef |   `x/hand.bvh`|Me|https://me.org|CC0-1.0|2026-01-01|\n";
-        let a = row("s/a.bvh", "A", HASH);
-        let result = table(text).with(&a);
-        assert!(result.text().starts_with(text), "{}", result.text());
-        let added = &result.text()[text.len()..];
-        assert_eq!(
-            added,
-            format!(
-                "| {HASH} | `s/a.bvh` | A | https://example.org/a.zip | CC-BY-3.0 | 2026-12-24 |\n"
-            )
-        );
-        assert_eq!(
-            result.row("x/hand.bvh").map(|r| r.sha256),
-            Some(HASH.to_owned())
-        );
-        assert_eq!(result.row("s/a.bvh"), Some(a));
-        passes(result.text(), &[]);
-    }
-
-    // AC: MP-03.4
-    #[test]
-    fn text_before_and_after_the_table_stays() {
-        let a = row("s/a.bvh", "A", HASH);
-        let text = format!("{EMPTY}{}\nNotes after the table.\n\n- one\n", line_of(&a));
-        let b = row("s/b.bvh", "B", HASH);
-        let result = table(&text).with(&b);
-        let expected = format!(
-            "{EMPTY}{}{}\nNotes after the table.\n\n- one\n",
-            line_of(&a),
-            line_of(&b)
-        );
-        assert_eq!(result.text(), expected);
-        let changed = result.with(&row("s/a.bvh", "A2", HASH));
-        assert!(
-            changed
-                .text()
-                .ends_with("\nNotes after the table.\n\n- one\n")
-        );
-        assert!(
-            changed
-                .text()
-                .starts_with("# Motion data licences\n\nOne entry")
-        );
-    }
-
-    // AC: MP-03.4
-    #[test]
-    fn crlf_files_get_crlf() {
-        let crlf = EMPTY.replace('\n', "\r\n");
-        let a = row("s/a.bvh", "A", HASH);
-        let result = table(&crlf).with(&a);
-        assert_eq!(
-            result.text(),
-            format!("{crlf}{}", line_of(&a).replace('\n', "\r\n"))
-        );
-        assert_eq!(result.row("s/a.bvh"), Some(a));
-    }
-
-    // AC: MP-03.4
-    #[test]
-    fn a_text_without_the_table_is_an_error() {
-        for text in [
-            "",
-            "# Licences\n\nNo table here.\n",
-            "| File | SHA-256 |\n|---|---|\n| a | b |\n",
-        ] {
-            assert_eq!(
-                LicenceTable::parse(text),
-                Err(TableError::NoTable),
-                "{text:?}"
-            );
-        }
-    }
-
-    // AC: MP-03.4
-    #[test]
-    fn the_table_is_found_by_its_header_even_after_another_table() {
-        let other = "| A | B |\n|---|---|\n| 1 | 2 |\n\n";
-        let a = row("s/a.bvh", "A", HASH);
-        let result = table(&format!("{other}{EMPTY}")).with(&a);
-        assert_eq!(result.text(), format!("{other}{EMPTY}{}", line_of(&a)));
-    }
-}
+mod tests;

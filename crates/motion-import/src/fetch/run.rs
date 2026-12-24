@@ -154,7 +154,13 @@ impl Run<'_> {
         let clip_path = below(&self.paths.data, &clip_row.file);
         let new_table = [bvh_row, clip_row]
             .into_iter()
-            .fold(table, |table, row| table.with(&with_old_date(&table, row)));
+            .try_fold(table, |table, row| table.with(&with_old_date(&table, row)));
+        let new_table = new_table.map_err(|source| {
+            ClipFailure::Table(Box::new(FetchError::Table {
+                path: self.table_path(),
+                source,
+            }))
+        })?;
         let written = replace_all(&[
             Target {
                 path: &bvh_path,
