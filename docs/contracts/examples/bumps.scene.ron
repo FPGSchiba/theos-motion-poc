@@ -1,0 +1,40 @@
+// A synthetic scene for the contract's tests and pages: the example doll on bumpy ground, starting
+// in the pose of a clip, with a second clip, one shove and a helper. The clips are not in the
+// repository: a scene does not open them.
+(
+    format: "scene",
+    version: 1,
+    name: "bumps",
+    body: "docs/contracts/examples/doll.body.ron",
+    ground: Bumpy(
+        friction: 0.8,
+        height: 0.05,
+        cell: 0.25,
+        size: 8.0,
+        seed: 7,
+    ),
+    start: (
+        position: (0.5, -1.0),
+        yaw: 1.5708,
+        pose: Clip,
+    ),
+    clips: [
+        (file: "walk.clip.json", start_step: 0, from: 0.4),
+        (file: "punch.clip.json", start_step: 240),
+    ],
+    shoves: [
+        (part: "chest", start_step: 120, steps: 6, force: (0.0, 0.0, 300.0)),
+    ],
+    helper: (
+        hip_height: 0.9,
+        stiffness: 400.0,
+        damping: 40.0,
+        upright_stiffness: 200.0,
+        upright_damping: 20.0,
+        max_up_force: 300.0,
+        max_side_force: 100.0,
+        max_upright_torque: 80.0,
+    ),
+    seed: 1,
+    steps: 600,
+)

@@ -1,0 +1,37 @@
+{
+  "format": "strikes",
+  "version": 1,
+  "episode": "punch.episode.msgpack",
+  "detection": {
+    "min_speed": 2.0,
+    "min_gap": 10,
+    "window": 6
+  },
+  "attempts": [
+    { "part": "hand", "first_step": 20, "last_step": 50 },
+    { "part": "hand", "first_step": 80, "last_step": 110 },
+    { "part": "hand", "first_step": 140, "last_step": 170 }
+  ],
+  "strikes": [
+    {
+      "attempt": 0,
+      "part": "hand",
+      "step": 34,
+      "velocity": [0.0, 0.25, 4.5],
+      "relative_velocity": [0.0, 0.25, 4.0],
+      "momentum_change": [0.0, 0.5, 6.0],
+      "direction": [0.0, 0.0, 1.0],
+      "helper_share": 0.125
+    },
+    {
+      "attempt": 2,
+      "part": "hand",
+      "step": 154,
+      "velocity": [0.5, 0.0, 3.5],
+      "relative_velocity": [0.5, 0.0, 3.0],
+      "momentum_change": [0.5, 0.0, 4.5],
+      "direction": [0.0, 0.0, 1.0],
+      "helper_share": 0.0
+    }
+  ]
+}

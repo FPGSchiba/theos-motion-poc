@@ -13,7 +13,7 @@ carried over by hand.
 | Command | What it does |
 |---|---|
 | `gate [--only <checks>] [--skip <checks>]` | runs every check that needs no pull request, in order, and prints one table; the CI jobs run it too |
-| `fmt`, `clippy`, `test`, `docs`, `deny`, `lints`, `commit-msg`, `data-licences`, `ac-trace`, `python` | one check of the gate on its own; `ac-trace --phase PNN` names the phase |
+| `fmt`, `clippy`, `test`, `docs`, `deny`, `lints`, `commit-msg`, `data-licences`, `results`, `ac-trace`, `python` | one check of the gate on its own; `ac-trace --phase PNN` names the phase; `results-check` is another name of `results` |
 | `tools` | checks the installed tools against `gate/tools.toml`; `--install` installs cargo-nextest and cargo-deny and says how to get uv |
 | `pr` | `pr-title` and `pr-body` for the pull request of a CI run; on their own they take `--title` and `--body-file` |
 | `approval` | the check of the label `approved`; only in CI |

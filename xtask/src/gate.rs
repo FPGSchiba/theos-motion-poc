@@ -15,7 +15,7 @@ use std::path::Path;
 
 use crate::checks::cargo_cmds::Packages;
 use crate::checks::{
-    ac_trace, cargo_cmds, commit_msg, data_licences, lints, pr_body, pr_title, python,
+    ac_trace, cargo_cmds, commit_msg, data_licences, lints, pr_body, pr_title, python, results,
 };
 use crate::ci::CiEvent;
 use crate::scope::{self, RunScope};
@@ -81,11 +81,11 @@ pub struct Outcome {
 /// no check was skipped as docs-only if the scope gives a reason.
 ///
 /// The scope is decided once ([`scope::for_run`]): when the change touches only paths no check
-/// reads, every selected check but `commit-msg` and `data-licences` is not needed and is not run;
-/// when it touches no Python, `python` is not. A check that fails does not stop the others, and a
-/// check that cannot run is a failing verdict that carries the error. Only a failing `tools` check
-/// stops the gate, as the module documentation says: the checks after it are not run, and its
-/// verdict notes which.
+/// reads, every selected check but `commit-msg`, `data-licences` and `results` is not needed and is
+/// not run; when it touches no Python, `python` is not. A check that fails does not stop the
+/// others, and a check that cannot run is a failing verdict that carries the error. Only a failing
+/// `tools` check stops the gate, as the module documentation says: the checks after it are not
+/// run, and its verdict notes which.
 ///
 /// # Errors
 ///
@@ -157,6 +157,7 @@ fn run_pr_check(
         | Check::Python
         | Check::CommitMsg
         | Check::DataLicences
+        | Check::Results
         | Check::Approval
         | Check::Github => Err(Error::Missing {
             what: format!(
@@ -234,6 +235,7 @@ fn run_check(
         Check::CommitMsg => commit_msg::run(root, ci, out),
         Check::Python => python::run(root),
         Check::DataLicences => data_licences::run(root),
+        Check::Results => results::run(root),
         Check::PrTitle | Check::PrBody | Check::Approval | Check::Github => Err(Error::Missing {
             what: format!(
                 "a way to run the `{}` check in the gate: it needs a pull request or GitHub",
@@ -327,6 +329,7 @@ mod tests {
         Python => Gate,
         CommitMsg => Gate,
         DataLicences => Gate,
+        Results => Gate,
         PrTitle => PrOnly,
         PrBody => PrOnly,
         Approval => PrOnly,
@@ -693,7 +696,8 @@ mod tests {
 
     // AC: MP-00.3
     #[test]
-    fn docs_only_runs_commit_msg_and_marks_the_rest_not_needed() -> TestResult {
+    fn docs_only_runs_the_checks_that_read_non_code_paths_and_marks_the_rest_not_needed()
+    -> TestResult {
         let mut ran = Vec::new();
         let mut out = Vec::new();
         let outcome = run_scoped(
@@ -705,14 +709,17 @@ mod tests {
             },
             &mut out,
         )?;
-        assert_eq!(ran, [Check::CommitMsg, Check::DataLicences]);
+        assert_eq!(ran, [Check::CommitMsg, Check::DataLicences, Check::Results]);
         assert_eq!(outcome.every_because, None);
         let verdicts = outcome.verdicts;
         assert_eq!(checks_of(&verdicts), GATE_ORDER);
         for verdict in &verdicts {
             assert_eq!(
                 verdict.is_not_needed(),
-                !matches!(verdict.check, Check::CommitMsg | Check::DataLicences),
+                !matches!(
+                    verdict.check,
+                    Check::CommitMsg | Check::DataLicences | Check::Results
+                ),
                 "{}",
                 verdict.check.name()
             );

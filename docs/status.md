@@ -7,7 +7,7 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
 | Phase | Name | Wave | State | Spec PR | Build PR |
 |---|---|---|---|---|---|
 | P00 | Foundation and gate | 0 | done | #2 | #3 |
-| P01 | Contracts | 0 | spec-pr | #6 | |
+| P01 | Contracts | 0 | pr-open | #6 | #7 |
 | P02 | Doll and world | 1 | todo | | |
 | P03 | Clip pipeline | 1 | todo | | |
 | P04 | Recorder and viewer | 1 | todo | | |
@@ -24,7 +24,7 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
 
 | Phase | Worktree | Branch | Owns | Uses |
 |---|---|---|---|---|
-| P01 (refinement) | `.worktrees/P01-contracts-spec` | `spec/P01-contracts` | `docs/specs/phases/P01-contracts.md`, `docs/decisions/0006-*` | – |
+| P01 (build) | `.worktrees/P01-contracts` | `phase/P01-contracts` | `crates/motion-formats/**`, `docs/contracts/**`, `docs/plans/P01-contracts.md`, `xtask/**`, `gate/**`, `docs/gate.md`, `.github/actions/**` | – |
 
 ## Result questions
 
@@ -61,6 +61,5 @@ pass  github
 - P05: by MP-00.7 a PR that changes only Rust does not run pytest, so a break in the bridge would show
   only on `main`. The same holds for P05 and P06 when a PR changes only configs, fixtures or layout
   JSON. Recommendation: settle it in P05's spec (P00 phase spec §8).
-- P01: the check `results` must also run for docs-only changes, because `docs/results/` is a non-code
-  path. The compiler asks for the decision in `runs_for_docs` of `xtask/src/scope.rs`; the
-  table "When a check is not needed" in `docs/gate.md` §1 needs the same change.
+- P01: the gate has not run in full on a Windows machine; the `windows` job of `platforms` stands in.
+  To run it on the branch of #7: `cargo xtask gate`.

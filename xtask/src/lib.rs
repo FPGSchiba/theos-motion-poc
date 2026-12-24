@@ -31,7 +31,7 @@
 //!   `commit-msg` check, [`checks::pr_title`] the `pr-title` check, [`checks::pr_body`] the
 //!   `pr-body` check, [`checks::ac_trace`] the `ac-trace` check, [`checks::lints`] the `lints`
 //!   check, [`checks::python`] the `python` check, [`checks::data_licences`] the `data-licences`
-//!   check and [`checks::approval`] the `approval` check.
+//!   check, [`checks::results`] the `results` check and [`checks::approval`] the `approval` check.
 //! - [`umbrella`]: the umbrella spec's phases and acceptance criteria, which `ac-trace` and
 //!   `commit-msg` read their ids from.
 //! - [`tools`]: the pinned tools (`gate/tools.toml`) and the `tools` check.
@@ -40,8 +40,8 @@
 //! - [`code_paths`]: the paths no check reads and the ones the `python` check reads
 //!   (`gate/code-paths.toml`).
 //! - [`scope`]: whether a run needs every check, the gate's own checks for a change to gate
-//!   documents or, for a change that touches no code, only `commit-msg` and `data-licences`, and
-//!   whether it needs the `python` check.
+//!   documents or, for a change that touches no code, only `commit-msg`, `data-licences`
+//!   and `results`, and whether it needs the `python` check.
 //! - [`needs`]: `cargo xtask needs`, whether a run needs any of some checks, which CI asks
 //!   before it installs what they need.
 //! - [`github_output`]: the step output file of GitHub Actions that `needs` writes its answer

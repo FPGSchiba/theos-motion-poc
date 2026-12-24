@@ -21,7 +21,7 @@ use xtask::branch::Phase;
 use xtask::checks::{
     ac_trace, approval,
     cargo_cmds::{self, Packages},
-    commit_msg, data_licences, lints, pr_body, pr_title, python,
+    commit_msg, data_licences, lints, pr_body, pr_title, python, results,
 };
 use xtask::gate;
 use xtask::git::Git;
@@ -97,6 +97,10 @@ enum Command {
     /// Check `data/`: no motion data is tracked by git, and every file in `data/` has an entry in
     /// `data/LICENSES.md` with its SHA-256.
     DataLicences,
+    /// Check `docs/results/`: every `*.json` in it, at any depth, is a valid results file
+    /// (`docs/contracts/results.md`), and nothing else is there but `.gitkeep` and `answer.md`.
+    #[command(visible_alias = "results-check")]
+    Results,
     /// Say whether a run needs any of the checks: `true` or `false`.
     ///
     /// Decides as `gate` does (`docs/gate.md` §1, pull requests that change no code), so CI can
@@ -157,15 +161,15 @@ enum Command {
     /// Run every check that needs no pull request, in order, and print one verdict table.
     ///
     /// Runs `tools`, `fmt`, `lints`, `commit-msg`, `clippy`, `docs`, `deny`, `test`, `ac-trace`,
-    /// `python` and `data-licences` with the same code as their subcommands (the CI jobs run this
-    /// command too), and goes on after a check fails. It leaves out `pr-title`, `pr-body` and
-    /// `approval`. When a tool is not the pinned version, nothing but `tools` runs, because
-    /// versions decide verdicts. Exit code 1 when any check failed.
+    /// `python`, `data-licences` and `results` with the same code as their subcommands (the CI
+    /// jobs run this command too), and goes on after a check fails. It leaves out `pr-title`,
+    /// `pr-body` and `approval`. When a tool is not the pinned version, nothing but `tools` runs,
+    /// because versions decide verdicts. Exit code 1 when any check failed.
     ///
     /// `--only` and `--skip` choose checks (`tools` is always the first check); when a pull
     /// request or the working tree changes only paths no check reads, every selected check but
-    /// `commit-msg` and `data-licences` is reported as not needed, except on a `phase/` branch
-    /// (`docs/gate.md` §1).
+    /// `commit-msg`, `data-licences` and `results` is reported as not needed, except on a `phase/`
+    /// branch (`docs/gate.md` §1).
     /// `python` is not needed on any branch when no Python file and no Python project file
     /// changed.
     Gate {
@@ -294,6 +298,7 @@ fn run(cli: &Cli) -> anyhow::Result<bool> {
         Command::AcTrace { phase } => ac_trace::run_phase(&root, *phase, &shared, &mut out)?,
         Command::Python => python::run(&root)?,
         Command::DataLicences => data_licences::run(&root)?,
+        Command::Results => results::run(&root)?,
         Command::Needs { checks } => {
             return Ok(needs::run(&root, ci.as_ref(), checks, &mut out)?);
         }

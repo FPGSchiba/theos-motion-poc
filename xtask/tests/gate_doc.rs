@@ -66,8 +66,7 @@ fn the_table_of_checks_lists_every_check_once() -> TestResult {
     let table = table(&["Check", "Job", "What it runs"])?;
     let documented = sorted(table.rows.iter().filter_map(|row| row.first()).cloned());
     let built = GATE_ORDER.iter().chain(&PR_ONLY).map(|check| check.name());
-    // P01 builds `results`.
-    let expected = sorted(built.chain(["results"]).map(str::to_owned));
+    let expected = sorted(built.map(str::to_owned));
     assert_eq!(documented, expected);
     Ok(())
 }

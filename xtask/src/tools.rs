@@ -80,6 +80,7 @@ pub fn needed_by(check: Check) -> &'static [Tool] {
         | Check::AcTrace
         | Check::CommitMsg
         | Check::DataLicences
+        | Check::Results
         | Check::PrTitle
         | Check::PrBody
         | Check::Approval

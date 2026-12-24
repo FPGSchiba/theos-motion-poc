@@ -1,0 +1,91 @@
+// A synthetic doll for the contract's tests and pages. It is not a real character: the parts are
+// invented, simple shapes. The doll lies in its rest pose: its lowest point, the bottom of the pelvis, is on y = 0.
+(
+    format: "body",
+    version: 1,
+    name: "doll",
+    parts: [
+        (
+            name: "pelvis",
+            shape: Box(half_extents: (0.15, 0.1, 0.1)),
+            mass: 10.0,
+            position: (0.0, 0.1, 0.0),
+            friction: 0.8,
+            roles: [Pelvis],
+        ),
+        (
+            name: "chest",
+            shape: Capsule(axis: Y, half_length: 0.15, radius: 0.12),
+            mass: 20.0,
+            position: (0.0, 0.47, 0.0),
+            friction: 0.8,
+            roles: [Chest],
+        ),
+        (
+            name: "head",
+            shape: Ball(radius: 0.1),
+            mass: 4.0,
+            position: (0.0, 0.84, 0.0),
+            friction: 0.8,
+            roles: [Head],
+        ),
+        (
+            name: "arm",
+            shape: Capsule(axis: X, half_length: 0.2, radius: 0.05),
+            mass: 3.0,
+            position: (0.45, 0.6, 0.0),
+            friction: 0.6,
+        ),
+        (
+            name: "hand",
+            shape: Ball(radius: 0.06),
+            mass: 0.5,
+            position: (0.71, 0.6, 0.0),
+            friction: 0.6,
+            roles: [Striker],
+        ),
+    ],
+    no_contact: [("head", "arm")],
+    joints: [
+        (
+            name: "spine",
+            parent: "pelvis",
+            child: "chest",
+            anchor: (0.0, 0.2, 0.0),
+            axes: [
+                (axis: X, limits: (min: -0.5, max: 0.5), motor: (stiffness: 300.0, damping: 30.0, max_torque: 150.0)),
+                (axis: Y, limits: (min: -0.6, max: 0.6), motor: (stiffness: 300.0, damping: 30.0, max_torque: 150.0)),
+                (axis: Z, limits: (min: -0.4, max: 0.4), motor: (stiffness: 300.0, damping: 30.0, max_torque: 150.0)),
+            ],
+        ),
+        (
+            name: "neck",
+            parent: "chest",
+            child: "head",
+            anchor: (0.0, 0.74, 0.0),
+            axes: [
+                (axis: X, limits: (min: -0.7, max: 0.7), motor: (stiffness: 60.0, damping: 6.0, max_torque: 30.0)),
+            ],
+        ),
+        (
+            name: "shoulder",
+            parent: "chest",
+            child: "arm",
+            anchor: (0.25, 0.6, 0.0),
+            frame: (0.0, 0.0, 0.70710677, 0.70710677),
+            axes: [
+                (axis: X, limits: (min: -1.5, max: 1.5), motor: (stiffness: 100.0, damping: 10.0, max_torque: 60.0)),
+                (axis: Z, limits: (min: -1.0, max: 1.0), motor: (stiffness: 100.0, damping: 10.0, max_torque: 60.0)),
+            ],
+        ),
+        (
+            name: "wrist",
+            parent: "arm",
+            child: "hand",
+            anchor: (0.65, 0.6, 0.0),
+            axes: [
+                (axis: Y, limits: (min: -3.1415927, max: 3.1415927), motor: (stiffness: 20.0, damping: 2.0, max_torque: 10.0)),
+            ],
+        ),
+    ],
+)

@@ -1,0 +1,33 @@
+{
+  "format": "layout",
+  "version": 1,
+  "name": "reach",
+  "layout_version": 1,
+  "observations": [
+    {
+      "name": "hand_to_target",
+      "size": 3,
+      "unit": "m",
+      "components": ["x", "y", "z"],
+      "description": "Synthetic example: the vector from the right hand to the target, in the world frame."
+    },
+    {
+      "name": "time_left",
+      "size": 1,
+      "unit": "s",
+      "components": ["time"],
+      "description": "Synthetic example: the time until the episode ends."
+    }
+  ],
+  "actions": [
+    {
+      "name": "shoulder_offset",
+      "size": 2,
+      "unit": "rad",
+      "components": ["swing", "twist"],
+      "low": [-0.5, -0.25],
+      "high": [0.5, 0.25],
+      "description": "Synthetic example: an offset from the clip's angle of the right shoulder, after scaling."
+    }
+  ]
+}

@@ -19,6 +19,7 @@ non_code = [
 always_code = [
     "docs/specs/00-umbrella.md",
     "docs/gate.md",
+    "docs/contracts/**",
     "CLAUDE.md",
     ".claude/skills/motion-phase/SKILL.md",
     "**/Cargo.toml",

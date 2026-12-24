@@ -26,7 +26,7 @@ reports "not needed" with the reason and counts as passed, so a required check i
 | `ac-trace` | `gate` | every AC of the PR's phase has at least one test tagged `AC: <id>`, Rust or Python; no tag names an unknown AC |
 | `commit-msg` | `gate` | every commit of the PR is a Conventional Commit (`CONTRIBUTING.md` §2); the PR title has a `!` exactly when a commit has a `BREAKING CHANGE:` footer |
 | `data-licences` | `gate` | no motion data is tracked by git; every file in `data/` has a matching entry in `data/LICENSES.md` |
-| `results` | `gate` | every file in `docs/results/` validates against the results contract (from P01 on) |
+| `results` | `gate` | every `*.json` in `docs/results/` validates against the results contract (`docs/contracts/results.md`), and nothing else is there but `.gitkeep` and the generated `answer.md` |
 | `test` | `test` | `cargo nextest run --workspace --locked`, then `cargo test --doc --workspace --locked` |
 | `python` | `python` | through `uv`: `ruff format --check`, `ruff check`, `pytest`; no `noqa`, `skip` or `xfail` without a reason |
 | `pr-body` | `pr` | the PR description has every section of the template, filled |
@@ -41,13 +41,14 @@ always run.
 
 | Change | Runs |
 |---|---|
-| Only non-code paths, without the gate documents of the next row: `docs/**`, `reference/**`, `README.md`, `.claude/**` | `commit-msg`, `data-licences` |
-| Those and gate documents: `docs/specs/00-umbrella.md`, `docs/gate.md`, `CLAUDE.md`, `.claude/skills/motion-phase/SKILL.md` | `tools`, `commit-msg`, `data-licences`, `lints`, `ac-trace`, and `test` for xtask only |
+| Only non-code paths, without the gate documents of the next row: `docs/**`, `reference/**`, `README.md`, `.claude/**` | `commit-msg`, `data-licences`, `results` |
+| Those and gate documents: `docs/specs/00-umbrella.md`, `docs/gate.md`, `CLAUDE.md`, `.claude/skills/motion-phase/SKILL.md` | `tools`, `commit-msg`, `data-licences`, `results`, `lints`, `ac-trace`, and `test` for xtask only |
 | Anything else; any `phase/` branch; a push to `main`; a manual or weekly run | every check |
 | No Python path: `**/*.py`, `**/*.pyi`, `**/pyproject.toml`, `uv.lock`, `.python-version`, `**/ruff.toml`, `**/.ruff.toml` | what the rows above say, without `python`, on a `phase/` branch too, but not on a push, a manual or a weekly run |
 
 Python files and the configuration files of the tools count as code in every folder but
-`reference/`, where nothing is checked except that it holds no motion data.
+`reference/`, where nothing is checked except that it holds no motion data. `docs/contracts/**`
+counts as code too: tests read the pages and the examples.
 
 **Platforms.** The workflow `platforms` runs `clippy`, `test` and `python` on Windows and on macOS
 (Apple silicon) for every pull request that touches code, and weekly. It is not required, because a
@@ -104,6 +105,7 @@ its class or its file carries the mark `skip`, `skipif`, `xfail` or `needs`, or 
 - `CLAUDE.md`, `.claude/**`, `CONTRIBUTING.md`
 - `docs/**`, except `docs/plans/**`, `docs/status.md` and `docs/results/**`
 - `.github/**`, `gate/**`, `xtask/**`, `deny.toml`, `rust-toolchain.toml`, `.cargo/**`
+- `crates/motion-formats/**`: the code of the contracts, which also judges the results files
 - the `[workspace.lints]` table of the root `Cargo.toml`, and the `[tool.ruff]` table of
   `pyproject.toml`
 

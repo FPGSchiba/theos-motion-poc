@@ -191,6 +191,8 @@ mod tests {
             "uv.lock",
             "docs/ruff.toml",
             ".claude/.ruff.toml",
+            "docs/contracts/body.md",
+            "docs/contracts/examples/x.json",
         ] {
             assert!(!paths.is_non_code(path), "{path}");
         }

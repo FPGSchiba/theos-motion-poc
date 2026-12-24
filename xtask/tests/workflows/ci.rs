@@ -107,9 +107,6 @@ fn every_check_of_the_gate_document_runs_in_the_job_it_names() -> TestResult {
         };
         documented.insert(check.trim().to_owned(), job.trim().to_owned());
     }
-    // P01 builds this check.
-    documented.remove("results");
-
     assert_eq!(documented, job_of_each_check()?);
     Ok(())
 }
