@@ -43,9 +43,9 @@ pub struct Batch {
     failed: Option<String>,
 }
 
-type Built = Result<Box<dyn Environment>, BatchError>;
+pub(crate) type Built = Result<Box<dyn Environment>, BatchError>;
 
-fn build_one(factory: &Factory, index: usize) -> Built {
+pub(crate) fn build_one(factory: &Factory, index: usize) -> Built {
     let cause = match guard(|| factory(index)) {
         Ok(Ok(env)) => return Ok(env),
         Ok(Err(error)) => Cause::Error(error),

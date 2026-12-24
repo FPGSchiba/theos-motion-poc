@@ -5,6 +5,7 @@
 
 mod action;
 mod batch;
+pub mod conformance;
 mod environment;
 mod error;
 mod seed;
