@@ -5,11 +5,14 @@
 #![cfg(test)]
 
 mod contacts;
+mod determinism;
 mod doll;
+mod falls;
 mod ground;
 mod human;
 mod motors;
 mod poses;
+mod run;
 mod settings;
 mod start;
 mod support;

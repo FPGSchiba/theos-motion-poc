@@ -1,13 +1,13 @@
-//! What the tests share: the two bodies, a world without gravity and readings of a doll.
+//! What the tests share: the two bodies, scenes and worlds, and readings of dolls and steps.
 
 use std::path::PathBuf;
 
 use motion_formats::body::{self, Body, Shape};
 use motion_formats::envelope::{FormatName, FormatVersion};
-use motion_formats::episode::PartState;
+use motion_formats::episode::{ClipHash, Header, PartState, Step};
 use motion_formats::ground::Ground;
 use motion_formats::scene::{Pose, Scene, SceneClip, Start};
-use motion_sim::doll::{Doll, PairFilter};
+use motion_sim::doll::{Doll, PairFilter, rest_states};
 use motion_sim::{SimError, World, settings};
 use rapier3d::prelude::{PhysicsWorld, Rotation, Vector};
 
@@ -184,4 +184,69 @@ pub fn refused(body: &Body, scene: &Scene, start: Option<&[PartState]>) -> SimEr
     World::new(body, scene, &settings::standard(), start)
         .err()
         .expect("the world is refused")
+}
+
+/// A world whose body starts in its rest pose, but 5 m higher, with or without gravity.
+pub fn in_the_air(body: &Body, gravity: bool) -> World {
+    let mut settings = settings::standard();
+    if !gravity {
+        settings.gravity = [0.0; 3];
+    }
+    let mut start = rest_states(body);
+    for state in &mut start {
+        state.position[1] += 5.0;
+    }
+    World::new(body, &clip_scene(), &settings, Some(&start)).expect("a valid body and start")
+}
+
+/// The header of an episode of the world in the scene. The hashes of its clips are zeros.
+pub fn header(world: &World, scene: &Scene) -> Header {
+    let no_hash = || ClipHash {
+        sha256: "0".repeat(64),
+    };
+    Header {
+        format: FormatName::default(),
+        version: FormatVersion::default(),
+        body: world.body().clone(),
+        scene: scene.clone(),
+        clips: scene.clips.iter().flatten().map(|_| no_hash()).collect(),
+        controller: "test".to_owned(),
+        conditions: None,
+        physics: world.settings().clone(),
+        commit: "0".repeat(40),
+        rewards: Vec::new(),
+        start: world.start().to_vec(),
+    }
+}
+
+/// Every float of a step, in a fixed order.
+pub fn floats(step: &Step) -> Vec<f32> {
+    // Without `..`, so that a new field of the format cannot be forgotten here.
+    let Step {
+        step: _,
+        parts,
+        targets,
+        helper,
+        contacts,
+        rewards,
+    } = step;
+    let mut out = state_floats(parts);
+    out.extend(targets.iter().flat_map(|t| [t.angle, t.velocity]));
+    out.extend(helper.force.iter().chain(&helper.torque));
+    for contact in contacts {
+        out.extend(contact.point.iter().chain(&contact.normal));
+        out.push(contact.impulse);
+    }
+    out.extend(rewards);
+    out
+}
+
+/// Every float of the states, in a fixed order.
+pub fn state_floats(states: &[PartState]) -> Vec<f32> {
+    let of_state = |state: &PartState| {
+        let vectors = [state.position, state.velocity, state.angular_velocity];
+        let numbers = vectors.into_iter().flatten().chain(state.rotation);
+        numbers.collect::<Vec<f32>>()
+    };
+    states.iter().flat_map(of_state).collect()
 }

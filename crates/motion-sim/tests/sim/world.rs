@@ -4,35 +4,21 @@ use std::io::{self, Write};
 use std::sync::{Arc, Mutex};
 
 use motion_formats::body::{Body, Shape};
-use motion_formats::envelope::{FormatName, FormatVersion};
 use motion_formats::episode::{
-    EndReason, EpisodeReader, EpisodeWriter, Header, HelperWrench, PartState, Step, Target,
+    EndReason, EpisodeReader, EpisodeWriter, HelperWrench, PartState, Step, Target,
 };
-use motion_formats::scene::{HelperSettings, Scene, Shove};
+use motion_formats::scene::{HelperSettings, Shove};
 use motion_sim::doll::{PairFilter, rest_states};
 use motion_sim::world::empty_step;
 use motion_sim::{Controls, Push, SimError, World, ground, settings};
 use rapier3d::prelude::Vector;
 
 use crate::support::{
-    BUMPY, FLAT, MASS, clip_scene, doll, human, insert, one_part, part_index, refused, run, scene,
-    states, world,
+    BUMPY, FLAT, MASS, clip_scene, doll, header, human, in_the_air, insert, one_part, part_index,
+    refused, run, scene, states, world,
 };
 
 const BALL: Shape = Shape::Ball { radius: 0.1 };
-
-/// A world whose body starts in its rest pose, but 5 m higher, with or without gravity.
-fn in_the_air(body: &Body, gravity: bool) -> World {
-    let mut settings = settings::standard();
-    if !gravity {
-        settings.gravity = [0.0; 3];
-    }
-    let mut start = rest_states(body);
-    for state in &mut start {
-        state.position[1] += 5.0;
-    }
-    World::new(body, &clip_scene(), &settings, Some(&start)).expect("a valid body and start")
-}
 
 /// Steps the world with the controls and returns what it reports.
 fn step(world: &mut World, controls: &Controls) -> Step {
@@ -116,23 +102,6 @@ fn a_step_reports_what_happened() {
         assert_eq!(out.targets, controls.targets);
         assert_eq!(out.helper, controls.helper);
         assert_eq!(out.rewards, [0.0; 0]);
-    }
-}
-
-/// A header with body, settings and start of the world.
-fn header(world: &World, scene: &Scene) -> Header {
-    Header {
-        format: FormatName::default(),
-        version: FormatVersion::default(),
-        body: world.body().clone(),
-        scene: scene.clone(),
-        clips: Vec::new(),
-        controller: "rest pose".to_owned(),
-        conditions: None,
-        physics: world.settings().clone(),
-        commit: "0".repeat(40),
-        rewards: Vec::new(),
-        start: world.start().to_vec(),
     }
 }
 
