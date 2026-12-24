@@ -172,7 +172,18 @@ fn every_member_inherits_the_package_settings_and_lints_of_the_workspace() -> Te
 
 // AC: MP-00.7
 #[test]
-fn ruff_leaves_out_the_files_that_do_not_run_the_python_check() -> TestResult {
+fn cargo_builds_a_python_extension_without_a_python_on_the_path() -> TestResult {
+    let (root, _) = load_workspace()?;
+    let config = read_manifest(&root.join(".cargo").join("config.toml"))?;
+    for name in ["PYO3_NO_PYTHON", "PYO3_BUILD_EXTENSION_MODULE"] {
+        assert_eq!(config["env"][name].as_str(), Some("1"), "{name}");
+    }
+    Ok(())
+}
+
+// AC: MP-00.7
+#[test]
+fn ruff_leaves_out_notebooks_and_markdown() -> TestResult {
     let (root, _) = load_workspace()?;
     let project = read_manifest(&root.join("pyproject.toml"))?;
     let ruff = &project["tool"]["ruff"];

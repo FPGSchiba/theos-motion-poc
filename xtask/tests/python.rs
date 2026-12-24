@@ -9,21 +9,75 @@ use std::process::Command;
 
 type TestResult<T = ()> = Result<T, Box<dyn Error>>;
 
-/// The fixture `name` in a temporary folder with the project file, the lock and the Python version
-/// of this repository, so the real pins and settings are tested. The folder is a git repository,
-/// because git's list of files leaves out the `.venv` that uv creates.
+/// The tools whose pins the fixtures need, out of the group `dev`.
+const TOOLS: [&str; 2] = ["ruff", "pytest"];
+
+/// A project file that stands alone, with the pins and the settings of ruff and pytest of
+/// `manifest`, the project file of this repository. Its other dependencies and its uv workspace
+/// stay behind: the members are not in the folder of a fixture.
+fn standalone(manifest: &toml::Table) -> TestResult<toml::Table> {
+    let pins: Vec<toml::Value> = manifest["dependency-groups"]["dev"]
+        .as_array()
+        .ok_or("the group `dev` is not a list")?
+        .iter()
+        .filter(|entry| {
+            let name = entry.as_str().and_then(|entry| entry.split("==").next());
+            name.is_some_and(|name| TOOLS.contains(&name))
+        })
+        .cloned()
+        .collect();
+    assert_eq!(pins.len(), TOOLS.len(), "every tool has a pin: {pins:?}");
+    let mut project = toml::toml! {
+        name = "fixture"
+        version = "0.1.0"
+    };
+    project.insert(
+        "requires-python".to_owned(),
+        manifest["project"]["requires-python"].clone(),
+    );
+    let mut settings = toml::toml! { uv = { package = false } };
+    for tool in TOOLS {
+        settings.insert(tool.to_owned(), manifest["tool"][tool].clone());
+    }
+    let groups = toml::Table::from_iter([("dev".to_owned(), toml::Value::Array(pins))]);
+    Ok([
+        ("project", project),
+        ("dependency-groups", groups),
+        ("tool", settings),
+    ]
+    .into_iter()
+    .map(|(key, table)| (key.to_owned(), toml::Value::Table(table)))
+    .collect())
+}
+
+/// Runs `program` in `folder` and fails when it does.
+fn run_in(folder: &Path, program: &str, args: &[&str]) -> TestResult {
+    let status = Command::new(program)
+        .args(args)
+        .current_dir(folder)
+        .status()?;
+    assert!(status.success(), "{program} {args:?} failed");
+    Ok(())
+}
+
+/// The fixture `name` in a temporary folder with a project of its own ([`standalone`]), so the real
+/// pins and settings are tested. The folder is a git repository, because git's list of files leaves
+/// out the `.venv` that uv creates.
 fn project(name: &str) -> TestResult<tempfile::TempDir> {
     let xtask = Path::new(env!("CARGO_MANIFEST_DIR"));
     let root = xtask.parent().ok_or("xtask has no parent folder")?;
     let dir = tempfile::tempdir()?;
-    let init = Command::new("git")
-        .args(["init", "--quiet"])
-        .current_dir(dir.path())
-        .status()?;
-    assert!(init.success(), "git init failed");
-    for file in ["pyproject.toml", "uv.lock", ".python-version"] {
-        fs::copy(root.join(file), dir.path().join(file))?;
-    }
+    run_in(dir.path(), "git", &["init", "--quiet"])?;
+    let manifest: toml::Table = fs::read_to_string(root.join("pyproject.toml"))?.parse()?;
+    fs::write(
+        dir.path().join("pyproject.toml"),
+        standalone(&manifest)?.to_string(),
+    )?;
+    fs::copy(
+        root.join(".python-version"),
+        dir.path().join(".python-version"),
+    )?;
+    run_in(dir.path(), "uv", &["lock", "--quiet"])?;
     fs::create_dir(dir.path().join("tests"))?;
     let test = Path::new("tests").join("test_sum.py");
     let fixture = xtask.join("tests").join("fixtures").join("python");
@@ -123,5 +177,35 @@ fn notebooks_and_code_in_markdown_are_not_checked() -> TestResult {
             "metadata": {}, "nbformat": 4, "nbformat_minor": 5}"#,
     )?;
     assert_eq!(messages(dir.path())?, Vec::<String>::new());
+    Ok(())
+}
+
+#[test]
+fn a_project_of_a_fixture_leaves_the_uv_workspace_behind() -> TestResult {
+    let manifest = toml::toml! {
+        [project]
+        requires-python = ">=3.14"
+
+        [dependency-groups]
+        dev = ["ruff==1.0.0", "pytest==2.0.0", "member"]
+
+        [tool.uv.workspace]
+        members = ["crates/member"]
+
+        [tool.uv.sources]
+        member = { workspace = true }
+
+        [tool.ruff]
+        line-length = 100
+
+        [tool.pytest.ini_options]
+        testpaths = ["tests"]
+    };
+    let project = standalone(&manifest)?;
+    let dev = project["dependency-groups"]["dev"].to_string();
+    assert_eq!(dev, r#"["ruff==1.0.0", "pytest==2.0.0"]"#);
+    assert_eq!(project["tool"]["uv"].to_string(), "{ package = false }");
+    assert_eq!(project["tool"]["ruff"], manifest["tool"]["ruff"]);
+    assert_eq!(project["tool"]["pytest"], manifest["tool"]["pytest"]);
     Ok(())
 }

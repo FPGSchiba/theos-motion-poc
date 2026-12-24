@@ -103,6 +103,7 @@ fn each_build_has_its_own_cache() -> TestResult {
     let expected = [
         (CI, "gate"),
         (CI, "test"),
+        (CI, "python"),
         (PLATFORMS, "windows"),
         (PLATFORMS, "macos"),
     ]
