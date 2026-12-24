@@ -13,7 +13,7 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
 | P04 | Recorder and viewer | 1 | spec-pr | #12 | |
 | P05 | Training bridge | 1 | spec-pr | #15 | |
 | P06 | PPO trainer | 1 | spec-pr | #16 | |
-| P07 | Metrics | 1 | in-progress | #10 | |
+| P07 | Metrics | 1 | pr-open | #10 | #24 |
 | P08 | Driven doll | 2 | todo | | |
 | P09 | Standing task | 2 | todo | | |
 | P10 | Imitation | 3 | todo | | |
@@ -66,3 +66,5 @@ pass  github
   changes the wording of MP-00.7, which P05's build session opens first and which waits for Jann.
 - P01: the gate has not run in full on a Windows machine; the `windows` job of `platforms` stands in.
   To run it on `main`: `cargo xtask gate`.
+- P07: the gate and `motion measure` have not run on a Windows machine; the `windows` job of
+  `platforms` stands in, whose tests run the command on synthetic episodes. To run it: `cargo xtask gate`.
