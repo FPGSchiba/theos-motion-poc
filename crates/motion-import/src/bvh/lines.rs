@@ -57,6 +57,8 @@ pub(super) struct Landmarks {
     pub second_root: Option<usize>,
     /// The line of the `Frames` token after `MOTION`.
     pub frames: Option<usize>,
+    /// The line of the `Time:` word of `Frame Time:` (the words may stand on different lines).
+    pub frame_time: Option<usize>,
 }
 
 /// Walks the tokens as the parser reads them: whitespace and the braces split them, lines come
@@ -65,11 +67,16 @@ pub(super) struct Landmarks {
 pub(super) fn landmarks(text: &str) -> Landmarks {
     let mut found = Landmarks::default();
     let (mut depth, mut roots, mut in_name, mut in_motion) = (0_usize, 0, false, false);
+    let mut seen_frame = false;
     for line in TextScanner::new(text) {
         for token in tokens(line.text) {
             if in_motion {
                 if token.starts_with("Frames") {
                     found.frames = Some(line.number);
+                } else if found.frames.is_some() && token == "Frame" {
+                    seen_frame = true;
+                } else if seen_frame && token.starts_with("Time") {
+                    found.frame_time = Some(line.number);
                     return found;
                 }
                 continue;
@@ -152,6 +159,14 @@ mod tests {
         let found = landmarks("ROOT a\n JOINT ROOT\n{ }\nROOT b\n{ }\nMOTION\nFrames: 2");
         assert_eq!(found.second_root, Some(4));
         assert_eq!(found.frames, Some(7));
+    }
+
+    #[test]
+    fn the_frame_time_is_found_also_when_its_words_are_split() {
+        let found = landmarks("MOTION\nFrames: 2\nFrame Time: 1");
+        assert_eq!((found.frames, found.frame_time), (Some(2), Some(3)));
+        let found = landmarks("MOTION\nFrames:\n2\nFrame\nTime:\n1");
+        assert_eq!((found.frames, found.frame_time), (Some(2), Some(5)));
     }
 
     #[test]

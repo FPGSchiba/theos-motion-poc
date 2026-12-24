@@ -101,6 +101,26 @@ fn frame_time_zero_names_the_frame_time_line() {
 
 // AC: MP-03.1
 #[test]
+fn a_frame_time_that_is_no_usable_rate_names_the_frame_time_line() {
+    for time in ["1e-50", "1e-300", "1e60"] {
+        assert_eq!(
+            text_line(&Spec::new().frame_time(time).text()),
+            18,
+            "{time}"
+        );
+    }
+}
+
+// AC: MP-03.1
+#[test]
+fn a_frame_time_split_over_lines_names_the_line_of_its_time_word() {
+    let text = Spec::new().frame_time("1e60").text();
+    let split = text.replace("Frame Time: 1e60", "Frame\nTime: 1e60");
+    assert_eq!(text_line(&split), 19);
+}
+
+// AC: MP-03.1
+#[test]
 fn an_empty_file_is_line_1() {
     assert_eq!(malformed_line(b""), 1);
 }

@@ -64,7 +64,7 @@ pub(super) fn clip(
         version: FormatVersion::default(),
         name: options.name.clone(),
         source: options.source.clone(),
-        rate: rate(frames, duration)?,
+        rate: rate(frames, duration, landmarks.frame_time)?,
         body: None,
         cyclic: false,
         skeleton: skeleton(scene, &bones, unit)?,
@@ -223,11 +223,16 @@ fn check_still(
     clippy::cast_precision_loss,
     reason = "a rate and a frame count are small; the file stores the rate in f32"
 )]
-fn rate(frames: usize, duration: f64) -> Result<f32, ImportError> {
+fn rate(frames: usize, duration: f64, line: Option<usize>) -> Result<f32, ImportError> {
+    let bad = |message: &str| match line {
+        Some(line) => ImportError::Malformed {
+            line,
+            message: message.to_string(),
+        },
+        None => ImportError::Reader(message.to_string()),
+    };
     if !(duration.is_finite() && duration > 0.0) {
-        return Err(ImportError::Reader(
-            "the frame time is not a positive time".into(),
-        ));
+        return Err(bad("the frame time is not a positive time"));
     }
     let rate = (frames - 1) as f64 / duration;
     let whole = rate.round();
@@ -236,7 +241,14 @@ fn rate(frames: usize, duration: f64) -> Result<f32, ImportError> {
     } else {
         rate
     };
-    Ok(snapped as f32)
+    let narrow = snapped as f32;
+    if narrow.is_finite() && narrow > 0.0 {
+        Ok(narrow)
+    } else {
+        Err(bad(
+            "the frame time gives a rate that is not a usable number",
+        ))
+    }
 }
 
 fn missing(what: &str) -> ImportError {
