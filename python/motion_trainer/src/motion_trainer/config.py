@@ -234,6 +234,6 @@ def load(path: Path) -> Config:
     """Read the file at `path` as UTF-8 and parse it."""
     try:
         text = path.read_text(encoding="utf-8")
-    except OSError as error:
+    except (OSError, UnicodeDecodeError) as error:
         raise ConfigError(f"cannot read config {path}: {error}") from error
     return parse(text)

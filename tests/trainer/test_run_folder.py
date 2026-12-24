@@ -5,7 +5,6 @@ from __future__ import annotations
 import dataclasses
 import json
 import os
-import subprocess
 from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
@@ -17,6 +16,7 @@ from motion_trainer import run_folder
 from motion_trainer.config import load
 from motion_trainer.envs import EnvInfo
 from motion_trainer.run_folder import Checkpoint, RunFolder, RunFolderError, Start, describe_start
+from trainer_git import git
 
 CONFIG = """\
 name = "pendulum"  # a comment with N·m
@@ -74,33 +74,6 @@ def run(tmp_path: Path) -> RunFolder:
     source = tmp_path / "given.toml"
     source.write_bytes(CONFIG)
     return RunFolder.create(tmp_path / "my rüns", CONFIG, load(source))
-
-
-@pytest.fixture
-def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """A repository with one commit, independent of the machine's git settings."""
-    for name in [name for name in os.environ if name.startswith("GIT_")]:
-        monkeypatch.delenv(name)
-    monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
-    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
-    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path))
-    path = tmp_path / "repo"
-    path.mkdir()
-    (path / "tracked.txt").write_bytes(b"one\n")
-    git(path, "init", "--quiet")
-    git(path, "add", "tracked.txt")
-    git(path, "commit", "--quiet", "--message", "first")
-    return path
-
-
-def git(repo: Path, *args: str) -> str:
-    """Run git with an identity of its own and without signing."""
-    settings = ("user.name=Test", "user.email=test@example.com", "commit.gpgsign=false")
-    options = [part for setting in settings for part in ("-c", setting)]
-    done = subprocess.run(
-        ["git", *options, *args], cwd=repo, check=True, capture_output=True, encoding="utf-8"
-    )
-    return done.stdout.strip()
 
 
 def test_a_new_run_keeps_the_config_byte_for_byte(run: RunFolder) -> None:

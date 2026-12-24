@@ -246,3 +246,10 @@ def test_parse_applies_the_iteration_rule() -> None:
 def test_broken_toml_is_a_config_error() -> None:
     with pytest.raises(ConfigError, match="TOML"):
         parse("name = ")
+
+
+def test_a_file_that_is_not_utf_8_is_a_config_error(tmp_path: Path) -> None:
+    path = tmp_path / "utf16.toml"
+    path.write_text(VALID, encoding="utf-16")  # as PowerShell's `>` writes it
+    with pytest.raises(ConfigError, match=r"utf16\.toml"):
+        load(path)
