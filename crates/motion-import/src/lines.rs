@@ -1,39 +1,49 @@
-//! Finds the line of a key in the text of a clip list, for the messages. The parser knows lines
-//! only for errors of its own; the rules of the list are checked on the values.
+//! Finds the line of a key in the text of a RON file (a clip list or a joint map), for the
+//! messages. The parser knows lines only for errors of its own; the rules are checked on the values.
 
-/// The lines of a list with their comments cut off.
-pub(super) struct Lines {
+/// The lines of a file with their comments cut off.
+pub(crate) struct Lines {
     code: Vec<String>,
 }
 
 impl Lines {
-    pub(super) fn new(text: &str) -> Self {
+    pub(crate) fn new(text: &str) -> Self {
         Self {
             code: text.lines().map(without_comment).collect(),
         }
     }
 
     /// The line (from 1) of the first place where `key` is set, in the whole text.
-    pub(super) fn key(&self, key: &str) -> Option<usize> {
+    pub(crate) fn key(&self, key: &str) -> Option<usize> {
         self.code
             .iter()
             .position(|line| values(line, key).next().is_some())
             .map(|index| index + 1)
     }
 
+    /// The line (from 1) of the `nth` (from 0) place where `key` is set to the quoted string
+    /// `value`. Two such places on one line are both on that line.
+    pub(crate) fn keyed(&self, key: &str, value: &str, nth: usize) -> Option<usize> {
+        let quoted = format!("\"{value}\"");
+        let mut seen = 0;
+        for (index, line) in self.code.iter().enumerate() {
+            seen += values(line, key)
+                .filter(|found| found.starts_with(&quoted))
+                .count();
+            if seen > nth {
+                return Some(index + 1);
+            }
+        }
+        None
+    }
+
     /// The line (from 1) where the `nth` (from 0) clip called `name` starts.
-    pub(super) fn clip(&self, name: &str, nth: usize) -> Option<usize> {
-        let quoted = format!("\"{name}\"");
-        self.code
-            .iter()
-            .enumerate()
-            .filter(|(_, line)| values(line, "name").any(|value| value.starts_with(&quoted)))
-            .nth(nth)
-            .map(|(index, _)| index + 1)
+    pub(crate) fn clip(&self, name: &str, nth: usize) -> Option<usize> {
+        self.keyed("name", name, nth)
     }
 
     /// The line of `key` in the clip that starts at `start`, or `start` when it is not set there.
-    pub(super) fn clip_key(&self, start: usize, key: &str) -> usize {
+    pub(crate) fn clip_key(&self, start: usize, key: &str) -> usize {
         for (offset, line) in self.code.iter().enumerate().skip(start - 1) {
             if offset + 1 > start && values(line, "name").next().is_some() {
                 break;

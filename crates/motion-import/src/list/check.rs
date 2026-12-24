@@ -1,8 +1,8 @@
 //! The rules of the clip list (§5.5 of the phase spec): what a name, a file name and a path may
 //! be, and which clips may share a file.
 
-use super::lines::Lines;
 use super::{ClipEntry, ClipList, ListError, VERSION};
+use crate::lines::Lines;
 
 /// What a clip file's name may hold.
 fn is_name_char(c: char) -> bool {

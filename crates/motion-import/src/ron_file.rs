@@ -45,6 +45,11 @@ impl fmt::Display for FileError {
 
 impl std::error::Error for FileError {}
 
+/// The start of a message for a problem on `line`: `line 3: `, or nothing when it is not known.
+pub(crate) fn at(line: Option<usize>) -> String {
+    line.map_or_else(String::new, |l| format!("line {l}: "))
+}
+
 /// Reads a RON value of type `T`; a UTF-8 byte order mark at the start is skipped.
 ///
 /// # Errors

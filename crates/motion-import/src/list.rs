@@ -10,11 +10,10 @@
 
 use serde::Deserialize;
 
-use crate::ron_file::{self, FileError};
+use crate::ron_file::{self, FileError, at};
 use crate::shape::Play;
 
 mod check;
-mod lines;
 
 /// The only version of the file there is.
 pub(crate) const VERSION: u32 = 1;
@@ -107,10 +106,6 @@ pub enum ListError {
         /// The line of the later clip.
         line: Option<usize>,
     },
-}
-
-fn at(line: Option<usize>) -> String {
-    line.map_or_else(String::new, |l| format!("line {l}: "))
 }
 
 fn who(clip: Option<&str>) -> String {

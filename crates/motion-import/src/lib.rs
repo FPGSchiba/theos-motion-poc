@@ -9,6 +9,7 @@ pub mod bvh;
 pub mod download;
 pub mod fetch;
 pub mod licence;
+mod lines;
 pub mod list;
 pub mod map;
 pub mod play;

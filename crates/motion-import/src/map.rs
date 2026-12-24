@@ -4,7 +4,8 @@
 use glam::{DMat3, DQuat, DVec3};
 use serde::Deserialize;
 
-use crate::ron_file::{self, FileError};
+use crate::lines::Lines;
+use crate::ron_file::{self, FileError, at};
 
 /// The only version of the file there is.
 const VERSION: u32 = 1;
@@ -98,10 +99,6 @@ pub enum MapError {
     },
 }
 
-fn at(line: Option<usize>) -> String {
-    line.map_or_else(String::new, |l| format!("line {l}: "))
-}
-
 impl JointMap {
     /// Reads a joint map from RON text and checks it.
     ///
@@ -109,20 +106,20 @@ impl JointMap {
     /// A [`MapError`] naming the line or the part.
     pub fn load(text: &str) -> Result<Self, MapError> {
         let map: Self = ron_file::read(text)?;
-        map.validate(text)?;
+        map.validate(&Lines::new(text))?;
         Ok(map)
     }
 
-    fn validate(&self, text: &str) -> Result<(), MapError> {
+    fn validate(&self, lines: &Lines) -> Result<(), MapError> {
         if self.version != VERSION {
             return Err(MapError::Version {
                 found: self.version,
-                line: line_of(text, "version", None, 0),
+                line: lines.key("version"),
             });
         }
         if !self.ankle_height.is_finite() {
             return Err(MapError::AnkleHeight {
-                line: line_of(text, "ankle_height", None, 0),
+                line: lines.key("ankle_height"),
             });
         }
         for (index, entry) in self.parts.iter().enumerate() {
@@ -130,7 +127,7 @@ impl JointMap {
                 .iter()
                 .filter(|p| p.part == entry.part)
                 .count();
-            let line = line_of(text, "part", Some(&entry.part), earlier);
+            let line = lines.keyed("part", &entry.part, earlier);
             if earlier > 0 {
                 return Err(MapError::Duplicate {
                     part: entry.part.clone(),
@@ -184,36 +181,4 @@ impl PartMap {
         let y = (y_raw - x * y_raw.dot(x)).normalize();
         DQuat::from_mat3(&DMat3::from_cols(x, y, x.cross(y))).normalize()
     }
-}
-
-/// The line (from 1) of the `nth` (from 0) place in the text where `key` is followed by `:`
-/// and, when `value` is given, by that quoted string. Comments (`//` to the end of a line) are
-/// ignored. Two such places on one line are both on that line.
-fn line_of(text: &str, key: &str, value: Option<&str>, nth: usize) -> Option<usize> {
-    let mut seen = 0;
-    for (index, line) in text.lines().enumerate() {
-        let code = line.split("//").next().unwrap_or(line);
-        let here = places(code, key, value);
-        if seen + here > nth {
-            return Some(index + 1);
-        }
-        seen += here;
-    }
-    None
-}
-
-/// How often `key`, spaces, `:`, spaces and the quoted `value` follow each other in `code`.
-fn places(code: &str, key: &str, value: Option<&str>) -> usize {
-    code.match_indices(key)
-        .filter(|(at, _)| {
-            let before = code[..*at].chars().next_back();
-            if before.is_some_and(|c| c.is_alphanumeric() || c == '_') {
-                return false;
-            }
-            let Some(rest) = code[at + key.len()..].trim_start().strip_prefix(':') else {
-                return false;
-            };
-            value.is_none_or(|v| rest.trim_start().starts_with(&format!("\"{v}\"")))
-        })
-        .count()
 }

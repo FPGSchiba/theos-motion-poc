@@ -191,6 +191,23 @@ fn a_bad_ankle_height_names_its_key_line_not_a_comment() {
 
 // AC: MP-03.2
 #[test]
+fn a_slash_pair_inside_a_bone_name_is_no_comment() {
+    let bad = text(
+        1,
+        &[
+            "        (bone: \"http://B\", part: \"pelvis\", x: (1.0, 0.0, 0.0), y: (0.0, 1.0, 0.0)),",
+            &part("chest", X, Y),
+            &part("pelvis", X, Y),
+        ],
+    );
+    assert!(matches!(
+        JointMap::load(&bad),
+        Err(MapError::Duplicate { line: Some(7), .. })
+    ));
+}
+
+// AC: MP-03.2
+#[test]
 fn a_part_name_in_a_comment_is_not_its_line() {
     let bad = text(
         1,
