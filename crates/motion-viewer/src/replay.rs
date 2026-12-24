@@ -40,7 +40,8 @@ pub struct Shown {
 /// # Errors
 /// [`ViewerError::Episode`] when a file is no episode or breaks a rule of the format,
 /// [`ViewerError::Record`] when an episode cannot be shown, and [`ViewerError::Save`] when the
-/// recording cannot be written. `out` is then as it was.
+/// recording cannot be written. `out` is then as it was, but a folder that was created for it
+/// may stay.
 pub fn write_rrd(
     first: &Path,
     second: Option<&Path>,

@@ -22,6 +22,9 @@ pub fn viewer_command(rrd: &Path) -> Command {
 
 /// Opens the recording `rrd` in the viewer and waits until it is closed.
 ///
+/// When a viewer is already open, rerun hands the recording to it and returns at once; everything
+/// is sent before it returns, so `rrd` may be removed then.
+///
 /// # Errors
 /// [`ViewerError::NoUvx`] when `uvx` is not installed, [`ViewerError::ViewerNotStarted`] when it
 /// cannot be started, and [`ViewerError::ViewerFailed`] when the viewer ends with an error.

@@ -10,8 +10,8 @@ rerun, with explicit times, below `/a` or `/b`. `layout` puts one or two episode
 with the plot of the helper share below.
 
 `write_rrd` replays one or two episode files into an `.rrd`, which appears only when it is complete.
-`open_viewer` opens one with `uvx`, in the version of the SDK, and waits until the viewer is closed.
-It needs [uv](https://docs.astral.sh/uv/); the first start downloads about 200 MB.
+`open_viewer` opens one with `uvx`, in the version of the SDK, and waits until the viewer is closed. When a viewer is already open, rerun hands the recording to
+it and returns at once; everything is sent before it returns. It needs [uv](https://docs.astral.sh/uv/); the first start downloads about 200 MB.
 
 The viewer of rerun sends anonymous usage data by default. `uvx --from rerun-sdk==0.47.0 rerun
 analytics disable` turns it off for your user.

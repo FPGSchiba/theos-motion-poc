@@ -118,21 +118,24 @@ fn check_footer(rrd: &Path) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use std::io::ErrorKind;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::time::Duration;
 
     use rerun::RecordingStreamBuilder;
     use rerun::sink::FileSink;
 
     use super::*;
 
-    /// A disk with room for `room` bytes.
+    /// A disk with room for some bytes. The room is shared, so a test can empty it later.
     struct Disk {
-        room: usize,
+        room: Arc<AtomicUsize>,
     }
 
     impl Write for Disk {
         fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
-            let taken = bytes.len().min(self.room);
-            self.room -= taken;
+            let room = self.room.load(Ordering::SeqCst);
+            let taken = bytes.len().min(room);
+            self.room.store(room - taken, Ordering::SeqCst);
             if taken == 0 && !bytes.is_empty() {
                 return Err(ErrorKind::StorageFull.into());
             }
@@ -144,10 +147,17 @@ mod tests {
         }
     }
 
-    /// Records some rows onto a disk and closes the stream.
-    fn record(room: usize) -> Option<io::Error> {
+    /// Records some rows onto a disk with room for `room` bytes, asks for a flush as `finish` of
+    /// the recorder does, lets the disk become `room_after_flush` and closes the stream.
+    fn record(room: usize, room_after_flush: Option<usize>) -> Option<io::Error> {
+        let room = Arc::new(AtomicUsize::new(room));
         let failure = Failure::default();
-        let writer = Writer::new(Disk { room }, Arc::clone(&failure));
+        let writer = Writer::new(
+            Disk {
+                room: Arc::clone(&room),
+            },
+            Arc::clone(&failure),
+        );
         let sink = FileSink::new_stream(writer, "disk").expect("a sink");
         let stream = RecordingStreamBuilder::new("motion-viewer-test")
             .enabled(true)
@@ -158,6 +168,12 @@ mod tests {
                 .log("text", &rerun::TextLog::new("a line"))
                 .expect("queued");
         }
+        // A flush that waits in the queue when the writer fails is what hangs rerun. Its own
+        // result is not the point: after an error it is an error.
+        let _ = stream.flush_with_timeout(Duration::from_secs(30));
+        if let Some(left) = room_after_flush {
+            room.store(left, Ordering::SeqCst);
+        }
         stream.finalize_deferred_sinks();
         drop(stream);
         take(&failure)
@@ -166,10 +182,16 @@ mod tests {
     #[test]
     fn a_full_disk_is_an_error_and_closing_the_stream_does_not_hang() {
         for room in [0, 10, 500, 2000] {
-            let error = record(room).expect("the disk is full");
+            let error = record(room, None).expect("the disk is full");
             assert_eq!(error.kind(), ErrorKind::StorageFull, "room for {room}");
         }
-        assert!(record(usize::MAX).is_none());
+        assert!(record(usize::MAX, None).is_none());
+    }
+
+    #[test]
+    fn a_disk_that_fills_up_after_the_flush_fails_only_the_footer() {
+        let error = record(usize::MAX, Some(0)).expect("the footer does not fit");
+        assert_eq!(error.kind(), ErrorKind::StorageFull);
     }
 
     #[test]
