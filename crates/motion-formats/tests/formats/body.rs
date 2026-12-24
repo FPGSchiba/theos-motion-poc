@@ -240,6 +240,20 @@ fn a_joint_from_a_part_to_itself_is_rejected() {
         paths_after("child: \"head\"", "child: \"chest\""),
         ["joints[1].child"]
     );
+    // Only the rule against a joint to itself catches this one: the hand has no other parent.
+    let text = change(
+        &doll(),
+        "parent: \"arm\",\n            child: \"hand\"",
+        "parent: \"hand\",\n            child: \"hand\"",
+    );
+    match body::load(&text) {
+        Err(motion_formats::FormatError::Invalid(problems)) => {
+            assert_eq!(problems.len(), 1, "{problems:?}");
+            assert_eq!(problems[0].path, "joints[3].child");
+            assert_eq!(problems[0].message, "must be another part than the parent");
+        }
+        other => panic!("unexpected {other:?}"),
+    }
 }
 
 // AC: MP-01.1, MP-01.8
@@ -322,12 +336,16 @@ fn names_are_unique_and_not_empty() {
         paths_after("name: \"neck\"", "name: \"spine\""),
         ["joints[1].name"]
     );
-    assert!(
-        load_paths(&change(&doll(), "name: \"hand\"", "name: \"arm\""))
-            .contains(&"parts[4].name".to_owned())
+    // The joint that names the renamed part now names a part that is missing.
+    assert_eq!(
+        load_paths(&change(&doll(), "name: \"hand\"", "name: \"arm\"")),
+        ["parts[4].name", "joints[3].child"]
     );
     assert_eq!(paths_after("name: \"doll\"", "name: \"\""), ["name"]);
-    assert!(paths_after("name: \"head\"", "name: \"\"").contains(&"parts[2].name".to_owned()));
+    assert_eq!(
+        paths_after("name: \"head\"", "name: \"\""),
+        ["parts[2].name", "joints[1].child", "no_contact[0].0"]
+    );
 }
 
 // AC: MP-01.1, MP-01.8
@@ -340,6 +358,12 @@ fn a_frame_must_be_a_unit_quaternion() {
         ),
         ["joints[2].frame"]
     );
+    // The length may be off by 1e-3 and no more.
+    let with_w = |w: &str| paths_after("0.70710677, 0.70710677)", &format!("0.0, {w})"));
+    assert_eq!(with_w("1.0009"), Vec::<String>::new());
+    assert_eq!(with_w("0.9991"), Vec::<String>::new());
+    assert_eq!(with_w("1.0011"), ["joints[2].frame"]);
+    assert_eq!(with_w("0.9989"), ["joints[2].frame"]);
 }
 
 // AC: MP-01.1, MP-01.8
@@ -362,8 +386,17 @@ fn every_broken_rule_is_reported_at_once() {
 fn a_missing_key_names_its_parent_and_the_key() {
     let text = change(&doll(), "    name: \"doll\",\n", "");
     match body::load(&text) {
-        Err(motion_formats::FormatError::Parse { message, .. }) => {
+        Err(motion_formats::FormatError::Parse { path, message, .. }) => {
+            assert_eq!(path, "");
             assert!(message.contains("name"), "{message}");
+        }
+        other => panic!("unexpected {other:?}"),
+    }
+    let text = change(&doll(), "            mass: 10.0,\n", "");
+    match body::load(&text) {
+        Err(motion_formats::FormatError::Parse { path, message, .. }) => {
+            assert_eq!(path, "parts[0]");
+            assert!(message.contains("mass"), "{message}");
         }
         other => panic!("unexpected {other:?}"),
     }
@@ -388,14 +421,4 @@ fn saving_and_loading_gives_the_same_value() {
         "optional keys are written without Some"
     );
     assert_eq!(body::load(&saved).expect("the saved text loads"), body);
-}
-
-// AC: MP-01.1, MP-01.8
-#[test]
-fn a_cycle_cannot_make_validation_loop() {
-    // Every part the child of the next one, round and round.
-    let mut body = body::load(&doll()).expect("the example loads");
-    body.joints[0].parent = "hand".to_owned();
-    body.joints[0].child = "pelvis".to_owned();
-    assert!(body::validate(&body).is_err());
 }

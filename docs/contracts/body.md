@@ -34,7 +34,7 @@ One part:
 | `shape` | `Capsule`, `Box` or `Ball`, centred on the part |
 | `mass` | kg, above 0; spread evenly over the shape, so `position` is the centre of mass |
 | `position` | the centre of the part in the rest pose, m |
-| `friction` | 0 or more; a contact has the mean of the two sides, as in Rapier |
+| `friction` | 0 or more; per part and per ground, and a contact has the mean of the two sides, as in Rapier |
 | `roles?` | any of `Pelvis`, `Chest`, `Head`, `Foot`, `Striker` |
 
 The keys inside a shape:
@@ -70,7 +70,7 @@ One joint:
 | `parent` | the name of the part nearer the pelvis |
 | `child` | the name of the part further away |
 | `anchor` | the point of the joint in the rest pose, m |
-| `frame?` | a quaternion `(x, y, z, w)` of length 1 that turns the joint's axes; the identity when left out |
+| `frame?` | a quaternion `(x, y, z, w)` of length 1 within 1e-3 that turns the joint's axes; the identity when left out |
 | `axes` | the axes the joint turns about, at least one |
 
 One axis of a joint:
@@ -114,7 +114,8 @@ it needs no conversion. It is not an Euler angle.
 - The joint's rotation is `r` = inverse(parent rotation) · child rotation; in the rest pose it is
   the identity. Seen from the frame `f` it is `q` = inverse(f) · r · f, with the sign that makes
   `w ≥ 0`.
-- The angle about axis `i` is `2·asin(q_i)`, with `q_i` the x, y or z part of `q`.
+- The angle about axis `i` is `2·asin(q_i)`, with `q_i` the x, y or z part of `q`, clamped to
+  [-1, 1].
 - A rotation the joint cannot reach is first replaced by one it can: the parts of `q` on locked
   axes become 0 and the rest is scaled back to length 1, or it is the identity when nothing is left.
 - `rotation_from_angles` sets `q_i = sin(angle_i / 2)` and `w = sqrt(1 - Σ q_i²)`. When the sum of
@@ -142,7 +143,7 @@ A file is refused, and the problem names the key, when it has:
 - a mass or a size that is not positive, or any number that is not finite;
 - negative friction, stiffness, damping or torque;
 - a limit outside ±π (the ends count as inside), or `min` not below `max`;
-- a `frame` that is not of length 1;
+- a `frame` whose length is not 1 within 1e-3;
 - a joint without axes, or with one axis twice;
 - a part with two parent joints;
 - a `no_contact` pair with a missing part, with the same part twice, or listed twice in either order;
