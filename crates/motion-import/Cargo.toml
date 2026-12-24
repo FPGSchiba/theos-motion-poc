@@ -13,7 +13,7 @@ baozi-format-bvh.workspace = true
 baozi-import.workspace = true
 # Only for its backend, which `zip` needs to inflate.
 flate2.workspace = true
-glam.workspace = true
+glam = { workspace = true, features = ["f64"] }
 libm.workspace = true
 motion-clips.workspace = true
 motion-formats.workspace = true

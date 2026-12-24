@@ -92,11 +92,11 @@ From the umbrella spec, verbatim.
 
 ## Decisions of this plan
 
-1. **`glam` in `f64`, asking only for features Rapier already has on** (`f64`, `nostd-libm`), and
+1. **`glam` in `f64`, asking only for features Rapier already has on** (`f64`, `std`), and
    `libm` called directly. Cargo joins features across the workspace, so a maths feature of ours
    (`libm`, `fast-math`) would change what Rapier computes. `std` is on through Rapier itself, so
    `glam`'s own functions with sines use the system's: ours never call them. A test in `motion-clips`
-   checks with `cargo_metadata` that no crate of ours asks for `std`, `libm`, `fast-math` or the
+   checks with `cargo_metadata` that no crate of ours asks for `libm`, `fast-math` or the
    default features of `glam`. `f64` types have no SIMD that differs per processor.
 2. **Root position channels replace `OFFSET`.** ACCAD's root has the place in both; adding them would
    put the pelvis at 1.87 m. The BVH crate adds them, so the import takes the offset off again. A
@@ -129,7 +129,7 @@ From the umbrella spec, verbatim.
 
 **Files:** Create `crates/motion-clips/{Cargo.toml,README.md}`, `src/{lib,error,rotation,curve,sampler,pose}.rs`,
 `tests/sampler.rs`, `tests/fixtures/standin.body.ron`. Modify `Cargo.toml` (`[workspace.dependencies]`:
-`glam = { version = "0.33", default-features = false, features = ["f64", "nostd-libm"] }`, exactly these (decision 1), `libm = "0.2"`,
+`glam = { version = "0.33", default-features = false, features = ["std"] }` (shared with P07) and `f64` in the crate (decision 1), `libm = "0.2"`,
 `motion-clips = { path = … }`), `Cargo.lock`.
 
 **Consumes:** `motion_formats::{clip, body, angles, episode::Target}`. **Produces:**
@@ -189,7 +189,7 @@ impl ClipSampler { pub fn new(&Clip, &Body) -> Result<Self, ClipError>;   // cli
   0.5 µs `Some`, at end + 2 µs `None`, at -1e-9 and NaN `None`; `sample_held` there gives the end pose and
   zeros; a clip for another body and an invalid clip are `ClipError::Format`; `ClipSampler: Send + Sync`.
 - [ ] **Step 4:** The test of decision 1 (`tests/glam_features.rs`): over the workspace members' own
-  dependencies named `glam`, `uses_default_features` is false and no feature is `std`, `libm` or `fast-math`.
+  dependencies named `glam`, `uses_default_features` is false and no feature is `libm` or `fast-math`.
 - [ ] **Step 5:** See them fail, implement, see them pass. Commit `feat(clips): add the clip sampler`.
 
 ### Task 2: `motion-clips`: part states and placing a clip in a scene

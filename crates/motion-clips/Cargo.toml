@@ -8,7 +8,7 @@ repository.workspace = true
 license.workspace = true
 
 [dependencies]
-glam.workspace = true
+glam = { workspace = true, features = ["f64"] }
 libm.workspace = true
 motion-formats.workspace = true
 thiserror.workspace = true

@@ -1,18 +1,18 @@
 //! Cargo joins the features of a crate across the workspace, so a maths feature of ours (`libm`,
-//! `fast-math`, the defaults) would change what Rapier computes (decision 1 of the P03 plan). Since
-//! `std` is on through Rapier (`glamx/std` of parry3d and `nalgebra/std`), `glam`'s own functions
-//! with sines use the system's, so ours call `libm` directly. This test reads the workspace and
-//! checks that none of our crates asks for these features.
+//! `fast-math`) would change what Rapier computes (decision 1 of the P03 plan). `std` is on through
+//! Rapier itself (`glamx/std` of parry3d and `nalgebra/std`), so asking for it changes nothing, and
+//! `glam`'s own functions with sines use the system's: ours call `libm` directly. This test reads
+//! the workspace and checks that none of our crates asks for these features or for the defaults.
 
 #![cfg(test)]
 
 use cargo_metadata::MetadataCommand;
 
-const FORBIDDEN: [&str; 3] = ["std", "libm", "fast-math"];
+const FORBIDDEN: [&str; 2] = ["libm", "fast-math"];
 
 // AC: MP-03.3
 #[test]
-fn no_member_asks_glam_for_std_libm_fast_math_or_the_defaults() {
+fn no_member_asks_glam_for_libm_fast_math_or_the_defaults() {
     let metadata = MetadataCommand::new()
         .manifest_path(concat!(env!("CARGO_MANIFEST_DIR"), "/../../Cargo.toml"))
         .no_deps()

@@ -51,7 +51,7 @@ clap = { version = "4.6", features = ["derive"] }
 git-conventional = "0.12"
 # `zip` inflates with this crate but chooses no backend: its default feature, `rust_backend`, is one.
 flate2 = "1"
-glam = { version = "0.33", default-features = false, features = ["f64", "nostd-libm"] }
+glam = { version = "0.33", default-features = false, features = ["std"] }
 globset = "0.4"
 libm = "0.2"
 proc-macro2 = { version = "1.0", features = ["span-locations"] }
@@ -59,6 +59,7 @@ pulldown-cmark = { version = "0.13", default-features = false }
 motion-clips = { path = "crates/motion-clips" }
 motion-import = { path = "crates/motion-import" }
 motion-formats = { path = "crates/motion-formats" }
+motion-metrics = { path = "crates/motion-metrics" }
 motion-provenance = { path = "crates/motion-provenance" }
 motion-sim = { path = "crates/motion-sim" }
 rapier3d = "=0.36.1"

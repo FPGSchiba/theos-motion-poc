@@ -3,7 +3,29 @@
 The `motion` command. Each command is one module in `src/commands/` with its `Args` and a `run`
 function, one line in the `Command` enum and one match arm.
 
-- `motion fetch-clips [--list clips/clips.ron] [--data data]`: fetches the clips of the list, retargets
-  them to the body and records them in `data/LICENSES.md`. Run it from the root of the repository. It
-  prints per clip what the joints' axes dropped, what goes beyond joint limits, how low the feet get
-  and how fast the hands are, and fails when a clip failed.
+## `motion fetch-clips`
+
+```text
+motion fetch-clips [--list clips/clips.ron] [--data data]
+```
+
+Fetches the clips of the list, retargets them to the body and records them in `data/LICENSES.md`. Run
+it from the root of the repository. It prints per clip what the joints' axes dropped, what goes beyond
+joint limits, how low the feet get and how fast the hands are, and fails when a clip failed.
+
+## `motion measure`
+
+```text
+motion measure <scenes>… --episodes <folder> --out <file> [--strikes <folder>]
+```
+
+Measures the recorded episodes (`*.episode.msgpack`) of the scenes with `motion-metrics` and writes
+a results file (`docs/contracts/results.md`) with the command line, commit and machine of this
+run. A scene argument is a scene file or a folder with `*.scene.ron` files. `--strikes` also writes
+one strike report per episode, creating the folder.
+
+Nothing is overwritten. An existing `--out` or report (reports are checked before the first
+file is written), a missing folder for `--out`, `--out` named like a report and every error of the
+measurement end the command with exit code 1 and leave no new file. Notes (skipped episodes,
+strikes that cannot be searched) go to stderr. Run it in a git checkout: the commit comes from the
+current folder.

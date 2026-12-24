@@ -4,9 +4,10 @@
 //! `pub fn run(args: Args) -> anyhow::Result<()>`, one line in [`Command`] and one match arm in
 //! [`Command::run`].
 
-use clap::Subcommand;
-
 mod fetch_clips;
+mod measure;
+
+use clap::Subcommand;
 
 /// What `motion` can do.
 #[derive(Debug, Subcommand)]
@@ -16,6 +17,8 @@ pub enum Command {
     /// Run it from the root of the repository: every path, also those in the clip list, is
     /// relative to the current folder.
     FetchClips(fetch_clips::Args),
+    /// Measure recorded episodes and write a results file.
+    Measure(measure::Args),
 }
 
 impl Command {
@@ -26,6 +29,7 @@ impl Command {
     pub fn run(self) -> anyhow::Result<()> {
         match self {
             Self::FetchClips(args) => fetch_clips::run(args),
+            Self::Measure(args) => measure::run(args),
         }
     }
 }
