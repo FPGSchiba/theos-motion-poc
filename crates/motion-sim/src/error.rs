@@ -14,4 +14,12 @@ pub enum SimError {
         /// The keys of the settings, such as `rapier_version`.
         keys: Vec<&'static str>,
     },
+    /// There is not one state per part of the body.
+    #[error("got {found} part states for a body with {expected} parts")]
+    StateCount {
+        /// The parts of the body.
+        expected: usize,
+        /// The states given.
+        found: usize,
+    },
 }

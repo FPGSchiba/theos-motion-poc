@@ -4,7 +4,9 @@
 
 #![cfg(test)]
 
+mod doll;
 mod ground;
 mod human;
+mod motors;
 mod settings;
 mod support;

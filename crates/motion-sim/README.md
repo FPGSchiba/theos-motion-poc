@@ -2,3 +2,6 @@
 
 The physics of the motion proof of concept (phase P02): a body file becomes a doll in a Rapier
 world. The human body itself is the file `bodies/human.body.ron`, tested in `tests/sim/human.rs`.
+
+`doll::Doll` puts a body into a world and reads its parts back; `settings` makes the world and `ground`
+its ground.
