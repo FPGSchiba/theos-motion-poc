@@ -36,7 +36,9 @@ pub struct Strikes {
 pub struct Detection {
     /// The least speed of the tip relative to the pelvis that counts, in m/s.
     pub min_speed: f32,
-    /// The least distance between two strikes of one part, in steps.
+    /// The window of a search, in steps: a step exactly `min_gap` steps from a strike is inside it,
+    /// so strikes found by a search are at least `min_gap + 1` steps apart. The validator refuses
+    /// only strikes of one part that are closer than `min_gap`.
     pub min_gap: u32,
     /// How many steps back the change of momentum looks, 1 or more.
     pub window: u32,

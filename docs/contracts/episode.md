@@ -142,11 +142,13 @@ A length in a damaged file that is far larger than the file allocates nothing of
 - `EpisodeReader::new(read)` reads and checks the header; the reader is an iterator of
   `Result<Step, FormatError>`, and `header()` and `end()` give the rest. It takes any
   `std::io::Read` and reads no byte more than the records it returns, and one byte after `end` to
-  see that nothing follows. It reads the first record twice, once for `format` and `version` alone, so that a header of version 2 with keys of its own
-  says "version 2 is not supported" and not "unknown key".
+  see that nothing follows. It reads the first record twice, once for `format` and `version` alone,
+  so that a header of version 2 with keys of its own says "version 2 is not supported" and not
+  "unknown key". **Pass a `BufReader<File>`**: a plain `File` is about 30 times slower, because the
+  reader asks for few bytes at a time.
 - The writer and the reader check by the same rules. The writer writes **maps with the names of the
-  fields** and never arrays, so that a reader can refuse an unknown key; a reader also accepts
-  positional arrays. Nesting deeper than 64 levels is refused, so a hostile file cannot exhaust the
+  fields** and never arrays, so that a reader can refuse an unknown key; the reader accepts maps only and refuses a record
+  written as an array (probed for the header and for a step). Nesting deeper than 64 levels is refused, so a hostile file cannot exhaust the
   stack.
 
 ## Paths of problems

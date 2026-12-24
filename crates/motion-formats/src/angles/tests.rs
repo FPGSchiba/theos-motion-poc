@@ -189,3 +189,65 @@ fn angles_to_rotation_and_back_is_the_identity_for_reachable_angles() {
         }
     }
 }
+
+const NOT_FINITE: [f32; 3] = [f32::NAN, f32::INFINITY, f32::NEG_INFINITY];
+
+// AC: MP-01.1
+#[test]
+fn a_rotation_that_is_not_finite_gives_nan_angles_for_every_axis() {
+    let frames = [None, Some(turn([0.0, 0.0, 1.0], FRAC_PI_2))];
+    let axes: [&[Axis]; 3] = [&[Axis::X], &[Axis::X, Axis::Y], &[Axis::Y]];
+    for frame in frames {
+        for locked in axes {
+            let j = joint(locked, frame);
+            for bad in NOT_FINITE {
+                for place in 0..4 {
+                    let mut r = [0.0, 0.0, 0.0, 1.0];
+                    r[place] = bad;
+                    let got = joint_angles(r, &j);
+                    assert_eq!(got.len(), j.axes.len());
+                    assert!(got.iter().all(|a| a.is_nan()), "{r:?} gave {got:?}");
+                }
+            }
+        }
+    }
+}
+
+// AC: MP-01.1
+#[test]
+fn a_rotation_of_length_zero_still_gives_zero_angles() {
+    let j = joint(&[Axis::X, Axis::Y], None);
+    assert_close(&joint_angles([0.0; 4], &j), &[0.0, 0.0], 0.0);
+}
+
+// AC: MP-01.1
+#[test]
+fn an_angle_that_is_not_finite_gives_a_quaternion_of_nan() {
+    let frames = [None, Some(turn([0.0, 0.0, 1.0], FRAC_PI_2))];
+    for frame in frames {
+        let j = joint(&[Axis::X, Axis::Z], frame);
+        for bad in NOT_FINITE {
+            for angles in [[bad, 0.2], [0.2, bad], [bad, bad]] {
+                let q = rotation_from_angles(&angles, &j);
+                assert!(q.iter().all(|p| p.is_nan()), "{angles:?} gave {q:?}");
+            }
+        }
+    }
+}
+
+// AC: MP-01.1
+#[test]
+fn an_angle_that_no_axis_uses_cannot_spoil_the_rotation() {
+    let j = joint(&[Axis::X], None);
+    for bad in NOT_FINITE {
+        let q = rotation_from_angles(&[0.5, bad], &j);
+        assert_close(&q, &rotation_from_angles(&[0.5], &j), 0.0);
+    }
+    // A joint with locked axes only reads the angles of its own axes.
+    let j = joint(&[Axis::Y], None);
+    assert!(
+        rotation_from_angles(&[f32::NAN], &j)
+            .iter()
+            .all(|p| p.is_nan())
+    );
+}

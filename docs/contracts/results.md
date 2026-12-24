@@ -66,7 +66,7 @@ to change another one adds it here first. Each key names the field of Rapier 0.3
 | Key | Content |
 |---|---|
 | `rapier_version` | the version of `rapier3d` that ran, not empty |
-| `features` | the cargo features of Rapier that are on, sorted, each once |
+| `features` | the enabled cargo features of `rapier3d`, `default` replaced by the features it lists, without those another enabled feature turns on; sorted, each once; compared with `==`. Example for 0.36.1: `["dim3", "f32", "std"]` (`alloc` is left out: `std` turns it on) |
 | `steps_per_second` | above 0; `dt` is `1 / steps_per_second` (`IntegrationParameters::dt`) |
 | `gravity` | `[x, y, z]` in m/s², finite; the vector given to `PhysicsPipeline::step` |
 | `joints` | `Impulse` (`ImpulseJointSet`) or `Multibody` (`MultibodyJointSet`) |
@@ -96,7 +96,9 @@ contents are the names and values of the sweep, so the contents are not keys of 
 
 - A value is a text or a number, written bare. A whole number in a file is read as the same number
   written with a point, so `300` and `300.0` are the same condition. A text and a number are different
-  values: `"300"` is not `300`. A boolean, a list or `null` is refused.
+  values: `"300"` is not `300`. A boolean, a list or `null` is refused. A whole number above 2^53 is
+  rounded when it is read, so two of them can become the same point: write such values (large
+  seeds) as text.
 - Names are not empty and numbers are finite (a number such as `1e999` is refused by the parser).
 - A name given twice in one map is refused, where a map type would silently keep the last.
 - The serde code does not depend on JSON, so the episode format (MessagePack) holds the same type in

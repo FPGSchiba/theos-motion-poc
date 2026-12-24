@@ -109,7 +109,7 @@ impl Conditions {
 
     /// Names are not empty and numbers are finite. The path of a problem is that of the whole map:
     /// a name from the file is not repeated in it.
-    pub fn check(&self, checks: &mut Checks, path: impl fmt::Display + Copy) {
+    pub(crate) fn check(&self, checks: &mut Checks, path: impl fmt::Display + Copy) {
         checks.require(
             self.0.keys().all(|name| !name.is_empty()),
             path,

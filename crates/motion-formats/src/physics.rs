@@ -29,7 +29,10 @@ pub enum JointKind {
 pub struct PhysicsSettings {
     /// The version of `rapier3d` that ran, such as `0.36.1`.
     pub rapier_version: String,
-    /// The cargo features of Rapier that are on, sorted and each once.
+    /// The enabled cargo features of `rapier3d`, with `default` replaced by the features it lists
+    /// and without those that another enabled feature turns on; sorted, each once. It is compared
+    /// with `==`: for 0.36.1 with its defaults it is `["dim3", "f32", "std"]`, as `std` turns on
+    /// `alloc`.
     pub features: Vec<String>,
     /// Steps per second; `dt` is its inverse (`IntegrationParameters::dt`).
     pub steps_per_second: u32,

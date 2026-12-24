@@ -99,9 +99,9 @@ The helper, with limits that are 0 or more like every value here:
   sideways so that the pelvis starts above `position`. The clip keeps this placement for the whole
   episode, and its own heading is not removed. On bumpy ground the body starts higher by `height`,
   so it never starts inside the ground.
-- **Clips.** The first clip is the base and starts at step 0; a later one starts at the same step
-  as the one before or after it, so a punch may start at any step of a walk, step 0 included. At
-  episode time `t` a clip is played at `from + (t - start_step·dt)`.
+- **Clips.** The first clip is the base and starts at step 0; each later clip starts at the
+  same step as the clip listed before it, or later, so a punch may start at any step of a walk,
+  step 0 included. At episode time `t` a clip is played at `from + (t - start_step·dt)`.
 - How a clip's height follows the bumps of the ground, and how a later clip is laid over the first,
   is left to P08.
 - A shove pushes the part with `force` during the steps `start_step` to `start_step + steps - 1`.

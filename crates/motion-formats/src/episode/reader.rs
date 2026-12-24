@@ -18,6 +18,9 @@ use crate::text::path_text;
 /// counts the steps, and no byte follows it. A stream that ends before its end record gives every
 /// whole step and then [`FormatError::Incomplete`], never a complete episode. The reader takes no
 /// byte more than the records it returns, except the one byte it asks for after the end record.
+///
+/// Pass a `BufReader<File>`, not a plain `File`: the reader asks for few bytes at a time, and a
+/// plain file is about 30 times slower.
 #[derive(Debug)]
 pub struct EpisodeReader<R: Read> {
     read: R,

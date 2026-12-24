@@ -21,14 +21,20 @@ pub(crate) fn conjugate(q: [f32; 4]) -> [f32; 4] {
     [-q[0], -q[1], -q[2], q[3]]
 }
 
-/// `q` scaled to length 1; the identity for a quaternion of length 0 or one that is not finite.
+/// `q` scaled to length 1; the identity for a quaternion of length 0; four NaN for one that has a
+/// part that is not finite, so that a failed simulation stays visible.
 pub(crate) fn normalise(q: [f32; 4]) -> [f32; 4] {
-    let length = q.iter().map(|p| p * p).sum::<f32>().sqrt();
-    if length.is_finite() && length > 0.0 {
-        q.map(|p| p / length)
-    } else {
-        IDENTITY
+    if !q.iter().all(|p| p.is_finite()) {
+        return [f32::NAN; 4];
     }
+    // Scaled by the largest part first, so that the squares cannot overflow.
+    let largest = q.iter().fold(0.0_f32, |m, p| m.max(p.abs()));
+    if largest == 0.0 {
+        return IDENTITY;
+    }
+    let scaled = q.map(|p| p / largest);
+    let length = scaled.iter().map(|p| p * p).sum::<f32>().sqrt();
+    scaled.map(|p| p / length)
 }
 
 /// The same rotation with `w ≥ 0`: `q` and `-q` turn alike.
@@ -87,8 +93,16 @@ mod tests {
         let q = normalise([2.0, 0.0, 0.0, 0.0]);
         assert_eq!(q, [1.0, 0.0, 0.0, 0.0]);
         assert_eq!(normalise([0.0; 4]), IDENTITY);
-        assert_eq!(normalise([f32::NAN, 0.0, 0.0, 1.0]), IDENTITY);
-        assert_eq!(normalise([f32::INFINITY, 0.0, 0.0, 1.0]), IDENTITY);
+        for bad in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+            let q = normalise([bad, 0.0, 0.0, 1.0]);
+            assert!(q.iter().all(|p| p.is_nan()), "{q:?}");
+        }
+        // Large but finite parts do not overflow the length.
+        let q = normalise([3.0e30, 0.0, 0.0, 4.0e30]);
+        assert!(
+            (q[0] - 0.6).abs() < 1e-6 && (q[3] - 0.8).abs() < 1e-6,
+            "{q:?}"
+        );
     }
 
     #[test]

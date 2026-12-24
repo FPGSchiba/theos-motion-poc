@@ -12,9 +12,16 @@ use crate::quaternion::{IDENTITY, conjugate, multiply, normalise, upper_half};
 /// The angle of the joint about each of its axes, in the order of the file.
 ///
 /// A rotation the joint cannot reach is replaced first by one it can: what turns about a locked
-/// axis is dropped and the rest scaled back to length 1, or the identity when nothing is left.
+/// axis is dropped and the rest scaled back to length 1, or the identity when nothing is left. A
+/// rotation of length 0 counts as the identity.
+///
+/// A failed simulation stays visible: when any part of `rotation` is NaN or infinite, every angle
+/// of the joint is NaN.
 #[must_use]
 pub fn joint_angles(rotation: [f32; 4], joint: &Joint) -> Vec<f32> {
+    if !rotation.iter().all(|p| p.is_finite()) {
+        return vec![f32::NAN; joint.axes.len()];
+    }
     let frame = frame_of(joint);
     let q = upper_half(normalise(multiply(
         conjugate(frame),
@@ -38,8 +45,14 @@ pub fn joint_angles(rotation: [f32; 4], joint: &Joint) -> Vec<f32> {
 /// Sets `q_i = sin(angle_i / 2)` and `w = sqrt(1 - Σ q_i²)`. When the sum of squares exceeds 1
 /// the three parts are scaled to length 1 and `w` is 0: such targets belong to no rotation, so
 /// [`joint_angles`] does not give them back.
+///
+/// When an angle that is used (one for an axis of the joint) is NaN or infinite, the result is
+/// four NaN, so that a failed simulation stays visible.
 #[must_use]
 pub fn rotation_from_angles(angles: &[f32], joint: &Joint) -> [f32; 4] {
+    if joint.axes.iter().zip(angles).any(|(_, a)| !a.is_finite()) {
+        return [f32::NAN; 4];
+    }
     let mut parts = [0.0_f32; 3];
     for (axis, angle) in joint.axes.iter().zip(angles) {
         parts[axis.axis.index()] = (angle / 2.0).sin();

@@ -118,6 +118,11 @@ it needs no conversion. It is not an Euler angle.
   [-1, 1].
 - A rotation the joint cannot reach is first replaced by one it can: the parts of `q` on locked
   axes become 0 and the rest is scaled back to length 1, or it is the identity when nothing is left.
+  A rotation of length 0 counts as the identity.
+- **A failed simulation stays visible.** When any part of the rotation given to `joint_angles` is
+  NaN or infinite, every angle of the joint is NaN. When an angle given to `rotation_from_angles`
+  that belongs to one of the joint's axes is NaN or infinite, the quaternion is four NaN. Angles
+  beyond the joint's axes are ignored, also when they are not finite.
 - `rotation_from_angles` sets `q_i = sin(angle_i / 2)` and `w = sqrt(1 - Σ q_i²)`. When the sum of
   squares exceeds 1 it scales the parts to length 1; such targets belong to no rotation, so the
   angles that come back are not the ones given.
