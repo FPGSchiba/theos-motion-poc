@@ -107,7 +107,9 @@ give the `motion` command that the ACs name.
   P02. It first messages the others (P03, P04, P05, P07) and starts only if nobody has claimed it.
 - That PR also adds the helper for results files: command line, commit, `dirty` and machine, in the
   types of `motion_formats::results`. It is a library crate, `crates/motion-provenance` **(call)**,
-  because P05's bench may not live in the binary.
+  because P05's bench is a Python script and wraps these functions. The command line is that of the
+  process (`std::env::args`), so in Python it is Python's. Outside a git checkout, or without `git`,
+  the functions return a typed error and never panic.
 
 ## 5. The human body
 
