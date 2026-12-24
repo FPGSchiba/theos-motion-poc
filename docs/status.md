@@ -12,7 +12,7 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
 | P03 | Clip pipeline | 1 | todo | | |
 | P04 | Recorder and viewer | 1 | todo | | |
 | P05 | Training bridge | 1 | todo | | |
-| P06 | PPO trainer | 1 | todo | | |
+| P06 | PPO trainer | 1 | spec-pr | #PR | |
 | P07 | Metrics | 1 | todo | | |
 | P08 | Driven doll | 2 | todo | | |
 | P09 | Standing task | 2 | todo | | |
@@ -24,6 +24,7 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
 
 | Phase | Worktree | Branch | Owns | Uses |
 |---|---|---|---|---|
+| P06 | `.worktrees/P06-ppo-trainer-spec` | `spec/P06-ppo-trainer` | `python/motion_trainer/`, `tests/trainer/`, `crates/motion-policy/`; shared with P05: root `pyproject.toml`, `uv.lock` | contracts `layout` and `results` (physics settings); the vector environment of P05 |
 
 ## Result questions
 
