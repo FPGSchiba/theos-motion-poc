@@ -1,0 +1,7 @@
+//! Behaviour tests of the metrics. One module per task, and `support` for the synthetic walker
+//! and the episodes they all build.
+
+#![cfg(test)]
+
+mod episode;
+mod support;

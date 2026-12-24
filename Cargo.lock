@@ -656,6 +656,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "motion-metrics"
+version = "0.1.0"
+dependencies = [
+ "glam 0.33.12",
+ "motion-formats",
+ "thiserror",
+]
+
+[[package]]
 name = "multiversion_no_op"
 version = "1.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"

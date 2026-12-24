@@ -1,0 +1,189 @@
+//! What the tests share. Everything here is synthetic: a made-up body, the walker, and episodes
+//! built step by step, so every answer is known.
+
+use std::f32::consts::PI;
+
+use motion_formats::body::{self, Axis, Body, Joint, JointAxis, Limits, Motor, Part, Role, Shape};
+use motion_formats::episode::{
+    Contact, ContactOther, EndReason, Header, HelperWrench, PartState, Step, Target,
+};
+use motion_formats::ground::Ground;
+use motion_formats::physics::{JointKind, PhysicsSettings};
+use motion_formats::scene::{self, Pose, Scene, Start};
+use motion_formats::{FormatName, FormatVersion};
+
+use motion_metrics::Episode;
+
+/// The walker: 50 kg, balls of radius 0.0625, friction 0.8, one axis per joint. With gravity
+/// `[0, -10, 0]` it weighs 500 N.
+pub fn walker() -> Body {
+    let part = |name: &str, mass: f32, position: [f32; 3], role: Option<Role>| Part {
+        name: name.to_owned(),
+        shape: Shape::Ball { radius: 0.0625 },
+        mass,
+        position,
+        friction: 0.8,
+        roles: role.map(|r| vec![r]),
+    };
+    let joint = |name: &str, parent: &str, child: &str, anchor: [f32; 3]| Joint {
+        name: name.to_owned(),
+        parent: parent.to_owned(),
+        child: child.to_owned(),
+        anchor,
+        frame: None,
+        axes: vec![JointAxis {
+            axis: Axis::X,
+            limits: Limits { min: -PI, max: PI },
+            motor: Motor {
+                stiffness: 0.0,
+                damping: 0.0,
+                max_torque: 0.0,
+            },
+        }],
+    };
+    let body = Body {
+        format: FormatName::default(),
+        version: FormatVersion::default(),
+        name: "walker".to_owned(),
+        parts: vec![
+            part("pelvis", 10.0, [0.0, 1.0, 0.0], Some(Role::Pelvis)),
+            part("chest", 20.0, [0.0, 1.5, 0.0], Some(Role::Chest)),
+            part("head", 5.0, [0.0, 1.875, 0.0], Some(Role::Head)),
+            part("arm", 3.0, [0.5, 1.5, 0.0], None),
+            part("hand", 2.0, [1.0, 1.5, 0.0], Some(Role::Striker)),
+            part("left_foot", 5.0, [0.25, 0.0625, 0.0], Some(Role::Foot)),
+            part("right_foot", 5.0, [-0.25, 0.0625, 0.0], Some(Role::Foot)),
+        ],
+        no_contact: None,
+        joints: vec![
+            joint("spine", "pelvis", "chest", [0.0, 1.25, 0.0]),
+            joint("neck", "chest", "head", [0.0, 1.75, 0.0]),
+            joint("shoulder", "chest", "arm", [0.25, 1.5, 0.0]),
+            joint("wrist", "arm", "hand", [0.75, 1.5, 0.0]),
+            joint("left_hip", "pelvis", "left_foot", [0.25, 1.0, 0.0]),
+            joint("right_hip", "pelvis", "right_foot", [-0.25, 1.0, 0.0]),
+        ],
+    };
+    assert!(body::validate(&body).is_ok(), "the walker is a valid body");
+    body
+}
+
+/// The walker at rest on flat ground, scene `flat`, one reward `upright`, gravity `[0, -10, 0]`
+/// and 60 steps per second.
+pub fn header() -> Header {
+    let body = walker();
+    let scene = Scene {
+        format: FormatName::default(),
+        version: FormatVersion::default(),
+        name: "flat".to_owned(),
+        body: "data/walker.body.ron".to_owned(),
+        ground: Ground::Flat { friction: 0.8 },
+        start: Start {
+            position: [0.0, 0.0],
+            yaw: 0.0,
+            pose: Pose::Rest,
+        },
+        clips: None,
+        shoves: None,
+        helper: None,
+        seed: 0,
+        steps: 600,
+    };
+    assert!(scene::validate(&scene).is_ok(), "the scene is valid");
+    let start = body.parts.iter().map(|p| at_rest(p.position)).collect();
+    Header {
+        format: FormatName::default(),
+        version: FormatVersion::default(),
+        body,
+        scene,
+        clips: Vec::new(),
+        controller: "synthetic".to_owned(),
+        conditions: None,
+        physics: PhysicsSettings {
+            rapier_version: "0.36.1".to_owned(),
+            features: ["dim3", "f32", "std"].map(str::to_owned).to_vec(),
+            steps_per_second: 60,
+            gravity: [0.0, -10.0, 0.0],
+            joints: JointKind::Impulse,
+            solver_iterations: 8,
+            internal_pgs_iterations: 1,
+            stabilization_iterations: 1,
+            warmstart_joints: true,
+            max_ccd_substeps: 1,
+        },
+        commit: "0123456789abcdef0123456789abcdef01234567".to_owned(),
+        rewards: vec!["upright".to_owned()],
+        start,
+    }
+}
+
+fn at_rest(position: [f32; 3]) -> PartState {
+    PartState {
+        position,
+        rotation: [0.0, 0.0, 0.0, 1.0],
+        velocity: [0.0; 3],
+        angular_velocity: [0.0; 3],
+    }
+}
+
+/// `count` steps for `header`: every part at rest where the header starts it, no contact, no
+/// helper, zero targets and rewards. `change` may alter step `n`, given as `(n, step)`.
+pub fn steps(header: &Header, count: u32, change: impl Fn(u32, &mut Step)) -> Vec<Step> {
+    (0..count)
+        .map(|n| {
+            let mut step = Step {
+                step: n,
+                parts: header.start.clone(),
+                targets: vec![
+                    Target {
+                        angle: 0.0,
+                        velocity: 0.0
+                    };
+                    header.body.axis_count()
+                ],
+                helper: HelperWrench {
+                    force: [0.0; 3],
+                    torque: [0.0; 3],
+                },
+                contacts: Vec::new(),
+                rewards: vec![0.0; header.rewards.len()],
+            };
+            change(n, &mut step);
+            step
+        })
+        .collect()
+}
+
+/// An episode of the walker that finished, with `steps` steps that `change` may alter.
+pub fn episode(steps: u32, change: impl Fn(u32, &mut Step)) -> Episode {
+    episode_with(header(), steps, EndReason::Finished, change)
+}
+
+/// [`episode`] with its own header and end reason.
+pub fn episode_with(
+    header: Header,
+    count: u32,
+    reason: EndReason,
+    change: impl Fn(u32, &mut Step),
+) -> Episode {
+    let collected = self::steps(&header, count, change);
+    Episode::new(header, collected, reason).expect("the synthetic episode is valid")
+}
+
+/// The place of the part called `part` in the walker.
+pub fn index(part: &str) -> usize {
+    walker()
+        .part_index(part)
+        .unwrap_or_else(|| panic!("the walker has no part {part}"))
+}
+
+/// A contact of `part` with the ground at `point`: normal up, impulse 1.
+pub fn ground_contact(part: &str, point: [f32; 3]) -> Contact {
+    Contact {
+        part: u32::try_from(index(part)).expect("few parts"),
+        other: ContactOther::Ground,
+        point,
+        normal: [0.0, 1.0, 0.0],
+        impulse: 1.0,
+    }
+}

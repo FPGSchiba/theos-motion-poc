@@ -1,0 +1,9 @@
+# motion-metrics
+
+The metrics of the motion proof of concept (phase P07): they read episode records and give
+numbers such as the helper share, falls per minute, joint position error, foot sliding and the
+speed of the limbs.
+
+An [`Episode`](src/episode.rs) holds one episode in memory. `broken` finds an episode that cannot
+be measured. Each metric is a module of its own that gives totals for one episode; the totals of
+all episodes of a point are added before a value is computed.
