@@ -1,6 +1,6 @@
 //! One run over the list, clip by clip: compute everything, then write.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -91,7 +91,7 @@ impl Run<'_> {
         let bvh = match self.stored_bvh(entry)? {
             Some(bytes) => Bvh {
                 bytes,
-                downloaded: false,
+                downloaded: downloads.brought(entry),
             },
             None => Bvh {
                 bytes: downloads.bvh(entry)?,
@@ -229,6 +229,8 @@ fn key(entry: &ClipEntry) -> Key {
 struct Downloads<'a> {
     downloader: &'a Downloader,
     done: HashMap<Key, Result<Vec<u8>, Arc<DownloadError>>>,
+    /// The stored files whose content came from the network in this run.
+    brought: HashSet<String>,
 }
 
 impl<'a> Downloads<'a> {
@@ -236,6 +238,7 @@ impl<'a> Downloads<'a> {
         Self {
             downloader,
             done: HashMap::new(),
+            brought: HashSet::new(),
         }
     }
 
@@ -251,10 +254,17 @@ impl<'a> Downloads<'a> {
             })
             .as_ref()
             .map_err(Arc::clone)?;
-        match &entry.member {
-            Some(member) => self.downloader.member(file, member).map_err(Arc::new),
-            None => Ok(file.clone()),
-        }
+        let bvh = match &entry.member {
+            Some(member) => self.downloader.member(file, member).map_err(Arc::new)?,
+            None => file.clone(),
+        };
+        self.brought.insert(entry.stored_file());
+        Ok(bvh)
+    }
+
+    /// Whether the BVH of `entry` came from the network in this run.
+    fn brought(&self, entry: &ClipEntry) -> bool {
+        self.brought.contains(&entry.stored_file())
     }
 
     /// Forgets the files that none of the clips to come needs; one may have 100 MB.

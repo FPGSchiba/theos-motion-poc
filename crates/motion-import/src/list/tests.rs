@@ -130,7 +130,7 @@ fn stored_and_clip_files_follow_the_map_and_the_member() {
     assert_eq!(list.clips[0].clip_file(), "clips/walk.clip.json");
     assert_eq!(list.clips[1].stored_file(), "accad-male2/plain.bvh");
     assert_eq!(list.clips[1].clip_file(), "clips/plain.clip.json");
-    assert_eq!(list.clips[2].stored_file(), "accad-male2/X.bvh");
+    assert_eq!(list.clips[2].stored_file(), "accad-male2/a_b_X.bvh");
 }
 
 #[test]
@@ -167,6 +167,15 @@ fn every_rule_has_a_refusal_that_names_the_clip_and_the_key() {
         ("member", "\"NUL.bvh\"", "member"),
         ("member", "\"com1.take.bvh\"", "member"),
         ("member", "\"a\\\\b.bvh\"", "member"),
+        ("member", "\"../x.bvh\"", "member"),
+        ("member", "\"a/../x.bvh\"", "member"),
+        ("member", "\"./x.bvh\"", "member"),
+        ("member", "\"/x.bvh\"", "member"),
+        ("member", "\"a//x.bvh\"", "member"),
+        ("member", "\"a\\\\b/x.bvh\"", "member"),
+        ("member", "\"a b/x.bvh\"", "member"),
+        ("member", "\".a/x.bvh\"", "member"),
+        ("member", "\"NUL/x.bvh\"", "member"),
         ("member", "\"\u{fc}.bvh\"", "member"),
         ("unit", "0.0", "unit"),
         ("unit", "-1.0", "unit"),
@@ -289,11 +298,14 @@ fn two_clips_from_one_file_are_fine_when_they_agree() {
 }
 
 #[test]
-fn the_same_stored_file_with_another_url_hash_or_member_is_refused() {
+fn the_same_stored_file_with_another_download_or_credit_is_refused() {
     let other_hash = "\"0000000000000000000000000000000000000000000000000000000000000000\"";
     for (key, value) in [
         ("url", "\"https://example.org/other.zip\""),
         ("sha256", other_hash),
+        ("title", "\"Another walk\""),
+        ("author", "\"Somebody\""),
+        ("licence", "\"CC0-1.0\""),
     ] {
         match ClipList::load(&two(&[(key, value)])) {
             Err(ListError::Clash {
@@ -312,14 +324,15 @@ fn the_same_stored_file_with_another_url_hash_or_member_is_refused() {
 }
 
 #[test]
-fn a_hash_in_another_case_is_the_same_hash() {
+fn a_hash_or_a_licence_in_another_case_is_the_same() {
+    assert!(ClipList::load(&two(&[("licence", "\"cc-by-3.0\"")])).is_ok());
     let upper = format!("\"{}\"", SHA.to_ascii_uppercase());
     assert!(ClipList::load(&two(&[("sha256", &upper)])).is_ok());
 }
 
 #[test]
 fn files_that_differ_only_in_case_are_refused_as_if_equal() {
-    for member in ["\"male2_b3_walk.bvh\"", "\"sub/MALE2_B3_WALK.bvh\""] {
+    for member in ["\"male2_b3_walk.bvh\"", "\"MALE2_B3_WALK.bvh\""] {
         assert!(
             matches!(
                 ClipList::load(&two(&[("member", member)])),
@@ -342,18 +355,19 @@ fn different_members_of_one_map_and_the_same_member_of_two_maps_are_fine() {
 }
 
 #[test]
-fn a_member_from_a_folder_and_one_without_clash_when_their_last_parts_are_equal() {
-    let text = two(&[
-        ("member", "\"a/Male2_B3_Walk.bvh\""),
-        (
-            "sha256",
-            "\"0000000000000000000000000000000000000000000000000000000000000000\"",
-        ),
-    ]);
-    assert!(matches!(
-        ClipList::load(&text),
-        Err(ListError::Clash { .. })
-    ));
+fn members_of_two_folders_are_two_files_unless_their_joined_names_are_equal() {
+    let with = |first: &str, second: &str| {
+        let entries = [
+            entry(&[("member", first)]),
+            entry_named("other", &[("member", second)]),
+        ];
+        ClipList::load(&list_of(1, "bodies/human.body.ron", &entries))
+    };
+    assert!(with("\"a/w.bvh\"", "\"b/w.bvh\"").is_ok());
+    match with("\"a/w.bvh\"", "\"a_w.bvh\"") {
+        Err(ListError::Clash { reason, .. }) => assert!(reason.contains("member"), "{reason}"),
+        other => panic!("expected a clash, got {other:?}"),
+    }
 }
 
 #[test]

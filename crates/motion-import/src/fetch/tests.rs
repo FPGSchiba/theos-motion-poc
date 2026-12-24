@@ -13,8 +13,8 @@ use world::{BODY, EMPTY_TABLE, Entry, World, bvh_text};
 
 mod world;
 
-const PUNCH: &str = "made-up/punch.bvh";
-const JAB: &str = "made-up/jab.bvh";
+const PUNCH: &str = "made-up/set_punch.bvh";
+const JAB: &str = "made-up/set_jab.bvh";
 const PUNCH_CLIP: &str = "clips/punch.clip.json";
 const JAB_CLIP: &str = "clips/jab.clip.json";
 
@@ -50,7 +50,7 @@ fn the_first_run_writes_the_bvh_the_clip_and_their_rows() {
     assert_eq!(fetched.dropped.len(), world::standin().joints.len());
 
     assert_eq!(world.names(), ["LICENSES.md", PUNCH_CLIP, PUNCH]);
-    assert_eq!(world.read("data/made-up/punch.bvh"), bvh_text(20));
+    assert_eq!(world.read("data/made-up/set_punch.bvh"), bvh_text(20));
     let clip = world.clip("punch");
     assert_eq!(
         (clip.name.as_str(), clip.body.as_deref()),
@@ -116,7 +116,7 @@ fn a_deleted_or_changed_bvh_is_fetched_again_and_the_rows_keep_their_dates() {
     let world = World::new(&entries[..1]);
     world.run_well(24);
     let before = world.files();
-    let bvh = world.paths.data.join("made-up").join("punch.bvh");
+    let bvh = world.paths.data.join("made-up").join("set_punch.bvh");
     fs::remove_file(&bvh).expect("removes");
     assert_eq!(world.run_well(25), [(true, true)]);
     assert_eq!((server.requests(), world.files()), (2, before.clone()));
@@ -181,7 +181,7 @@ fn a_clip_that_fails_changes_nothing_and_the_other_clip_is_made() {
                 member: Some("set/broken.bvh"),
                 ..punch.clone()
             },
-            |f| matches!(f, ClipFailure::Import { file, .. } if file == "made-up/broken.bvh"),
+            |f| matches!(f, ClipFailure::Import { file, .. } if file == "made-up/set_broken.bvh"),
         ),
         (
             "no map",
@@ -204,7 +204,7 @@ fn a_clip_that_fails_changes_nothing_and_the_other_clip_is_made() {
         let world = World::new(std::slice::from_ref(&punch));
         world.run_well(24);
         // The BVH does not fit its row any more, so the clip needs the download again.
-        world.write("data/made-up/punch.bvh", "damaged");
+        world.write("data/made-up/set_punch.bvh", "damaged");
         let before = world.files();
         world.list(&[entry, jab.clone()]);
         let results = world.run(25);
@@ -279,16 +279,41 @@ fn a_bvh_without_a_zip_is_stored_under_the_name_of_the_clip_and_follows_the_hash
 
 // AC: MP-03.4
 #[test]
-fn a_member_with_a_path_that_leaves_the_folder_stays_in_the_folder_of_its_map() {
-    let zip = zip_of(&[("../../x.bvh", bvh_text(20).as_bytes())]);
-    let server = Server::start(&[("/a", Reply::ok(&zip))]);
-    let world = World::new(&[Entry::new("x", Some("../../x.bvh"), server.url("/a"), &zip)]);
+fn a_corrected_folder_of_the_member_fetches_the_other_file() {
+    let zip = zip_of(&[
+        ("a/w.bvh", bvh_text(20).as_bytes()),
+        ("b/w.bvh", bvh_text(10).as_bytes()),
+    ]);
+    let server = Server::start(&[("/w.zip", Reply::ok(&zip))]);
+    let entry = Entry::new("w", Some("a/w.bvh"), server.url("/w.zip"), &zip);
+    let world = World::new(std::slice::from_ref(&entry));
     world.run_well(24);
-    assert_eq!(
-        world.names(),
-        ["LICENSES.md", "clips/x.clip.json", "made-up/x.bvh"]
-    );
-    assert!(!world.root().join("x.bvh").exists());
+    let first = world.clip("w");
+    world.list(&[Entry {
+        member: Some("b/w.bvh"),
+        ..entry
+    }]);
+    assert_eq!(world.run_well(25), [(true, true)]);
+    assert_eq!(server.requests(), 2);
+    let second = world.clip("w");
+    assert_ne!(first.joints, second.joints);
+    assert_eq!(second.source.file.as_deref(), Some("made-up/b_w.bvh"));
+    assert_eq!(world.read("data/made-up/b_w.bvh"), bvh_text(10));
+    world.assert_licences_pass();
+}
+
+// AC: MP-03.4
+#[test]
+fn every_clip_of_a_bvh_that_came_in_this_run_says_so() {
+    let (server, [punch, _]) = two_clips();
+    let again = Entry {
+        name: "again",
+        ..punch.clone()
+    };
+    let world = World::new(&[punch, again]);
+    assert_eq!(world.run_well(24), [(true, true), (true, true)]);
+    assert_eq!(server.requests(), 1);
+    assert_eq!(world.run_well(25), [(false, false), (false, false)]);
 }
 
 // AC: MP-03.4
@@ -349,7 +374,7 @@ fn data_may_be_a_link_to_a_folder() {
     world.run_well(24);
     assert_eq!(world.run_well(25), [(false, false), (false, false)]);
     assert_eq!(server.requests(), 1);
-    assert!(shared.join("made-up/punch.bvh").exists());
+    assert!(shared.join("made-up/set_punch.bvh").exists());
     let kind = fs::symlink_metadata(&world.paths.data).expect("is there");
     assert!(kind.file_type().is_symlink());
     world.assert_licences_pass();

@@ -87,13 +87,18 @@ fn the_shipped_settings_refuse_plain_http_before_any_request() {
     assert_eq!(shipped.limit, 100_000_000);
 }
 
-/// TLS starts with the crypto of `ring`: without a provider `ureq` would panic here.
 // AC: MP-03.4
+/// TLS starts with the crypto of `ring`: without a provider `ureq` would panic here. The agent is
+/// the shipped one without the proxy of the environment.
 #[test]
 fn an_https_address_starts_tls_and_a_server_without_it_is_an_error() {
     let server = Server::start(&[("/a", Reply::ok(b"abc"))]);
     let url = server.url("/a").replace("http://", "https://");
-    let error = Downloader::new().fetch(&url, "").expect_err("no TLS");
+    let direct = Downloader {
+        agent: settings().https_only(true).proxy(None).build().new_agent(),
+        limit: LIMIT,
+    };
+    let error = direct.fetch(&url, "").expect_err("no TLS");
     assert!(matches!(error, DownloadError::Request { .. }), "{error}");
     assert_eq!(server.requests(), 1);
 }

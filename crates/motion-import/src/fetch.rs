@@ -64,8 +64,8 @@ pub struct Outcome {
 /// A clip that is in `data/` and in the table.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Fetched {
-    /// Whether the BVH came from the network in this run (one download may serve several clips)
-    /// and not from `data/`.
+    /// Whether the BVH came from the network in this run. It is true for every clip of such a BVH,
+    /// also when an earlier clip of the run brought it.
     pub downloaded: bool,
     /// Whether the BVH or the clip file was written; false when both were there already.
     pub written: bool,

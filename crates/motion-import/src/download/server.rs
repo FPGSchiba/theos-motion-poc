@@ -116,11 +116,12 @@ fn answer(
     let mut buffer = [0_u8; 1024];
     while !request.ends_with(b"\r\n\r\n") {
         let read = stream.read(&mut buffer)?;
-        // Not HTTP (a TLS hello, say): hang up at once.
-        if read == 0 || !buffer[0].is_ascii() || buffer[0] < b' ' && buffer[0] != b'\r' {
+        request.extend_from_slice(&buffer[..read]);
+        // A method starts with a letter; a request that does not (a TLS hello, say) is not HTTP.
+        let is_http = request.first().is_some_and(u8::is_ascii_alphabetic);
+        if read == 0 || !is_http {
             return Ok(());
         }
-        request.extend_from_slice(&buffer[..read]);
     }
     let text = String::from_utf8_lossy(&request);
     let path = text.split_whitespace().nth(1).unwrap_or_default();

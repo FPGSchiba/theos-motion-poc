@@ -149,23 +149,34 @@ fn member_problem(member: Option<&str>) -> Option<Problem> {
     if let Some(problem) = text_problem("member", member) {
         return Some(problem);
     }
+    let folders = member.rsplit_once('/').map(|(folders, _)| folders);
     let file = member.rsplit('/').next().unwrap_or(member);
-    file_name_problem(file).map(|reason| ("member", format!("`{file}`: {reason}")))
+    let in_folder = folders
+        .into_iter()
+        .flat_map(|folders| folders.split('/'))
+        .find_map(|folder| part_problem(folder).map(|reason| (folder, reason)));
+    in_folder
+        .or_else(|| file_name_problem(file).map(|reason| (file, reason)))
+        .map(|(part, reason)| ("member", format!("`{part}`: {reason}")))
 }
 
 /// Why `file` cannot be the name of a BVH on disk.
 fn file_name_problem(file: &str) -> Option<String> {
-    if file.is_empty() || !file.chars().all(is_file_char) {
-        Some("a file name has only letters, digits, `.`, `_` and `-`".to_owned())
-    } else if file.starts_with('.') {
-        Some("a file name does not start with a dot".to_owned())
-    } else if file
-        .rsplit_once('.')
-        .is_none_or(|(_, extension)| extension != "bvh")
-    {
-        Some("a BVH file name ends in `.bvh`".to_owned())
-    } else if is_device_name(file) {
-        Some("a Windows device name cannot be a file name".to_owned())
+    part_problem(file).or_else(|| {
+        file.rsplit_once('.')
+            .is_none_or(|(_, extension)| extension != "bvh")
+            .then(|| "a BVH file name ends in `.bvh`".to_owned())
+    })
+}
+
+/// Why `part`, a folder or the file of a member's path, cannot be in the name of a file on disk.
+fn part_problem(part: &str) -> Option<String> {
+    if part.is_empty() || !part.chars().all(is_file_char) {
+        Some("a file or folder name has only letters, digits, `.`, `_` and `-`".to_owned())
+    } else if part.starts_with('.') {
+        Some("a file or folder name does not start with a dot".to_owned())
+    } else if is_device_name(part) {
+        Some("a Windows device name cannot be a file or folder name".to_owned())
     } else {
         None
     }
@@ -252,7 +263,7 @@ fn relative_path(path: &str) -> Result<(), String> {
 }
 
 /// Why `later` and `earlier` cannot both be made, if they cannot: they write the same file with
-/// different content, or files that Windows and macOS take for one.
+/// different content or a different credit in its row, or files that Windows and macOS take for one.
 fn clash(later: &ClipEntry, earlier: &ClipEntry) -> Option<String> {
     let (file, other_file) = (later.stored_file(), earlier.stored_file());
     if file == other_file {
@@ -262,11 +273,17 @@ fn clash(later: &ClipEntry, earlier: &ClipEntry) -> Option<String> {
             "sha256"
         } else if later.member != earlier.member {
             "member"
+        } else if later.title != earlier.title {
+            "title"
+        } else if later.author != earlier.author {
+            "author"
+        } else if !later.licence.eq_ignore_ascii_case(&earlier.licence) {
+            "licence"
         } else {
             return None;
         };
         Some(format!(
-            "both write `data/{file}`, but their `{differs}` differs"
+            "both write `data/{file}` and its row in the licence table, but their `{differs}` differs"
         ))
     } else if file.to_lowercase() == other_file.to_lowercase() {
         Some(format!(

@@ -130,13 +130,14 @@ impl ClipList {
 }
 
 impl ClipEntry {
-    /// The BVH below `data/`, written with `/`: `<map stem>/<file name of the member>`, or
-    /// `<map stem>/<name>.bvh` without a member. Folders inside the zip are not used.
+    /// The BVH below `data/`, written with `/`: `<map stem>/<member>`, or `<map stem>/<name>.bvh`
+    /// without a member. Folders inside the zip are joined with `_` (`a/b/X.bvh` gives
+    /// `a_b_X.bvh`), so a member of another folder is another file.
     #[must_use]
     pub fn stored_file(&self) -> String {
         let file = self.member.as_deref().map_or_else(
             || format!("{}.bvh", self.name),
-            |member| member.rsplit('/').next().unwrap_or(member).to_owned(),
+            |member| member.replace('/', "_"),
         );
         format!("{}/{file}", check::map_stem(&self.map))
     }

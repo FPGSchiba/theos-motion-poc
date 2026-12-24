@@ -1,8 +1,9 @@
 //! Importing motion files into clips of the P01 format, and shaping and checking them.
 //!
 //! [`fetch`] is the whole run of `motion fetch-clips`; only it and its helpers [`download`] and
-//! `store` touch the network and the disk. The other modules work on bytes and values. Every conversion uses `libm` for sine, cosine and the like, so a file
-//! gives the same clip on every machine.
+//! `store` touch the network and the disk. The other modules work on bytes and
+//! values. Every conversion uses `libm` for sine, cosine and the like, so a file gives the same
+//! clip on every machine.
 
 pub mod bvh;
 pub mod download;
