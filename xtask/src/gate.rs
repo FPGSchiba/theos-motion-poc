@@ -18,7 +18,7 @@ use crate::checks::{
     ac_trace, cargo_cmds, commit_msg, data_licences, lints, pr_body, pr_title, python, results,
 };
 use crate::ci::CiEvent;
-use crate::scope::{self, RunScope};
+use crate::scope::{self, Scope};
 use crate::verdict::{Check, Finding, GATE_ORDER, PR_ONLY, Verdict};
 use crate::view::Shared;
 use crate::{Error, Result, report, tools};
@@ -82,10 +82,9 @@ pub struct Outcome {
 ///
 /// The scope is decided once ([`scope::for_run`]): when the change touches only paths no check
 /// reads, every selected check but `commit-msg`, `data-licences` and `results` is not needed and is
-/// not run; when it touches no Python, `python` is not. A check that fails does not stop the
-/// others, and a check that cannot run is a failing verdict that carries the error. Only a failing
-/// `tools` check stops the gate, as the module documentation says: the checks after it are not
-/// run, and its verdict notes which.
+/// not run. A check that fails does not stop the others, and a check that cannot run is a failing
+/// verdict that carries the error. Only a failing `tools` check stops the gate, as the module
+/// documentation says: the checks after it are not run, and its verdict notes which.
 ///
 /// # Errors
 ///
@@ -110,7 +109,7 @@ pub fn run(
 }
 
 /// The checks of `checks` that `scope` runs: the ones whose tools the `tools` check looks at.
-fn checks_that_run(checks: &[Check], scope: &RunScope) -> Vec<Check> {
+fn checks_that_run(checks: &[Check], scope: &Scope) -> Vec<Check> {
     checks
         .iter()
         .copied()
@@ -172,11 +171,11 @@ fn run_pr_check(
 /// Applies `scope` to `run_one`, then runs the checks. See [`run`].
 fn run_scoped(
     order: &[Check],
-    scope: &RunScope,
+    scope: &Scope,
     mut run_one: impl FnMut(Check, &mut dyn Write) -> Result<Verdict>,
     out: &mut dyn Write,
 ) -> Result<Outcome> {
-    let every_because = scope::every_note(&scope.scope);
+    let every_because = scope::every_note(scope);
     if let Some(note) = &every_because {
         // The note can hold git's stderr, so it is marked line by line like any other text.
         report::write_every_note(out, note)?;
@@ -187,7 +186,7 @@ fn run_scoped(
             if scope.runs(check) {
                 run_one(check, out)
             } else {
-                Ok(Verdict::not_needed(check, scope.not_needed_reason(check)))
+                Ok(Verdict::not_needed(check, scope.not_needed_reason()))
             }
         },
         out,
@@ -218,7 +217,7 @@ fn run_check(
     check: Check,
     root: &Path,
     ci: Option<&CiEvent>,
-    scope: &RunScope,
+    scope: &Scope,
     running: &[Check],
     shared: &Shared,
     out: &mut dyn Write,
@@ -226,7 +225,7 @@ fn run_check(
     match check {
         Check::Tools => tools::run_for(root, running),
         Check::Fmt | Check::Clippy | Check::Test | Check::Docs | Check::Deny => {
-            let packages = scope::test_packages(&scope.scope);
+            let packages = scope::test_packages(scope);
             cargo_cmds::run(check, root, ci, packages, out)
                 .map(|verdict| note_packages(verdict, packages))
         }
@@ -287,7 +286,6 @@ fn could_not_run(check: Check, error: &Error) -> Verdict {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::scope::{PythonNeed, Scope};
 
     type TestResult<T = ()> = std::result::Result<T, Box<dyn std::error::Error>>;
 
@@ -334,14 +332,6 @@ mod tests {
         PrBody => PrOnly,
         Approval => PrOnly,
         Github => Apart,
-    }
-
-    /// A run of `scope` whose change needs the `python` check, if the scope runs it.
-    fn with_python(scope: Scope) -> RunScope {
-        RunScope {
-            scope,
-            python: PythonNeed::Needed,
-        }
     }
 
     fn names(checks: &[Check]) -> Vec<&'static str> {
@@ -556,7 +546,7 @@ mod tests {
                 check,
                 Path::new("."),
                 None,
-                &with_python(Scope::Every { note: None }),
+                &Scope::Every { note: None },
                 &[],
                 &Shared::new(),
                 &mut out,
@@ -576,7 +566,7 @@ mod tests {
     // AC: MP-00.3
     #[test]
     fn the_tools_check_looks_at_the_checks_the_scope_runs() {
-        let every = with_python(Scope::Every { note: None });
+        let every = Scope::Every { note: None };
         let all = Selection::default().checks();
         assert_eq!(checks_that_run(&all, &every), all);
         let only_fmt = selection(&[Check::Fmt], &[]).checks();
@@ -586,7 +576,7 @@ mod tests {
         );
         // `test` is selected but the scope does not run it, so nextest is not asked for.
         let selected = selection(&[Check::Test, Check::CommitMsg], &[]).checks();
-        let running = checks_that_run(&selected, &with_python(Scope::DocsOnly));
+        let running = checks_that_run(&selected, &Scope::DocsOnly);
         assert_eq!(running, [Check::CommitMsg]);
         assert_eq!(tools::needed_by_all(&running), []);
         assert_eq!(
@@ -645,7 +635,7 @@ mod tests {
 
     /// What `run_scoped` makes of every selectable check under `scope`: the check is needed when
     /// its verdict is not "not needed".
-    fn gate_needs(scope: &RunScope) -> TestResult<Vec<(Check, bool)>> {
+    fn gate_needs(scope: &Scope) -> TestResult<Vec<(Check, bool)>> {
         let order: Vec<Check> = GATE_ORDER
             .iter()
             .copied()
@@ -674,14 +664,7 @@ mod tests {
             Scope::Every {
                 note: Some("why".to_owned()),
             },
-        ]
-        .into_iter()
-        .flat_map(|scope| {
-            [PythonNeed::Needed, PythonNeed::NotNeeded].map(|python| RunScope {
-                scope: scope.clone(),
-                python,
-            })
-        }) {
+        ] {
             for (check, needed) in gate_needs(&scope)? {
                 assert_eq!(
                     crate::needs::needed_under(&scope, &[check]),
@@ -702,7 +685,7 @@ mod tests {
         let mut out = Vec::new();
         let outcome = run_scoped(
             &GATE_ORDER,
-            &with_python(Scope::DocsOnly),
+            &Scope::DocsOnly,
             |check, _| {
                 ran.push(check);
                 Ok(Verdict::pass(check))
@@ -733,7 +716,7 @@ mod tests {
         let mut ran = Vec::new();
         let outcome = run_scoped(
             &[Check::Clippy, Check::Test, Check::Lints],
-            &with_python(Scope::GateDocs),
+            &Scope::GateDocs,
             |check, _| {
                 ran.push(check);
                 Ok(Verdict::pass(check))
@@ -766,30 +749,24 @@ mod tests {
 
     // AC: MP-00.7
     #[test]
-    fn python_is_reported_as_not_needed_when_no_python_changed() -> TestResult {
-        let scope = RunScope {
-            scope: Scope::Every { note: None },
-            python: PythonNeed::NotNeeded,
-        };
-        let checks = selection(&[Check::Test, Check::Python], &[]).checks();
-        let running = checks_that_run(&checks, &scope);
-        assert_eq!(running, [Check::Tools, Check::Test]);
-        assert_eq!(tools::needed_by_all(&running), [tools::Tool::CargoNextest]);
-        let mut ran = Vec::new();
-        let outcome = run_scoped(
-            &checks,
-            &scope,
-            |check, _| {
-                ran.push(check);
-                Ok(Verdict::pass(check))
-            },
-            &mut Vec::new(),
-        )?;
-        assert_eq!(ran, running);
-        assert_eq!(
-            outcome.verdicts.last(),
-            Some(&Verdict::not_needed(Check::Python, scope::NO_PYTHON_REASON))
-        );
+    fn python_is_reported_as_not_needed_when_no_code_changed() -> TestResult {
+        let checks = selection(&[Check::Python], &[]).checks();
+        for (scope, reason) in [
+            (Scope::DocsOnly, scope::NOT_NEEDED_REASON),
+            (Scope::GateDocs, scope::GATE_DOCS_REASON),
+        ] {
+            assert!(!checks_that_run(&checks, &scope).contains(&Check::Python));
+            let outcome = run_scoped(
+                &checks,
+                &scope,
+                |check, _| Ok(Verdict::pass(check)),
+                &mut Vec::new(),
+            )?;
+            assert_eq!(
+                outcome.verdicts.last(),
+                Some(&Verdict::not_needed(Check::Python, reason))
+            );
+        }
         Ok(())
     }
 
@@ -799,7 +776,7 @@ mod tests {
         let mut out = Vec::new();
         let outcome = run_scoped(
             &selection(&[Check::Test], &[]).checks(),
-            &with_python(Scope::DocsOnly),
+            &Scope::DocsOnly,
             |check, _| {
                 Err(Error::Missing {
                     what: format!("a run of {}", check.name()),
@@ -814,9 +791,9 @@ mod tests {
 
     #[test]
     fn a_scope_with_a_note_prints_it_before_the_table() -> TestResult {
-        let scope = with_python(Scope::Every {
+        let scope = Scope::Every {
             note: Some("HEAD is detached".to_owned()),
-        });
+        };
         let mut out = Vec::new();
         let outcome = run_scoped(
             &[Check::Fmt],
@@ -834,30 +811,6 @@ mod tests {
         Ok(())
     }
 
-    // AC: MP-00.7
-    #[test]
-    fn the_note_does_not_say_that_every_check_runs_when_python_is_not_needed() -> TestResult {
-        let scope = RunScope {
-            scope: Scope::Every {
-                note: Some("the branch is a phase branch".to_owned()),
-            },
-            python: PythonNeed::NotNeeded,
-        };
-        let mut out = Vec::new();
-        let outcome = run_scoped(
-            &[Check::Fmt, Check::Python],
-            &scope,
-            |check, _| Ok(Verdict::pass(check)),
-            &mut out,
-        )?;
-        let summary = report::summary_markdown(&outcome.verdicts, outcome.every_because.as_deref());
-        for text in [String::from_utf8(out)?, summary] {
-            assert!(text.contains("phase branch"), "{text}");
-            assert!(!text.to_lowercase().contains("every check"), "{text}");
-        }
-        Ok(())
-    }
-
     /// Lines a reader of the output could take for a workflow command: they start with `::` once
     /// leading whitespace is gone.
     fn command_lines(text: &str) -> Vec<&str> {
@@ -869,9 +822,9 @@ mod tests {
     #[test]
     fn a_multi_line_note_is_marked_on_every_line() -> TestResult {
         // The note can hold the stderr of git, which can quote what a pull request controls.
-        let scope = with_python(Scope::Every {
+        let scope = Scope::Every {
             note: Some("the changed paths could not be read: first\n::error::x".to_owned()),
-        });
+        };
         let mut out = Vec::new();
         let outcome = run_scoped(
             &[Check::Fmt],

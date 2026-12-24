@@ -37,11 +37,10 @@
 //! - [`tools`]: the pinned tools (`gate/tools.toml`) and the `tools` check.
 //! - [`view`]: the workspace view, the files cargo compiles and what `syn` reads in them, which
 //!   the checks that read code share.
-//! - [`code_paths`]: the paths no check reads and the ones the `python` check reads
-//!   (`gate/code-paths.toml`).
+//! - [`code_paths`]: the paths no check reads (`gate/code-paths.toml`).
 //! - [`scope`]: whether a run needs every check, the gate's own checks for a change to gate
 //!   documents or, for a change that touches no code, only `commit-msg`, `data-licences`
-//!   and `results`, and whether it needs the `python` check.
+//!   and `results`.
 //! - [`needs`]: `cargo xtask needs`, whether a run needs any of some checks, which CI asks
 //!   before it installs what they need.
 //! - [`github_output`]: the step output file of GitHub Actions that `needs` writes its answer

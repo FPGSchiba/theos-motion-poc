@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use xtask::gate::PR_CHECKS;
 use xtask::github::settings::Desired;
 use xtask::markdown;
-use xtask::tools::{Tool, needed_by_all};
+use xtask::tools::needed_by_all;
 use xtask::verdict::{Check, GATE_ORDER};
 use yaml_rust2::Yaml;
 
@@ -14,7 +14,7 @@ use crate::support::{
     gate_checks, job, jobs, keys, parse, read, required_jobs, root, strings,
 };
 
-/// The condition of the steps of `python` that install uv.
+/// The condition of the step of `python` that sets up Rust and uv.
 const PYTHON_NEEDED: &str = "steps.needs.outputs.needed == 'true'";
 
 /// The condition of the second checkout of `approval`: the base commit has no gate.
@@ -131,9 +131,7 @@ fn every_job_that_sets_up_installs_the_tools_of_its_checks() -> TestResult {
             continue;
         };
         if job.steps_using(USES_SETUP)?.is_empty() {
-            // `python` installs uv itself: the next test.
-            assert_eq!(needed_by_all(&running), [Tool::Uv], "{}", job.id);
-            continue;
+            return Err(format!("{} runs checks without their tools", job.id).into());
         }
         let named = job.step_using(USES_SETUP)?["with"]["checks"]
             .as_str()
@@ -146,35 +144,25 @@ fn every_job_that_sets_up_installs_the_tools_of_its_checks() -> TestResult {
         );
         seen += 1;
     }
-    assert_eq!(seen, 4, "gate, test, windows and macos");
+    assert_eq!(seen, 5, "gate, test, python, windows and macos");
     Ok(())
 }
 
 // AC: MP-00.2, MP-00.3
 #[test]
-fn python_installs_uv_only_when_needed_and_always_runs_the_check() -> TestResult {
+fn python_sets_up_only_when_needed_and_always_runs_the_check() -> TestResult {
     let python = job(CI, "python")?;
     let steps = python.steps()?;
-    assert_eq!(steps.len(), 6);
+    assert_eq!(steps.len(), 5);
     assert_eq!(steps[1]["uses"].as_str(), Some(USES_XTASK));
     assert_eq!(steps[2]["id"].as_str(), Some("needs"));
     assert_eq!(
         steps[2]["run"].as_str(),
         Some(format!("{CACHED_XTASK}needs python").as_str())
     );
-    assert_eq!(steps[3]["id"].as_str(), Some("uv"));
-    let pin = steps[3]["run"].as_str().ok_or("no command")?;
-    assert!(
-        pin.contains(&format!("{CACHED_XTASK}tools --print-pin uv")),
-        "{pin}"
-    );
-    assert_eq!(
-        steps[4]["with"]["version"].as_str(),
-        Some("${{ steps.uv.outputs.version }}")
-    );
+    assert_eq!(steps[3]["uses"].as_str(), Some(USES_SETUP));
     let conditions: Vec<Option<&str>> = steps.iter().map(|step| step["if"].as_str()).collect();
-    let needed = Some(PYTHON_NEEDED);
-    assert_eq!(conditions, [None, None, None, needed, needed, None]);
+    assert_eq!(conditions, [None, None, None, Some(PYTHON_NEEDED), None]);
     Ok(())
 }
 
