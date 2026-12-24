@@ -11,7 +11,7 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
 | P02 | Doll and world | 1 | todo | | |
 | P03 | Clip pipeline | 1 | todo | | |
 | P04 | Recorder and viewer | 1 | todo | | |
-| P05 | Training bridge | 1 | todo | | |
+| P05 | Training bridge | 1 | spec-pr | #0 | |
 | P06 | PPO trainer | 1 | todo | | |
 | P07 | Metrics | 1 | todo | | |
 | P08 | Driven doll | 2 | todo | | |
@@ -24,6 +24,7 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
 
 | Phase | Worktree | Branch | Owns | Uses |
 |---|---|---|---|---|
+| P05 (refinement) | `.worktrees/P05-training-bridge-spec` | `spec/P05-training-bridge` | `docs/specs/phases/P05-training-bridge.md`, `docs/decisions/0010-in-process-training-bridge.md`, the Python project layout (with P06) | `motion_formats::layout`, `::physics`, `::results` |
 
 ## Result questions
 
@@ -57,8 +58,8 @@ pass  github
   (phase spec §6.1). To run it: `cargo xtask gate`.
 - P00: start the workflow `platforms` once by hand on `main` after the merge. Only a run of `main`
   saves the Windows and macOS caches; otherwise they wait for the weekly run.
-- P05: by MP-00.7 a PR that changes only Rust does not run pytest, so a break in the bridge would show
-  only on `main`. The same holds for P05 and P06 when a PR changes only configs, fixtures or layout
-  JSON. Recommendation: settle it in P05's spec (P00 phase spec §8).
+- P05: the gate gap of MP-00.7 (a pull request that changes only Rust does not run pytest) is settled
+  in P05's spec §6: `python` runs for every pull request that touches code. It needs a gate PR that
+  changes the wording of MP-00.7, which P05's build session opens first and which waits for Jann.
 - P01: the gate has not run in full on a Windows machine; the `windows` job of `platforms` stands in.
   To run it on `main`: `cargo xtask gate`.
