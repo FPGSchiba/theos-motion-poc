@@ -4,6 +4,7 @@
 
 #![cfg(test)]
 
+mod bench;
 mod contacts;
 mod determinism;
 mod doll;

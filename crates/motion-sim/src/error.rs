@@ -62,4 +62,10 @@ pub enum SimError {
         /// The field of the controls: `targets`, `helper` or `pushes`.
         what: &'static str,
     },
+    /// A bench plan that cannot be run.
+    #[error("the bench plan is refused: {reason}")]
+    BenchPlan {
+        /// What is wrong with it.
+        reason: &'static str,
+    },
 }

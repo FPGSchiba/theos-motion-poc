@@ -194,3 +194,13 @@ fn a_nan_sorts_last_whatever_its_sign() {
         assert_percentile(&values, 1.0, Some(nan));
     }
 }
+
+#[test]
+fn a_share_outside_0_to_1_gives_the_smallest_or_the_largest() {
+    let values = [3.0, 1.0, 2.0];
+    assert_percentile(&values, -0.5, Some(1.0));
+    assert_percentile(&values, 1.5, Some(3.0));
+    assert_percentile(&values, f64::INFINITY, Some(3.0));
+    assert_percentile(&values, f64::NAN, Some(3.0));
+    assert_percentile(&[], 1.5, None);
+}
