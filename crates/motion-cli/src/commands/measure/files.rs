@@ -1,0 +1,167 @@
+//! Writing a set of new files so that either all of them are there or none.
+
+use std::fs::{self, OpenOptions};
+use std::io::Write;
+use std::path::{Path, PathBuf};
+
+use anyhow::{Context, bail};
+
+/// A file to write: its path and its whole text.
+#[derive(Debug, Clone)]
+pub struct NewFile {
+    pub path: PathBuf,
+    pub text: String,
+}
+
+/// Writes `files` in order, each with `create_new`, after creating the folders in `folders`.
+///
+/// When anything fails, the files and the folders that this call created are removed again, and
+/// the error names the file or folder that failed. A file that was there before is never
+/// changed or removed.
+///
+/// # Errors
+/// A folder that cannot be created, a file that exists or cannot be written.
+pub fn write_all(folders: &[&Path], files: &[NewFile]) -> anyhow::Result<()> {
+    let mut made = Made::default();
+    let result = write_into(&mut made, folders, files);
+    if result.is_err() {
+        made.remove();
+    }
+    result
+}
+
+/// What a call of [`write_all`] created, to remove it again.
+#[derive(Debug, Default)]
+struct Made {
+    files: Vec<PathBuf>,
+    /// In the order of their creation.
+    folders: Vec<PathBuf>,
+}
+
+impl Made {
+    fn remove(&self) {
+        for file in &self.files {
+            // Best effort: the error that led here is the one to report.
+            let _ = fs::remove_file(file);
+        }
+        // `remove_dir` refuses a folder with content, so nothing that was there is lost.
+        for folder in self.folders.iter().rev() {
+            let _ = fs::remove_dir(folder);
+        }
+    }
+}
+
+fn write_into(made: &mut Made, folders: &[&Path], files: &[NewFile]) -> anyhow::Result<()> {
+    for folder in folders {
+        create_folder(made, folder)?;
+    }
+    for file in files {
+        write_new(made, file)?;
+    }
+    Ok(())
+}
+
+/// Creates `folder` and the folders above it that are missing.
+fn create_folder(made: &mut Made, folder: &Path) -> anyhow::Result<()> {
+    let mut missing: Vec<&Path> = folder.ancestors().take_while(|p| !p.exists()).collect();
+    missing.reverse();
+    for path in missing {
+        if path.as_os_str().is_empty() {
+            continue;
+        }
+        fs::create_dir(path)
+            .with_context(|| format!("cannot create the folder {}", path.display()))?;
+        made.folders.push(path.to_path_buf());
+    }
+    if !folder.is_dir() {
+        bail!("{} is not a folder", folder.display());
+    }
+    Ok(())
+}
+
+fn write_new(made: &mut Made, file: &NewFile) -> anyhow::Result<()> {
+    let path = &file.path;
+    let mut open = OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(path)
+        .with_context(|| format!("cannot create {}", path.display()))?;
+    made.files.push(path.clone());
+    open.write_all(file.text.as_bytes())
+        .with_context(|| format!("cannot write {}", path.display()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn file(folder: &Path, name: &str, text: &str) -> NewFile {
+        NewFile {
+            path: folder.join(name),
+            text: text.to_owned(),
+        }
+    }
+
+    type TestResult = Result<(), Box<dyn std::error::Error>>;
+
+    #[test]
+    fn writes_the_files_and_creates_the_folders() -> TestResult {
+        let root = tempfile::tempdir()?;
+        let reports = root.path().join("a").join("b");
+        let files = [
+            file(&reports, "x.json", "x"),
+            file(root.path(), "out.json", "out"),
+        ];
+        write_all(&[&reports], &files)?;
+        assert_eq!(fs::read_to_string(reports.join("x.json"))?, "x");
+        assert_eq!(fs::read_to_string(root.path().join("out.json"))?, "out");
+        Ok(())
+    }
+
+    #[test]
+    fn an_existing_file_is_kept_and_the_earlier_ones_and_new_folders_go() -> TestResult {
+        let root = tempfile::tempdir()?;
+        let reports = root.path().join("new").join("reports");
+        fs::write(root.path().join("out.json"), "keep")?;
+        let files = [
+            file(&reports, "x.json", "x"),
+            file(root.path(), "out.json", "out"),
+        ];
+        let error = write_all(&[&reports], &files).expect_err("out.json exists");
+        assert!(format!("{error:#}").contains("out.json"), "{error:#}");
+        assert_eq!(fs::read_to_string(root.path().join("out.json"))?, "keep");
+        assert!(!root.path().join("new").exists());
+        Ok(())
+    }
+
+    #[test]
+    fn a_folder_that_was_there_stays_with_its_content() -> TestResult {
+        let root = tempfile::tempdir()?;
+        let reports = root.path().join("reports");
+        fs::create_dir(&reports)?;
+        fs::write(reports.join("old.json"), "old")?;
+        let files = [
+            file(&reports, "x.json", "x"),
+            file(&root.path().join("missing"), "out.json", "out"),
+        ];
+        let error = write_all(&[&reports], &files).expect_err("no folder for out.json");
+        assert!(format!("{error:#}").contains("out.json"), "{error:#}");
+        let mut names: Vec<_> = fs::read_dir(&reports)?
+            .map(|e| e.map(|e| e.file_name()))
+            .collect::<Result<_, _>>()?;
+        names.sort();
+        assert_eq!(names, ["old.json"]);
+        Ok(())
+    }
+
+    #[test]
+    fn a_folder_that_is_a_file_is_refused() -> TestResult {
+        let root = tempfile::tempdir()?;
+        let blocked = root.path().join("reports");
+        fs::write(&blocked, "a file")?;
+        let error = write_all(&[&blocked], &[]).expect_err("not a folder");
+        assert!(format!("{error:#}").contains("reports"), "{error:#}");
+        assert_eq!(fs::read_to_string(&blocked)?, "a file");
+        Ok(())
+    }
+}

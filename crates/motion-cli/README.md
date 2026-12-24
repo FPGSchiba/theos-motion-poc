@@ -2,3 +2,19 @@
 
 The `motion` command. Each command is one module in `src/commands/` with its `Args` and a `run`
 function, one line in the `Command` enum and one match arm.
+
+## `motion measure`
+
+```text
+motion measure <scenes>… --episodes <folder> --out <file> [--strikes <folder>]
+```
+
+Measures the recorded episodes (`*.episode.msgpack`) of the scenes with `motion-metrics` and writes
+a results file (`docs/contracts/results.md`) with the command line, commit and machine of this
+run. A scene argument is a scene file or a folder with `*.scene.ron` files. `--strikes` also writes
+one strike report per episode, creating the folder.
+
+Nothing is overwritten. An existing `--out` or report, a missing folder for `--out` and every error
+of the measurement end the command with exit code 1 and leave no new file. Notes (skipped episodes,
+strikes that cannot be searched) go to stderr. Run it in a git checkout: the commit comes from the
+current folder.
