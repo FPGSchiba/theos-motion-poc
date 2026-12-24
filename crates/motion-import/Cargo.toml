@@ -15,6 +15,7 @@ glam.workspace = true
 libm.workspace = true
 motion-clips.workspace = true
 motion-formats.workspace = true
+pulldown-cmark.workspace = true
 ron.workspace = true
 serde.workspace = true
 serde_path_to_error.workspace = true
@@ -25,3 +26,4 @@ workspace = true
 
 [dev-dependencies]
 sha2.workspace = true
+xtask.workspace = true

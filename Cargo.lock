@@ -741,11 +741,13 @@ dependencies = [
  "libm",
  "motion-clips",
  "motion-formats",
+ "pulldown-cmark",
  "ron",
  "serde",
  "serde_path_to_error",
  "sha2",
  "thiserror",
+ "xtask",
 ]
 
 [[package]]
