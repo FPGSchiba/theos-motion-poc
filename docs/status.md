@@ -11,7 +11,7 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
 | P02 | Doll and world | 1 | todo | | |
 | P03 | Clip pipeline | 1 | spec-pr | #11 | |
 | P04 | Recorder and viewer | 1 | todo | | |
-| P05 | Training bridge | 1 | spec-pr | #0 | |
+| P05 | Training bridge | 1 | spec-pr | #15 | |
 | P06 | PPO trainer | 1 | todo | | |
 | P07 | Metrics | 1 | todo | | |
 | P08 | Driven doll | 2 | todo | | |
