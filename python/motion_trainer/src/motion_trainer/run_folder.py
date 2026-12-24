@@ -9,6 +9,7 @@ from __future__ import annotations
 import dataclasses
 import importlib.metadata
 import json
+import logging
 import os
 import pickle
 import platform
@@ -37,8 +38,10 @@ PHYSICS = "physics.json"
 CHECKPOINT_NAME = re.compile(r"[0-9]{6,}")
 UNFINISHED = ".tmp"
 PACKAGES = {"torch": "torch", "rsl_rl": "rsl-rl-lib", "gymnasium": "gymnasium"}
-RENAME_SECONDS = 5.0  # a virus scanner or an open Explorer window holds files for a moment
-RENAME_PAUSE_SECONDS = 0.1
+RETRY_SECONDS = 5.0  # a virus scanner or an open Explorer window holds files for a moment
+RETRY_PAUSE_SECONDS = 0.1
+
+log = logging.getLogger(__name__)
 
 
 class RunFolderError(RuntimeError):
@@ -119,7 +122,12 @@ class Checkpoint:
         """Refuse an environment with another layout or other physics settings."""
         for name, text in _environment_texts(info).items():
             path = self.path / name
-            stored = path.read_bytes() if path.exists() else None
+            try:
+                stored = path.read_bytes()
+            except FileNotFoundError:
+                stored = None
+            except OSError as error:
+                raise RunFolderError(f"cannot read {path}: {error}") from error
             given = None if text is None else text.encode("utf-8")
             if stored == given:
                 continue
@@ -143,31 +151,43 @@ class RunFolder:
     path: Path
 
     @classmethod
-    def create(cls, runs: Path, config_text: bytes, config: Config) -> RunFolder:
-        """Create `runs/<name>` with the config as given and a `run.json` without starts."""
+    def create(cls, runs: Path, config_text: bytes, config: Config, start: Start) -> RunFolder:
+        """Create `runs/<name>` with the config as given and a `run.json` with the first start.
+
+        It is built as `<name>.tmp` and renamed, so an interrupted call leaves no run behind.
+        """
         path = runs / config.name
-        runs.mkdir(parents=True, exist_ok=True)
-        try:
-            path.mkdir()
-        except FileExistsError as error:
-            raise RunFolderError(
-                f"{path} exists: resume it, or give the run another name"
-            ) from error
-        (path / CONFIG).write_bytes(config_text)
-        run = cls(path)
-        run._write_run(
-            {"name": config.name, "seed": config.seed, "device": config.device, "starts": []}
+        if path.exists():
+            raise RunFolderError(f"{path} exists: resume it, or give the run another name")
+        unfinished = _new_unfinished(path)
+        (unfinished / CONFIG).write_bytes(config_text)
+        cls(unfinished)._write_run(
+            {
+                "name": config.name,
+                "seed": config.seed,
+                "device": config.device,
+                "starts": [dataclasses.asdict(start)],
+            }
         )
-        return run
+        _replace(unfinished, path)
+        return cls(path)
 
     @classmethod
     def open(cls, path: Path) -> RunFolder:
-        """Open an existing run and remove checkpoints that were not finished."""
+        """Open an existing run and remove checkpoints that were not finished.
+
+        One that cannot be removed is a warning: it does not stand in the way of the run.
+        """
         for name in (CONFIG, RUN):
             if not (path / name).is_file():
                 raise RunFolderError(f"{path} is not a run folder: it has no {name}")
         for unfinished in (path / CHECKPOINTS).glob(f"*{UNFINISHED}"):
-            shutil.rmtree(unfinished)
+            if not unfinished.is_dir():
+                continue
+            try:
+                _remove(unfinished)
+            except OSError as error:
+                log.warning("cannot remove the unfinished checkpoint %s: %s", unfinished, error)
         return cls(path)
 
     def config(self) -> Config:
@@ -175,7 +195,7 @@ class RunFolder:
         return load(self.path / CONFIG)
 
     def starts(self) -> list[Start]:
-        """Every start so far, the oldest first."""
+        """Every start so far, the oldest first; there is at least one."""
         return self._read_run()[1]
 
     def add_start(self, start: Start) -> None:
@@ -207,10 +227,7 @@ class RunFolder:
         path = self.path / CHECKPOINTS / f"{iteration:06d}"
         if path.exists():
             raise RunFolderError(f"checkpoint {path} exists")
-        unfinished = path.with_name(path.name + UNFINISHED)
-        if unfinished.exists():
-            shutil.rmtree(unfinished)
-        unfinished.mkdir(parents=True)
+        unfinished = _new_unfinished(path)
         torch.save({"iteration": iteration, "learner": state}, unfinished / STATE)
         write_policy(unfinished / POLICY)
         for name, text in _environment_texts(info).items():
@@ -223,7 +240,10 @@ class RunFolder:
         path = self.path / RUN
         try:
             data = json.loads(path.read_bytes())
-            return data, [Start(**entry) for entry in data["starts"]]
+            starts = [Start(**entry) for entry in data["starts"]]
+            if not starts:
+                raise ValueError("it has no starts")
+            return data, starts
         except (OSError, ValueError, KeyError, TypeError) as error:
             raise RunFolderError(f"cannot read {path}: {error!r}") from error
 
@@ -235,14 +255,31 @@ class RunFolder:
         _replace(unfinished, path)
 
 
+def _new_unfinished(path: Path) -> Path:
+    """An empty folder beside `path`, to be renamed to it; a leftover one is removed first."""
+    unfinished = path.with_name(path.name + UNFINISHED)
+    if unfinished.is_dir():
+        _remove(unfinished)
+    unfinished.mkdir(parents=True)
+    return unfinished
+
+
 def _replace(source: Path, target: Path) -> None:
-    """Rename, and try again for a while when another program holds a file on Windows."""
-    deadline = time.monotonic() + RENAME_SECONDS
+    _try_again(lambda: os.replace(source, target))
+
+
+def _remove(folder: Path) -> None:
+    _try_again(lambda: shutil.rmtree(folder))
+
+
+def _try_again(action: Callable[[], None]) -> None:
+    """Do `action`, and again for a while when another program holds a file on Windows."""
+    deadline = time.monotonic() + RETRY_SECONDS
     while True:
         try:
-            os.replace(source, target)
+            action()
             return
         except PermissionError:
             if time.monotonic() >= deadline:
                 raise
-        time.sleep(RENAME_PAUSE_SECONDS)
+        time.sleep(RETRY_PAUSE_SECONDS)

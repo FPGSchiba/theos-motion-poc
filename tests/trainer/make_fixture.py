@@ -45,7 +45,7 @@ def reference(policy: torch.nn.Module) -> dict[str, list[list[float]]]:
 
 
 def main() -> None:
-    """Train in a temporary folder, then replace the fixture folder."""
+    """Train in a temporary folder, then replace `checkpoint/` and `reference.json`."""
     sys.path.insert(0, str(SUPPORT))  # the toy task and its helpers, as in the tests
     from motion_trainer import loop  # after the line above, which the config's factory needs
     from trainer_stored import PENDULUM, learner_from
@@ -55,9 +55,10 @@ def main() -> None:
         run = loop.start(PENDULUM, folder / "runs", "make_fixture.py", ROOT)
         last = max((run.path / "checkpoints").iterdir())
         data = reference(learner_from(last).policy())
-        if FIXTURE.exists():
-            shutil.rmtree(FIXTURE)
-        shutil.copytree(last, FIXTURE / "checkpoint")
+        checkpoint = FIXTURE / "checkpoint"
+        if checkpoint.exists():
+            shutil.rmtree(checkpoint)
+        shutil.copytree(last, checkpoint)
     (FIXTURE / "reference.json").write_bytes((json.dumps(data, indent=1) + "\n").encode("utf-8"))
 
 

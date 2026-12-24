@@ -12,6 +12,7 @@ import onnxruntime
 import pytest
 import torch
 from motion_trainer import loop
+from motion_trainer.config import load
 from trainer_configs import small
 from trainer_runs import log_lines
 from trainer_stored import OBSERVATIONS, learner_from
@@ -23,8 +24,9 @@ def check_device(device: str, tmp_path: Path, repo: Path) -> None:
     """Train the small config on `device`; its export and its checkpoint on the CPU agree."""
     config = small(tmp_path / "given.toml", device=device)
     run = loop.start(config, tmp_path / "runs", "x", repo).path
-    assert len(log_lines(run)) == 4
-    checkpoint = run / "checkpoints" / "000004"
+    iterations = load(config).train.iterations
+    assert len(log_lines(run)) == iterations
+    checkpoint = run / "checkpoints" / f"{iterations:06d}"
     stored = torch.load(checkpoint / "state.pt", map_location="cpu", weights_only=True)
     assert all(
         tensor.device.type == "cpu"
@@ -33,7 +35,7 @@ def check_device(device: str, tmp_path: Path, repo: Path) -> None:
     )
     observations = np.random.default_rng(0).normal(size=(100, OBSERVATIONS)).astype(np.float32)
     with torch.inference_mode():
-        expected = learner_from(checkpoint).policy()(torch.as_tensor(observations)).numpy()
+        expected = learner_from(checkpoint, config).policy()(torch.as_tensor(observations)).numpy()
     session = onnxruntime.InferenceSession(
         str(checkpoint / "policy.onnx"), providers=["CPUExecutionProvider"]
     )

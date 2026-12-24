@@ -5,8 +5,12 @@ from __future__ import annotations
 import os
 import sys
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
+
+if TYPE_CHECKING:
+    from motion_trainer.run_folder import RunFolder
 
 SUPPORT = str(Path(__file__).parent / "support")
 
@@ -31,3 +35,11 @@ def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     git(path, "add", "tracked.txt")
     git(path, "commit", "--quiet", "--message", "first")
     return path
+
+
+@pytest.fixture
+def run(tmp_path: Path) -> RunFolder:
+    """A new run folder without checkpoints."""
+    from trainer_folders import new_run
+
+    return new_run(tmp_path)

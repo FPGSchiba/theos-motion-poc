@@ -236,10 +236,16 @@ def parse(text: str) -> Config:
     return config
 
 
-def load(path: Path) -> Config:
-    """Read the file at `path` as UTF-8 and parse it."""
+def read(path: Path) -> tuple[bytes, Config]:
+    """Read the file at `path` once; return its bytes and the config in them (UTF-8)."""
     try:
-        text = path.read_text(encoding="utf-8")
+        content = path.read_bytes()
+        text = content.decode("utf-8")
     except (OSError, UnicodeDecodeError) as error:
         raise ConfigError(f"cannot read config {path}: {error}") from error
-    return parse(text)
+    return content, parse(text)
+
+
+def load(path: Path) -> Config:
+    """Read and parse the file at `path`."""
+    return read(path)[1]

@@ -51,6 +51,7 @@ def test_a_resumed_run_equals_the_uninterrupted_one(tmp_path: Path, repo: Path) 
         capture_output=True,
         encoding="utf-8",
         errors="replace",
+        timeout=300,
     )
     assert done.returncode == 0, done.stderr
     assert done.stderr.count(" INFO ") == 2, "only the trainer's own lines, not the exporter's"
@@ -86,13 +87,6 @@ def test_resume_without_a_checkpoint_starts_from_the_beginning(tmp_path: Path, r
     assert [start.first_iteration for start in RunFolder.open(run).starts()] == [0, 0]
 
 
-def test_resume_of_a_run_without_starts_uses_the_config(tmp_path: Path, repo: Path) -> None:
-    config = small(tmp_path / "given.toml")
-    run = RunFolder.create(tmp_path / "runs", config.read_bytes(), loop.load(config))
-    loop.resume(run.path, None, "x", repo)
-    assert len(log_lines(run.path)) == 4
-
-
 def test_a_finished_run_has_nothing_to_do(
     tmp_path: Path, repo: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
@@ -121,11 +115,19 @@ def test_resume_keeps_the_target_of_the_last_start(tmp_path: Path, repo: Path) -
     [
         (5, ConfigError, r"5.*multiple"),
         (2, RunFolderError, r"2.*4"),
-        (0, RunFolderError, r"0.*4"),
+        (0, RunFolderError, r"at least 1"),
+        (-2, RunFolderError, r"at least 1"),
         (6, RunFolderError, r"layout\.json"),
         (8, RunFolderError, r"physics\.json"),
     ],
-    ids=["no multiple", "below the checkpoint", "zero", "another layout", "other physics"],
+    ids=[
+        "no multiple",
+        "below the checkpoint",
+        "zero",
+        "negative",
+        "another layout",
+        "other physics",
+    ],
 )
 def test_refused_resumes(
     tmp_path: Path,

@@ -154,6 +154,40 @@ def test_a_loss_that_is_not_finite_stops_the_run(
     assert env.closed
 
 
+def test_broken_weights_are_not_saved(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    update = loop.Learner.update
+    updates: list[int] = []
+
+    def broken(learner: loop.Learner, observations: np.ndarray) -> Any:
+        stats = update(learner, observations)
+        updates.append(1)
+        if len(updates) == 4:  # the last step of the optimiser, after every loss was computed
+            with torch.no_grad():
+                learner.algorithm.critic.mlp[0].bias[0] = torch.nan
+        return stats
+
+    monkeypatch.setattr(loop.Learner, "update", broken)
+    with pytest.raises(loop.TrainingProblem, match=r"critic.*bias.*iteration 4"):
+        play(ScriptedEnv(np.ones((STEPS, 2))), monkeypatch, repo)
+    checkpoints = repo / "runs" / "pendulum" / "checkpoints"
+    assert [path.name for path in checkpoints.iterdir()] == ["000002"]
+
+
+def test_the_copy_of_the_config_is_what_the_run_used(
+    tmp_path: Path, repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    config = small(tmp_path / "given.toml", factory="scripted:make")
+    given = config.read_bytes()
+
+    def make(num_envs: int) -> ScriptedEnv:
+        config.write_bytes(b"edited meanwhile")
+        return ScriptedEnv(np.ones((STEPS, num_envs)))
+
+    monkeypatch.setitem(sys.modules, "scripted", SimpleNamespace(make=make))
+    run = loop.start(config, tmp_path / "runs", "x", repo)
+    assert (run.path / "config.toml").read_bytes() == given
+
+
 def test_the_environment_is_closed_after_an_error(
     repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

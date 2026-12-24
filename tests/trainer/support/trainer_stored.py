@@ -13,12 +13,12 @@ OBSERVATIONS = 3
 ACTIONS = 1
 
 
-def learner_from(checkpoint: Path, device: str = "cpu") -> Learner:
+def learner_from(checkpoint: Path, config_path: Path = PENDULUM) -> Learner:
     """A learner with the networks, normaliser and optimiser of `checkpoint/state.pt`.
 
-    Built with the settings of `pendulum.toml`, the config the checkpoints of the toy task use.
+    `config_path` is the config it was trained with. The learner is on the CPU.
     """
-    config = load(PENDULUM)
+    config = load(config_path)
     learner = Learner(
         config.ppo,
         config.network,
@@ -26,7 +26,7 @@ def learner_from(checkpoint: Path, device: str = "cpu") -> Learner:
         steps_per_env=config.train.steps_per_env,
         observation_size=OBSERVATIONS,
         action_size=ACTIONS,
-        device=torch.device(device),
+        device=torch.device("cpu"),
     )
     stored = torch.load(checkpoint / "state.pt", map_location="cpu", weights_only=True)
     learner.load(stored["learner"])

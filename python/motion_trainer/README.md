@@ -16,8 +16,14 @@ uv run motion-train --resume runs/<name>     # go on from its newest checkpoint
 uv run motion-train --resume runs/<name> --iterations 4000    # and train for longer
 ```
 
-A new run refuses a folder that already exists, and a working folder that is not a git checkout (every run notes its commit). On a machine
-with an NVIDIA GPU, use the CUDA build of PyTorch instead of the default one:
+A new run refuses a folder that already exists, and a working folder that is not a git checkout,
+because every run notes its commit.
+
+`--iterations` is the total of the run, not a number to add. Without it, a resumed run goes on to
+the total of its newest start. A run that already has its iterations is left as it is: the command
+says that there is nothing to do and returns 0. A total below the newest checkpoint is an error.
+
+On a machine with an NVIDIA GPU, use the CUDA build of PyTorch instead of the default one:
 
 ```text
 uv run --no-group cpu --group cuda motion-train <config.toml>
@@ -57,7 +63,19 @@ names the key. Nothing has a hidden default except `device`.
 | `[network] hidden` | Sizes of the hidden layers, the same for policy and critic (each with its own weights) |
 | `[network] activation` | Activation function, for example `"elu"` |
 
-`tests/trainer/support/pendulum.toml` is a complete example.
+`tests/trainer/support/pendulum.toml` is a complete example. Its factory is in the same folder,
+which has to be on `PYTHONPATH`:
+
+```text
+PYTHONPATH=tests/trainer/support uv run motion-train tests/trainer/support/pendulum.toml
+```
+
+In PowerShell:
+
+```text
+$env:PYTHONPATH = "tests/trainer/support"
+uv run motion-train tests/trainer/support/pendulum.toml
+```
 
 ## What an environment must offer
 
@@ -85,7 +103,7 @@ names the iteration, the environment and the term of the layout.
 ```text
 runs/<name>/
   config.toml          as given, byte for byte
-  run.json             seed, commit, command, device, versions, one entry per start
+  run.json             name, seed, device, and `starts`
   log.jsonl            one line per iteration
   tensorboard/         the same numbers
   checkpoints/000200/
@@ -95,8 +113,13 @@ runs/<name>/
     physics.json       unchanged; missing when there is no Rapier world
 ```
 
+`starts` has one entry per start of the run, the new run and every resume: `time`,
+`first_iteration`, `iterations` (the total it aimed at), `command`, `commit`, `dirty` (whether
+tracked files had changes) and `versions`.
+
 Every checkpoint folder is complete and can be copied and played. It is written as `000200.tmp` and
 renamed, so it is whole or absent; a leftover `.tmp` folder is removed by the next start.
+A new run folder is made the same way, as `<name>.tmp`.
 
 ## Resume
 
@@ -121,7 +144,8 @@ the data would favour the start of an episode.
 ## Tests
 
 ```text
-uv run --locked pytest tests/trainer                      # about a minute, with the smoke test
+uv run --locked pytest tests/trainer                      # with the smoke test
 uv run --locked pytest tests/trainer/test_gpu.py --needs mps     # or --needs cuda
+uv run --locked pytest tests/trainer/test_smoke.py --log-cli-level=INFO     # shows its numbers
 uv run --locked python tests/trainer/make_fixture.py      # rewrite the stored policy
 ```

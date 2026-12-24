@@ -12,16 +12,17 @@ import dataclasses
 import logging
 import math
 import time
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import torch
 from gymnasium.vector import VectorEnv
 
 from motion_trainer import envs
-from motion_trainer.config import Config, check_iterations, load
+from motion_trainer.config import Config, check_iterations, read
 from motion_trainer.export import export_onnx
 from motion_trainer.log import Iteration, RunLog
 from motion_trainer.ppo import Learner, UpdateStats, resolve_device
@@ -54,10 +55,10 @@ def start(config_path: Path, runs: Path, command: str, repo: Path) -> RunFolder:
 
     `command` and the commit of the git checkout `repo` are noted in `run.json`.
     """
-    config = load(config_path)
+    config_text, config = read(config_path)
     with _open_session(config) as session:
         entry = describe_start(0, config.train.iterations, command, repo)
-        run = RunFolder.create(runs, config_path.read_bytes(), config)
+        run = RunFolder.create(runs, config_text, config, entry)
         _train(run, session, entry)
     return run
 
@@ -71,11 +72,15 @@ def resume(run: Path, iterations: int | None, command: str, repo: Path) -> RunFo
     config = folder.config()
     starts = folder.starts()
     if iterations is None:
-        iterations = starts[-1].iterations if starts else config.train.iterations
+        iterations = starts[-1].iterations
+    if iterations < 1:
+        raise RunFolderError(
+            f"cannot train {run} up to iteration {iterations}: the target must be at least 1"
+        )
     check_iterations(iterations, config.train.checkpoint_every)
     checkpoint = folder.newest_checkpoint()
     first = checkpoint.iteration if checkpoint else 0
-    if iterations < max(first, 1):
+    if iterations < first:
         raise RunFolderError(f"cannot train {run} up to iteration {iterations}: it is at {first}")
     if iterations == first:
         log.info("%s has its %d iterations: nothing to do", run, iterations)
@@ -85,8 +90,8 @@ def resume(run: Path, iterations: int | None, command: str, repo: Path) -> RunFo
             checkpoint.check_environment(session.info)
             session.learner.load(checkpoint.state())
         entry = describe_start(first, iterations, command, repo)
-        if starts:
-            _warn_about_changes(starts[-1], entry)
+        _warn_about_changes(starts[-1], entry)
+        folder.add_start(entry)
         _train(folder, session, entry)
     return folder
 
@@ -125,13 +130,14 @@ def _train(run: RunFolder, session: _Session, entry: Start) -> None:
     """Run the segments of a start; each one ends with a checkpoint."""
     every = session.config.train.checkpoint_every
     with RunLog(run.path, entry.first_iteration) as run_log:
-        run.add_start(entry)
         for finished in range(entry.first_iteration, entry.iterations, every):
             _segment(session, run_log, finished)
             last = finished + every
+            state = session.learner.state()
+            _check_state(state, last)
             checkpoint = run.save_checkpoint(
                 last,
-                session.learner.state(),
+                state,
                 session.info,
                 lambda path: export_onnx(
                     session.learner.policy(), session.info.observation_size, path
@@ -194,6 +200,22 @@ def _check_finite(stats: UpdateStats, iteration: int) -> None:
     for name, value in dataclasses.asdict(stats).items():
         if not math.isfinite(value):
             raise TrainingProblem(f"{name} is not finite at iteration {iteration}: {value}")
+
+
+def _check_state(state: Mapping[str, Any], iteration: int) -> None:
+    """The losses come before the last optimiser step, so they do not show what it broke."""
+    for name, tensor in _tensors(state):
+        if not torch.isfinite(tensor).all():
+            raise TrainingProblem(f"{name} is not finite after iteration {iteration}")
+
+
+def _tensors(value: Any, name: str = "state") -> Iterator[tuple[str, torch.Tensor]]:
+    """Every tensor in nested dicts with its path."""
+    if isinstance(value, torch.Tensor):
+        yield name, value
+    elif isinstance(value, Mapping):
+        for key, item in value.items():
+            yield from _tensors(item, f"{name}.{key}")
 
 
 class _Episodes:
