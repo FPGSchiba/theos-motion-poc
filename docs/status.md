@@ -73,3 +73,6 @@ pass  github
   before P09 trains, since the setting is part of every policy.
 - P07: the gate and `motion measure` have not run on a Windows machine; the `windows` job of
   `platforms` stands in, whose tests run the command on synthetic episodes. To run it: `cargo xtask gate`.
+- P02: the gate and `motion bench` have not run on a Windows machine; the `windows` job of `platforms`
+  stands in, whose tests run the command. To run them: `cargo xtask gate`, then
+  `cargo run --release -p motion-cli -- bench --out bench.json` (delete the file afterwards).
