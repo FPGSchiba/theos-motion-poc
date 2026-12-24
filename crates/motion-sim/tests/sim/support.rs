@@ -6,7 +6,7 @@ use motion_formats::body::{self, Body};
 use motion_formats::episode::PartState;
 use motion_sim::doll::{Doll, PairFilter};
 use motion_sim::settings;
-use rapier3d::prelude::{PhysicsWorld, Rotation};
+use rapier3d::prelude::{PhysicsWorld, Rotation, Vector};
 
 /// The human body, `bodies/human.body.ron`, loaded and validated.
 pub fn human() -> Body {
@@ -79,4 +79,34 @@ pub fn joint_rotation(body: &Body, states: &[PartState], joint: usize) -> [f32; 
     let joint = &body.joints[joint];
     let of = |name: &str| Rotation::from_array(states[part_index(body, name)].rotation);
     (of(&joint.parent).inverse() * of(&joint.child)).to_array()
+}
+
+/// A generator of directions with a fixed seed, so that a test pushes the same way every run.
+pub struct Directions(u64);
+
+impl Directions {
+    pub fn new(seed: u64) -> Self {
+        Self(seed.max(1))
+    }
+
+    /// The next number in `[-1, 1)`, from a xorshift generator.
+    fn next(&mut self) -> f32 {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+        // 24 bits fit a f32 exactly.
+        let bits = u32::try_from(self.0 >> 40).unwrap_or(0);
+        f32::from_bits(0x3f80_0000 | (bits & 0x007f_ffff)) * 2.0 - 3.0
+    }
+
+    /// A random direction, as a vector of length 1.
+    pub fn next_unit(&mut self) -> Vector {
+        loop {
+            let v = Vector::new(self.next(), self.next(), self.next());
+            // The corners of the cube would favour the diagonals; the rest is even.
+            if (1e-3..=1.0).contains(&v.length_squared()) {
+                return v.normalize();
+            }
+        }
+    }
 }

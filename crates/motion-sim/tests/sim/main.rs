@@ -8,5 +8,6 @@ mod doll;
 mod ground;
 mod human;
 mod motors;
+mod poses;
 mod settings;
 mod support;
