@@ -1,0 +1,12 @@
+//! Behaviour tests of the file formats. One module per format, and the checks that go through
+//! every example (`examples`) and every page (`pages`) of `docs/contracts/`.
+//!
+//! A new format adds its own module here, one row to the list in `examples.rs` and one to the
+//! list in `pages.rs`.
+
+#![cfg(test)]
+
+mod body;
+mod examples;
+mod pages;
+mod support;
