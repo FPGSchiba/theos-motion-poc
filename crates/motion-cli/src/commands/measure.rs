@@ -4,8 +4,6 @@
 //! files. All texts are made before the first file is written, the results file is written last,
 //! and a failing write leaves nothing of this run behind.
 
-mod files;
-
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, bail};
@@ -15,7 +13,7 @@ use motion_formats::{FormatName, FormatVersion, strike};
 use motion_metrics::measure::{self, Measurement, Note, Request};
 use motion_provenance::Provenance;
 
-use files::NewFile;
+use super::files::{self, NewFile};
 
 /// Arguments of `motion measure`.
 #[derive(Debug, ClapArgs)]
@@ -45,7 +43,8 @@ pub fn run(args: Args) -> anyhow::Result<()> {
         out,
         strikes,
     } = args;
-    refuse_existing(&out, strikes.as_deref())?;
+    // The reports are checked when their names are known, before the first write.
+    files::check_out(&out, strikes.as_deref())?;
     let provenance = motion_provenance::of_process().context("cannot read the provenance")?;
     let request = Request {
         scenes: &scenes,
@@ -67,25 +66,6 @@ fn log(note: &Note) {
         Note::EpisodeSkipped { .. } => tracing::info!("{note}"),
         Note::StrikesSkipped { .. } | Note::NoReference => tracing::warn!("{note}"),
     }
-}
-
-/// Fails now for what would fail after a long run: an existing `--out`, and a folder for it that
-/// is missing, unless the folder of the reports, which is created, holds it. The reports are
-/// checked when their names are known, before the first write.
-fn refuse_existing(out: &Path, strikes: Option<&Path>) -> anyhow::Result<()> {
-    if out.symlink_metadata().is_ok() {
-        bail!("{} exists already: it is not overwritten", out.display());
-    }
-    let in_reports = strikes.is_some_and(|folder| out.starts_with(folder));
-    let parent = out.parent().filter(|p| !p.as_os_str().is_empty());
-    if let Some(parent) = parent.filter(|p| !p.is_dir() && !in_reports) {
-        bail!(
-            "cannot write {}: the folder {} does not exist",
-            out.display(),
-            parent.display()
-        );
-    }
-    Ok(())
 }
 
 /// The folders to create and the files to write, the results file last.

@@ -17,6 +17,7 @@ clap.workspace = true
 motion-formats.workspace = true
 motion-metrics.workspace = true
 motion-provenance.workspace = true
+motion-sim.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
 

@@ -8,11 +8,11 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
 |---|---|---|---|---|---|
 | P00 | Foundation and gate | 0 | done | #2 | #3 |
 | P01 | Contracts | 0 | done | #6 | #7 |
-| P02 | Doll and world | 1 | in-progress | #14 | |
+| P02 | Doll and world | 1 | pr-open | #14 | #29 |
 | P03 | Clip pipeline | 1 | spec-pr | #11 | |
 | P04 | Recorder and viewer | 1 | spec-pr | #12 | |
 | P05 | Training bridge | 1 | in-progress | #15 | |
-| P06 | PPO trainer | 1 | pr-open | #16 | #25 |
+| P06 | PPO trainer | 1 | done | #16 | #25 |
 | P07 | Metrics | 1 | done | #10 | #24 |
 | P08 | Driven doll | 2 | todo | | |
 | P09 | Standing task | 2 | todo | | |
@@ -25,10 +25,9 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
 | Phase | Worktree | Branch | Owns | Uses |
 |---|---|---|---|---|
 | P05 (build) | `.worktrees/P05-training-bridge` | `phase/P05-training-bridge` | `crates/motion-env/**`, `crates/motion-bridge/**`, `crates/motion-bridge-standin/**`, `tests/bridge/**`; shared with P06: root `pyproject.toml`, `uv.lock` | `motion_formats::layout`, `::physics`, `::results`; `crates/motion-provenance` (P04) |
-| P02 (build) | `.worktrees/P02-doll-and-world` | `phase/P02-doll-and-world`; `fix/human-body` for the body file | `crates/motion-sim/**`, `bodies/**`, `crates/motion-cli/src/commands/bench.rs` | contracts `body`, `scene`, `episode`, `results`; `angles` and `ground` of `motion-formats`; `crates/motion-cli` and `crates/motion-provenance` (P04 builds both) |
+| P02 (build) | `.worktrees/P02-doll-and-world` | `phase/P02-doll-and-world` | `crates/motion-sim/**`, `bodies/**`, `crates/motion-cli/src/commands/bench.rs` | contracts `body`, `scene`, `episode`, `results`; `angles` and `ground` of `motion-formats`; `crates/motion-cli` and `crates/motion-provenance` (P04 builds both) |
 | P03 (refinement) | `.worktrees/P03-clip-pipeline-spec` | `spec/P03-clip-pipeline` | `docs/specs/phases/P03-clip-pipeline.md`, decision 0008; planned for the build: `crates/motion-clips/**`, `crates/motion-import/**`, `crates/motion-cli/src/commands/fetch_clips.rs`, `clips/**`, `data/LICENSES.md`, forward kinematics in `crates/motion-formats` (own PR) | contracts `clip`, `body`, `scene`; `bodies/human.body.ron` (P02) |
 | P04 (refinement) | `.worktrees/P04-recorder-viewer-spec` | `spec/P04-recorder-viewer` | `docs/specs/phases/P04-recorder-and-viewer.md`, decision 0009, the advisory exceptions in `deny.toml` (own PR); planned for the build: `crates/motion-record/**`, `crates/motion-viewer/**`, `crates/motion-cli/src/commands/replay.rs` | contracts `episode`, `body`, `scene`; `part_poses` (P03); the skeleton of `crates/motion-cli` |
-| P06 (build) | `.worktrees/P06-ppo-trainer` | `phase/P06-ppo-trainer` | `python/motion_trainer/`, `tests/trainer/`, `crates/motion-policy/`; shared with P05: root `pyproject.toml` (adds `[tool.uv.workspace]`), `uv.lock` | contracts `layout` and `results` (physics settings) |
 
 ## Result questions
 
@@ -62,6 +61,12 @@ pass  github
   saves the Windows and macOS caches; otherwise they wait for the weekly run.
 - P01: the gate has not run in full on a Windows machine; the `windows` job of `platforms` stands in.
   To run it on `main`: `cargo xtask gate`.
+- P02: motors are softer under load than the body file says, because Rapier's default is one internal
+  PGS iteration (`internal_pgs_iterations`, spec §6.1). The human's left elbow, arm free, 60 N·m: 0.81 rad
+  instead of 0.20; with 4 iterations 0.39, with 100 exactly 0.20. Plain Rapier without our code does the
+  same. Without load targets hold within 5e-6 rad. Kept as the spec says. Recommendation: P08 measures
+  tracking and step time with 1, 4 and 8 iterations before it tunes gains, and a decision settles it
+  before P09 trains, since the setting is part of every policy.
 - P06: a short run on CUDA (GeForce GTX 5080), which no session can test:
   `uv run --no-group cpu --group cuda pytest tests/trainer/test_gpu.py --needs cuda`. A plain
   `uv run` afterwards puts the CPU build back.
@@ -69,3 +74,6 @@ pass  github
   To run it: `cargo xtask gate`.
 - P07: the gate and `motion measure` have not run on a Windows machine; the `windows` job of
   `platforms` stands in, whose tests run the command on synthetic episodes. To run it: `cargo xtask gate`.
+- P02: the gate and `motion bench` have not run on a Windows machine; the `windows` job of `platforms`
+  stands in, whose tests run the command. To run them: `cargo xtask gate`, then
+  `cargo run --release -p motion-cli -- bench --out bench.json` (delete the file afterwards).
