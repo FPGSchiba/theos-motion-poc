@@ -12,7 +12,16 @@ package = false
 dev = [
     "ruff==0.17.8",
     "pytest==9.2.0",
+    "motion-bridge",
+    "motion-bridge-standin",
 ]
+
+[tool.uv.workspace]
+members = ["crates/motion-bridge", "crates/motion-bridge-standin"]
+
+[tool.uv.sources]
+motion-bridge = { workspace = true }
+motion-bridge-standin = { workspace = true }
 
 [tool.ruff]
 line-length = 100

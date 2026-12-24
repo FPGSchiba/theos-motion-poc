@@ -1,0 +1,27 @@
+[project]
+name = "motion-bridge"
+version = "0.1.0"
+requires-python = ">=3.14,<3.15"
+dependencies = ["gymnasium==1.4.0", "numpy==2.5.5"]
+
+[build-system]
+requires = ["maturin==1.17.0"]
+build-backend = "maturin"
+
+[tool.maturin]
+module-name = "motion_bridge._native"
+python-source = "python"
+
+[tool.uv]
+cache-keys = [
+    { file = "pyproject.toml" },
+    { file = "Cargo.toml" },
+    { file = "build.rs" },
+    { file = "../*/src/**/*.rs" },
+    { file = "../*/Cargo.toml" },
+    { file = "../../Cargo.toml" },
+    { file = "../../Cargo.lock" },
+    { file = "../../.cargo/config.toml" },
+    { file = "../../rust-toolchain.toml" },
+]
+

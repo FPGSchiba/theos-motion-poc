@@ -1,0 +1,23 @@
+[package]
+name = "motion-bridge-standin"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+repository.workspace = true
+license.workspace = true
+
+[lib]
+name = "motion_bridge_standin_native"
+crate-type = ["cdylib"]
+test = false
+doctest = false
+
+[dependencies]
+pyo3.workspace = true
+
+[build-dependencies]
+pyo3-build-config.workspace = true
+
+[lints]
+workspace = true

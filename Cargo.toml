@@ -52,6 +52,8 @@ pulldown-cmark = { version = "0.13", default-features = false }
 motion-formats = { path = "crates/motion-formats" }
 motion-provenance = { path = "crates/motion-provenance" }
 motion-sim = { path = "crates/motion-sim" }
+pyo3 = { version = "0.30.1", features = ["abi3-py314"] }
+pyo3-build-config = "0.30.1"
 rapier3d = "=0.36.1"
 rmp-serde = "1.3.1"
 ron = "0.12.3"
