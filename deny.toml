@@ -10,7 +10,10 @@ no-default-features = false
 # A yanked release is an error. An advisory ignore needs a reason:
 # ignore = [{ id = "RUSTSEC-0000-0000", reason = "why it does not apply" }]
 yanked = "deny"
-ignore = []
+ignore = [
+    { id = "RUSTSEC-2024-0436", reason = "`paste` is unmaintained, not vulnerable; it comes with rerun, the viewer of P04, and has no successor version (decision 0009)" },
+    { id = "RUSTSEC-2026-0543", reason = "`chrono` is unmaintained, not vulnerable; it comes with rerun through arrow, and has no successor version (decision 0009)" },
+]
 
 [licenses]
 allow = [
