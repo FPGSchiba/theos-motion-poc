@@ -4,9 +4,15 @@
 //! [`scale_action`] turns a policy's output into the units of a layout.
 
 mod action;
+mod batch;
 mod environment;
+mod error;
 mod seed;
+mod shape;
+mod slot;
 
 pub use action::{ScaleError, scale_action};
+pub use batch::{Batch, StepOutput, default_threads};
 pub use environment::{EnvError, Environment, Factory, Outcome};
+pub use error::{BatchError, Cause, Failure};
 pub use seed::episode_seed;
