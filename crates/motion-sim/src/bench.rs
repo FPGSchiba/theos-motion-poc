@@ -16,7 +16,8 @@ use crowd::Crowd;
 
 pub use plan::Plan;
 
-/// The profile this crate was built with: `release` or `debug`.
+/// The profile this crate was built with: `release` or `debug`. A custom profile reports the one
+/// it inherits from.
 pub const BUILD_PROFILE: &str = env!("MOTION_BUILD_PROFILE");
 /// The seed of the bumps the dolls fall on.
 pub const GROUND_SEED: u64 = 7;
@@ -47,7 +48,7 @@ pub struct StepTime {
 /// `World::step` does, but not checking the controls and not writing the record.
 ///
 /// # Errors
-/// [`SimError::BenchPlan`] for a body without a part `chest`, [`SimError::Format`] for an invalid
+/// [`SimError::BenchPlan`] for a body without a part with the role `Chest`, [`SimError::Format`] for an invalid
 /// body or a ground that is too large, as with [`World::new`](crate::World::new).
 pub fn run(body: &Body, plan: &Plan) -> Result<Vec<StepTime>, SimError> {
     plan.dolls

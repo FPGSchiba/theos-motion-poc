@@ -188,10 +188,17 @@ fn the_version_and_features_are_those_cargo_resolved() {
         .exec()
         .expect("cargo metadata runs on the locked, fetched dependencies");
     let resolve = metadata.resolve.expect("the metadata has a resolve");
+    let rapier_ids: Vec<_> = metadata
+        .packages
+        .iter()
+        .filter(|package| package.name == "rapier3d")
+        .map(|package| &package.id)
+        .collect();
+    assert_eq!(rapier_ids.len(), 1, "exactly one rapier3d: {rapier_ids:?}");
     let node = resolve
         .nodes
         .iter()
-        .find(|node| node.id.repr.contains("rapier3d@"))
+        .find(|node| &node.id == rapier_ids[0])
         .expect("rapier3d is resolved");
     let package = metadata
         .packages

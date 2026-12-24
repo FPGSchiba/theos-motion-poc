@@ -49,6 +49,19 @@ impl Controls {
         }
     }
 
+    /// Sets these controls back to [`Controls::rest`] for a body of `axes` motor axes, keeping
+    /// the memory of the buffers.
+    pub(crate) fn reset_to_rest(&mut self, axes: usize) {
+        let rest = Target {
+            angle: 0.0,
+            velocity: 0.0,
+        };
+        self.targets.clear();
+        self.targets.resize(axes, rest);
+        self.helper = NO_HELPER;
+        self.pushes.clear();
+    }
+
     /// Checks the controls against a body with so many parts and motor axes.
     pub(crate) fn check(&self, parts: usize, axes: usize) -> Result<(), SimError> {
         if self.targets.len() != axes {

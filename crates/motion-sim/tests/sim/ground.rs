@@ -93,12 +93,17 @@ fn rays_hit_the_heights_of_the_grid() {
 #[test]
 fn every_height_is_within_5_cm() {
     let (world, _) = world_with(&bumpy());
+    let mut hits = Vec::new();
     for i in 0..200_u16 {
         let x = -4.9 + 9.8 * f32::from(i) / 200.0;
         let z = -4.9 + 9.8 * f32::from(i * 37 % 200) / 200.0;
         let hit = hit_height(&world, x, z).expect("the ray hits");
         assert!(hit.abs() <= HEIGHT + 1e-4, "ray at ({x}, {z}) hit {hit}");
+        hits.push(hit);
     }
+    // Flat ground would pass the bound above; the bumps must really be there.
+    assert!(hits.iter().any(|&h| h > 0.02), "no bump above +2 cm");
+    assert!(hits.iter().any(|&h| h < -0.02), "no hollow below -2 cm");
 }
 
 #[test]

@@ -6,9 +6,13 @@ use rapier3d::prelude::{ColliderHandle, ContactManifold, ContactPair, PhysicsWor
 /// Writes the contacts of the last step into `out`; what was in `out` is dropped.
 ///
 /// `colliders` are the parts, in body order. Only contacts among them and with `ground` are read,
-/// and of those only the ones that pushed: with an impulse above 0. The points are where they are
-/// at the end of the step, on the surface of `part`. The order is by `part`, then `Ground` before
+/// and of those only the ones that pushed: with an impulse above 0. The points are on the surface
+/// of `part`. The order is by `part`, then `Ground` before
 /// the other parts by index, then as Rapier lists them.
+///
+/// Rapier fixes the point to the part when it finds the contact, and it then moves with the part.
+/// On bumpy ground and between parts Rapier reuses a contact for some steps, so a point can be a
+/// few steps old.
 pub fn read(
     world: &PhysicsWorld,
     colliders: &[ColliderHandle],

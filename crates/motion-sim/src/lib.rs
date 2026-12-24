@@ -1,8 +1,8 @@
 //! The physics of the motion proof of concept: dolls built from a body file, in a world with
 //! Rapier (contract `body`, phase P02).
 //!
-//! [`World`] holds one body in one scene; its caller steps it with [`Controls`] and gets every step
-//! as a record of the episode contract. The modules below it are its parts.
+//! [`World`] holds one body in one scene; its caller steps it with [`Controls`] and gets every
+//! step as a record of the episode contract. The modules below it are its parts.
 
 pub mod bench;
 pub mod contacts;

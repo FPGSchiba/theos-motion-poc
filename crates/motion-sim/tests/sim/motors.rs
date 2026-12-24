@@ -164,7 +164,8 @@ fn locked_axes_do_not_turn() {
 
 // The upper arm is fixed as well. On a free arm the elbow gives way much further, 0.81 rad at
 // 60 N·m: with the one PGS iteration of the standard settings Rapier does not solve the chain to
-// the end. With 100 iterations it gives the 0.2 rad of the formula there too.
+// the end. With 100 iterations it gives the 0.2 rad of the formula there too. On a free arm the
+// elbow also runs over its limit at 90 N·m.
 // AC: MP-02.1
 #[test]
 fn a_load_above_the_torque_limit_moves_the_joint_and_one_below_does_not() {

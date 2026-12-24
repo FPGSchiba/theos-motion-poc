@@ -97,7 +97,6 @@ fn key(contact: &Contact) -> (u32, Option<u32>) {
     (contact.part, other)
 }
 
-// AC: MP-02.3
 #[test]
 fn a_resting_ball_pushes_with_its_weight() {
     let body = one_part(Shape::Ball { radius: RADIUS }, 0.8);
@@ -113,6 +112,29 @@ fn a_resting_ball_pushes_with_its_weight() {
     assert!((contact.point[0] - x).abs() <= 1e-3, "{contact:?}");
     assert!((contact.point[2] - z).abs() <= 1e-3, "{contact:?}");
     assert_impulse(contact.impulse, MASS * WEIGHT_PER_STEP, 0.02);
+}
+
+#[test]
+fn a_ground_inserted_after_the_ball_is_read_alike() {
+    let body = one_part(Shape::Ball { radius: RADIUS }, 0.8);
+    let mut world = settings::physics_world(&settings::standard()).expect("standard settings");
+    let mut filter = PairFilter::default();
+    let doll = insert(&mut world, &mut filter, &body, &start(RADIUS, 0.0, 0.0));
+    let ground = ground::insert(&mut world, &FLAT).expect("a valid ground");
+    support::run(&mut world, &filter, 120);
+    let mut found = Vec::new();
+    contacts::read(&world, doll.colliders(), ground, &mut found);
+    assert_eq!(found.len(), 1, "{found:?}");
+    let contact = found[0];
+    assert_eq!((contact.part, contact.other), (0, ContactOther::Ground));
+    assert!(
+        distance(contact.normal, [0.0, 1.0, 0.0]) <= 1e-3,
+        "{contact:?}"
+    );
+    assert!(
+        contact.point[1] <= 0.005,
+        "the point is below the ball: {contact:?}"
+    );
 }
 
 #[test]

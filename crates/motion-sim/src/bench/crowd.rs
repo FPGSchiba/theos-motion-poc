@@ -2,7 +2,7 @@
 
 use std::time::{Duration, Instant};
 
-use motion_formats::body::Body;
+use motion_formats::body::{Body, Role};
 use motion_formats::episode::PartState;
 use motion_formats::ground::Ground;
 use rapier3d::prelude::PhysicsWorld;
@@ -25,14 +25,8 @@ const CELL_M: f32 = 0.25;
 const FRICTION: f32 = 0.9;
 /// The impulse of the push on each chest, in N·s.
 const PUSH_IMPULSE_NS: f32 = 40.0;
-/// The length of a step, in s.
-const STEP_S: f32 = 1.0 / 60.0;
-/// The push acts during the first step only, so its force is the impulse over that step, in N.
-const PUSH_FORCE_N: f32 = PUSH_IMPULSE_NS / STEP_S;
 /// The direction of the push on doll `k` is this angle times `k`, in rad.
 const PUSH_TURN_RAD: f32 = 0.7;
-/// The part that is pushed, and read to see that the doll fell.
-const CHEST: &str = "chest";
 
 /// Dolls of one body in one world, holding the rest pose.
 pub(super) struct Crowd {
@@ -48,11 +42,14 @@ pub(super) struct Crowd {
 impl Crowd {
     /// `count` dolls of the body, each above its place in the grid, standing on bumpy ground.
     pub(super) fn new(body: &Body, count: u32) -> Result<Self, SimError> {
-        let chest = body.part_index(CHEST).ok_or(SimError::BenchPlan {
-            reason: "the body has no part named chest",
+        let chest = chest_index(body).ok_or(SimError::BenchPlan {
+            reason: "the body has no part with the role Chest",
         })?;
         let pelvis = body.parts[pelvis_index(body)?].position;
-        let mut physics = settings::physics_world(&settings::standard())?;
+        let settings = settings::standard();
+        // The push acts during the first step only: its force is the impulse over that step.
+        let push_force = PUSH_IMPULSE_NS / settings.dt();
+        let mut physics = settings::physics_world(&settings)?;
         ground::insert(&mut physics, &ground_for(count))?;
         let mut filter = PairFilter::default();
         let mut dolls = Vec::new();
@@ -61,7 +58,7 @@ impl Crowd {
             let [x, z] = place(k, count);
             let states = shifted(&rest_states(body), pelvis, [x, z]);
             dolls.push(Doll::insert(&mut physics, &mut filter, body, &states)?);
-            pushed.push(push(body, chest, k));
+            pushed.push(push(body, chest, push_force, k));
         }
         Ok(Self {
             physics,
@@ -89,6 +86,16 @@ impl Crowd {
         step_dolls(&mut self.physics, &self.filter, &driven);
         started.elapsed()
     }
+}
+
+/// The place of the part with the role `Chest`: the part that is pushed, and read to see that the
+/// doll fell.
+fn chest_index(body: &Body) -> Option<usize> {
+    body.parts.iter().position(|part| {
+        part.roles
+            .as_ref()
+            .is_some_and(|roles| roles.contains(&Role::Chest))
+    })
 }
 
 /// The ground under `count` dolls.
@@ -133,12 +140,12 @@ fn shifted(states: &[PartState], pelvis: [f32; 3], [x, z]: [f32; 2]) -> Vec<Part
 }
 
 /// The controls of the first step of doll `k`: rest, and the push on its chest.
-fn push(body: &Body, chest: usize, k: u32) -> Controls {
+fn push(body: &Body, chest: usize, force: f32, k: u32) -> Controls {
     let angle = PUSH_TURN_RAD * metres(k);
     let mut controls = Controls::rest(body);
     controls.pushes.push(Push {
         part: chest,
-        force: [PUSH_FORCE_N * angle.cos(), 0.0, PUSH_FORCE_N * angle.sin()],
+        force: [force * angle.cos(), 0.0, force * angle.sin()],
     });
     controls
 }
@@ -155,12 +162,28 @@ fn metres(count: u32) -> f32 {
 impl Crowd {
     /// The height of every chest of this body, in m; NaN for a part that is not there.
     pub(super) fn chest_heights(&self, body: &Body) -> Vec<f32> {
-        let chest = body.part_index(CHEST);
+        let chest = chest_index(body);
         let height = |doll: &Doll| {
             let part = chest.and_then(|chest| self.physics.bodies.get(*doll.parts().get(chest)?));
             part.map_or(f32::NAN, |part| part.translation().y)
         };
         self.dolls.iter().map(height).collect()
+    }
+
+    /// The velocity of every chest of this body, in m/s; NaN for a part that is not there.
+    pub(super) fn chest_velocities(&self, body: &Body) -> Vec<[f32; 3]> {
+        let chest = chest_index(body);
+        let velocity = |doll: &Doll| {
+            let part = chest.and_then(|chest| self.physics.bodies.get(*doll.parts().get(chest)?));
+            part.map_or([f32::NAN; 3], |part| part.linvel().to_array())
+        };
+        self.dolls.iter().map(velocity).collect()
+    }
+
+    /// The direction `[x, z]` of the push on doll `k`.
+    pub(super) fn push_direction(k: u32) -> [f32; 2] {
+        let angle = PUSH_TURN_RAD * metres(k);
+        [angle.cos(), angle.sin()]
     }
 
     /// The largest joint gap of every doll, in m.

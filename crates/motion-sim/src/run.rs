@@ -29,8 +29,10 @@ where
     F: FnMut(&Step) -> ControlFlow<()>,
 {
     let mut step = empty_step();
+    let mut controls = Controls::rest(world.body());
+    let axes = world.body().axis_count();
     for _ in 0..steps {
-        let mut controls = Controls::rest(world.body());
+        controls.reset_to_rest(axes);
         controller(world, &mut controls);
         world.step(&controls, &mut step)?;
         if on_step(&step).is_break() {

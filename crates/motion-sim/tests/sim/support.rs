@@ -88,16 +88,18 @@ pub fn joint_rotation(body: &Body, states: &[PartState], joint: usize) -> [f32; 
 pub struct Directions(u64);
 
 impl Directions {
+    /// A generator that starts from `seed`; a seed of 0 would stay 0, so it counts as 1.
     pub fn new(seed: u64) -> Self {
         Self(seed.max(1))
     }
 
-    /// The next number in `[-1, 1)`, from a xorshift generator.
+    /// The next number in `[-1, 1)`, from a xorshift generator: 23 of its bits become the
+    /// mantissa of a float in `[1, 2)`, which is then spread to `[-1, 1)`.
     fn next(&mut self) -> f32 {
         self.0 ^= self.0 << 13;
         self.0 ^= self.0 >> 7;
         self.0 ^= self.0 << 17;
-        // 24 bits fit a f32 exactly.
+        // The mask keeps the 23 bits of the mantissa; the exponent of 1.0 makes the float [1, 2).
         let bits = u32::try_from(self.0 >> 40).unwrap_or(0);
         f32::from_bits(0x3f80_0000 | (bits & 0x007f_ffff)) * 2.0 - 3.0
     }

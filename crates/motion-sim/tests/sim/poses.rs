@@ -28,6 +28,10 @@ const REST: Target = Target {
     angle: 0.0,
     velocity: 0.0,
 };
+/// The friction of the ground the human falls on.
+const FALL_FRICTION: f32 = 0.9;
+/// How far the hand's speed after the impulse may be from impulse / mass, as a share.
+const SPEED_WITHIN: f32 = 0.01;
 const SEED: u64 = 88_172_645_463_325_252;
 
 /// A turn about a world axis, in degrees.
@@ -64,6 +68,8 @@ struct Pose {
     doll: Doll,
     upper_arm: usize,
     hand: usize,
+    /// The mass of the hand in the body file, in kg.
+    hand_mass: f32,
 }
 
 impl Pose {
@@ -85,6 +91,7 @@ impl Pose {
             doll,
             upper_arm: part_index(&body, "left_upper_arm"),
             hand: part_index(&body, "left_hand"),
+            hand_mass: body.parts[part_index(&body, "left_hand")].mass,
         };
         run(&mut pose.world, &pose.filter, SETTLE);
         pose
@@ -94,9 +101,18 @@ impl Pose {
         Rotation::from_array(states(&self.doll, &self.world)[self.upper_arm].rotation)
     }
 
-    /// Hits the hand with an impulse and lets the arm answer.
+    /// Hits the hand with an impulse and lets the arm answer. The hand must move at once with
+    /// the speed the impulse gives it, so that a push that did not arrive cannot pass.
     fn push(&mut self, direction: Vector) {
-        self.world.bodies[self.doll.parts()[self.hand]].apply_impulse(direction * IMPULSE, true);
+        let hand = &mut self.world.bodies[self.doll.parts()[self.hand]];
+        let before = hand.linvel();
+        hand.apply_impulse(direction * IMPULSE, true);
+        let gained = (hand.linvel() - before).length();
+        let wanted = IMPULSE / self.hand_mass;
+        assert!(
+            (gained - wanted).abs() <= SPEED_WITHIN * wanted,
+            "the hand gains {gained} m/s, not {wanted} m/s"
+        );
         run(&mut self.world, &self.filter, AFTER_PUSH);
     }
 }
@@ -153,15 +169,21 @@ fn raised(world_shift: f32) -> Vec<PartState> {
     states
 }
 
-// AC: MP-02.2
-#[test]
-fn the_rest_pose_in_the_air_has_no_contacts() {
+/// How many pairs of colliders touch after one step of the rest pose raised by `raise` m, with
+/// or without a ground.
+fn touching(raise: f32, ground: bool) -> usize {
     let body = human();
     let mut world = settings::physics_world(&settings::standard()).expect("standard settings");
     let mut filter = PairFilter::default();
-    insert(&mut world, &mut filter, &body, &raised(1.0));
+    insert(&mut world, &mut filter, &body, &raised(raise));
+    if ground {
+        let flat = Ground::Flat {
+            friction: FALL_FRICTION,
+        };
+        motion_sim::ground::insert(&mut world, &flat).expect("a ground");
+    }
     run(&mut world, &filter, 1);
-    let touching = world
+    world
         .narrow_phase
         .contact_pairs()
         .filter(|pair| {
@@ -169,8 +191,22 @@ fn the_rest_pose_in_the_air_has_no_contacts() {
                 .iter()
                 .any(|m| m.points.iter().any(|p| p.dist <= 0.0))
         })
-        .count();
-    assert_eq!(touching, 0, "parts of the rest pose touch each other");
+        .count()
+}
+
+// AC: MP-02.2
+#[test]
+fn the_rest_pose_in_the_air_has_no_contacts() {
+    // The way of looking sees a contact: the same body on the ground has some.
+    assert!(
+        touching(0.0, true) > 0,
+        "the look finds no contact on the ground"
+    );
+    assert_eq!(
+        touching(1.0, false),
+        0,
+        "parts of the rest pose touch each other"
+    );
 }
 
 #[test]
@@ -179,7 +215,13 @@ fn the_human_falls_when_it_only_holds_its_rest_pose() {
     let mut world = settings::physics_world(&settings::standard()).expect("standard settings");
     let mut filter = PairFilter::default();
     let doll = insert(&mut world, &mut filter, &body, &rest_states(&body));
-    motion_sim::ground::insert(&mut world, &Ground::Flat { friction: 0.9 }).expect("a ground");
+    motion_sim::ground::insert(
+        &mut world,
+        &Ground::Flat {
+            friction: FALL_FRICTION,
+        },
+    )
+    .expect("a ground");
     let pelvis = part_index(&body, "pelvis");
     let mut lowest = f32::MAX;
     for _ in 0..300 {
