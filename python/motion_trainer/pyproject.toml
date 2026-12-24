@@ -1,0 +1,20 @@
+[project]
+name = "motion-trainer"
+version = "0.1.0"
+description = "PPO trainer for learned, physically simulated character motion"
+readme = "README.md"
+requires-python = ">=3.14,<3.15"
+dependencies = [
+    "torch==2.16.0",
+    "rsl-rl-lib==6.1.0",
+    "gymnasium==1.4.0",
+    "tensorboard==2.22.0",
+    "numpy==2.5.5",
+    "tensordict==0.16.1",
+    "onnx==1.24.0",
+    "onnxscript==0.7.2",
+]
+
+[build-system]
+requires = ["uv_build>=0.13,<0.14"]
+build-backend = "uv_build"
