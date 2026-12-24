@@ -1,9 +1,14 @@
-//! Why a picture cannot be made.
+//! Why an episode cannot be shown.
+
+use std::io;
+use std::path::PathBuf;
+use std::process::ExitStatus;
 
 use motion_formats::error::FormatError;
 use motion_formats::kinematics::KinematicsError;
+use motion_record::RecordError;
 
-/// Why the viewer cannot work with a header or a step.
+/// Why the viewer cannot show an episode.
 #[derive(Debug, thiserror::Error)]
 pub enum ViewerError {
     /// The header breaks a rule of the format, or its ground does.
@@ -22,4 +27,43 @@ pub enum ViewerError {
     /// Not everything reached the viewer or the file.
     #[error("the recording was not written completely: {0}")]
     Flush(#[from] rerun::sink::SinkFlushError),
+    /// The file of an episode cannot be read, or breaks a rule of the format.
+    #[error("cannot read the episode {}: {source}", path.display())]
+    Episode {
+        /// The file of the episode.
+        path: PathBuf,
+        /// What went wrong.
+        source: FormatError,
+    },
+    /// The recorder refused the header or a step of an episode.
+    #[error("cannot show the episode {}: {source}", path.display())]
+    Record {
+        /// The file of the episode.
+        path: PathBuf,
+        /// What went wrong.
+        source: RecordError,
+    },
+    /// The recording cannot be written, or not completely.
+    #[error("cannot save the recording {}: {message}", path.display())]
+    Save {
+        /// Where the recording was to be saved.
+        path: PathBuf,
+        /// What went wrong.
+        message: String,
+    },
+    /// The program that starts the viewer is not installed.
+    #[error(
+        "`uvx` was not found: the viewer is started with uv, see https://docs.astral.sh/uv/ \
+         to install it; `--save <file.rrd>` writes the recording without it"
+    )]
+    NoUvx,
+    /// `uvx` is there but cannot be started.
+    #[error("the viewer cannot be started: {0}")]
+    ViewerNotStarted(#[source] io::Error),
+    /// The viewer ended with an error.
+    #[error("the viewer failed: {status}")]
+    ViewerFailed {
+        /// How it ended.
+        status: ExitStatus,
+    },
 }

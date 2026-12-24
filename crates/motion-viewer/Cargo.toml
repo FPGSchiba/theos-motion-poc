@@ -11,10 +11,14 @@ license.workspace = true
 motion-formats.workspace = true
 motion-record.workspace = true
 rerun.workspace = true
+tempfile.workspace = true
 thiserror.workspace = true
+tracing.workspace = true
 
 [dev-dependencies]
 rapier3d.workspace = true
+re_log_encoding.workspace = true
+toml.workspace = true
 
 [lints]
 workspace = true

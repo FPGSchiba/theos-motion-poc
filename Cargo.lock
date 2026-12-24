@@ -2405,8 +2405,12 @@ dependencies = [
  "motion-formats",
  "motion-record",
  "rapier3d",
+ "re_log_encoding",
  "rerun",
+ "tempfile",
  "thiserror",
+ "toml",
+ "tracing",
 ]
 
 [[package]]

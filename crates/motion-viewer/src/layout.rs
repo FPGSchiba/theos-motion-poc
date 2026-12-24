@@ -4,7 +4,7 @@ use rerun::blueprint::{
     Blueprint, ContainerLike, Horizontal, Spatial3DView, TimePanel, TimeSeriesView, Vertical,
 };
 
-use crate::rerun_recorder::{Side, TIME};
+use crate::rerun_recorder::{FOLLOW, PLOTS, Side, TIME};
 
 /// The heights of the 3D views and of the plot, relative to each other.
 const ROW_SHARES: [f32; 2] = [4.0, 1.0];
@@ -18,11 +18,11 @@ pub fn layout(names: &[(Side, String)]) -> Blueprint {
         let root = side.root();
         ContainerLike::from(
             Spatial3DView::new(format!("{}: {name}", side.label()))
-                .with_origin(format!("/{root}/follow"))
+                .with_origin(format!("/{root}/{FOLLOW}"))
                 .with_contents([format!("/{root}/**")]),
         )
     });
-    let plots = [Side::A, Side::B].map(|side| format!("/{}/plots/**", side.root()));
+    let plots = [Side::A, Side::B].map(|side| format!("/{}/{PLOTS}/**", side.root()));
     let plot = TimeSeriesView::new("Helper share").with_contents(plots);
     let rows = [Horizontal::new(views).into(), plot.into()];
     Blueprint::new(Vertical::new(rows).with_row_shares(ROW_SHARES))

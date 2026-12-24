@@ -23,6 +23,10 @@ use crate::shapes;
 pub(crate) const TIME: &str = "time";
 /// The timeline of the step numbers.
 const STEP: &str = "step";
+/// The entity, below the root, that moves with the pelvis: the origin of the 3D view.
+pub(crate) const FOLLOW: &str = "follow";
+/// The entity, below the root, that holds the plots.
+pub(crate) const PLOTS: &str = "plots";
 
 /// How long the end of a recording waits until everything is written.
 const FLUSH_TIMEOUT: Duration = Duration::from_secs(10);
@@ -199,7 +203,7 @@ impl Canvas {
             ghost: parts("ghost", ghost_color()),
             helper: Entity::new(child(&root, "helper")),
             contacts: Entity::new(child(&root, "contacts")),
-            helper_share: Entity::new(child(&child(&root, "plots"), "helper_share")),
+            helper_share: Entity::new(child(&child(&root, PLOTS), "helper_share")),
             rows,
             root,
         }
@@ -215,7 +219,7 @@ impl Canvas {
         }
         // Without a pelvis the view stays where it is.
         if let Some(point) = picture.follow {
-            let path = child(&self.root, "follow");
+            let path = child(&self.root, FOLLOW);
             rows.row(&path, now, &Transform3D::from_translation(point));
         }
         for (part, pose) in self.body.iter_mut().zip(&picture.body) {

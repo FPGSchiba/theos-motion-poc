@@ -1,4 +1,4 @@
-//! Reads back what a recorder wrote into a memory stream, row by row.
+//! Reads back what a recorder wrote, row by row.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -67,8 +67,13 @@ pub fn memory() -> (RecordingStream, MemorySinkStorage) {
 
 /// Every row in the order it was written, without rerun's own properties of the recording.
 pub fn rows(storage: &MemorySinkStorage) -> Vec<Row> {
+    rows_of(storage.take())
+}
+
+/// The same for messages from anywhere, such as an `.rrd`.
+pub fn rows_of(messages: impl IntoIterator<Item = LogMsg>) -> Vec<Row> {
     let mut rows = Vec::new();
-    for message in storage.take() {
+    for message in messages {
         let LogMsg::ArrowMsg(_, message) = message else {
             continue;
         };
