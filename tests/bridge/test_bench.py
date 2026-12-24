@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 from pathlib import Path
 
 import bench
@@ -69,3 +70,14 @@ def test_a_count_below_one_is_refused(tmp_path: Path, option: str, value: str) -
     with pytest.raises(SystemExit):
         bench.main(["--out", str(out), f"{option}={value}"])
     assert list(tmp_path.iterdir()) == []
+
+
+# AC: MP-05.3
+def test_the_default_batch_uses_every_processor_it_may() -> None:
+    """The default covers more than one thread where the process may use more than one CPU."""
+    cpus = os.process_cpu_count() or 1
+    env = motion_bridge_standin.make("standin", 1)
+    threads = env.threads
+    env.close()
+    assert threads >= 1
+    assert cpus == 1 or threads > 1

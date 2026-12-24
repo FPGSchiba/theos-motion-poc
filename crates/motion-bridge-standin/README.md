@@ -3,12 +3,12 @@
 A stand-in environment for the tests and the bench of `motion-bridge`, built as its own extension
 module (`motion_bridge_standin`) so both load side by side. Depends on `motion-bridge`; not used
 outside tests. It simulates nothing: every number follows from the seed, the step and the action,
-and its config makes episodes end, environments fail and steps take time (`work`).
+and its config makes episodes end, environments fail and steps take time (`work`). The config key
+`physics` (default `false`) makes it report fixed synthetic physics settings.
 
 `TASKS` in `src/lib.rs` lists the tasks of this test module only. A shipped task is one line in
 `crates/motion-bridge/src/tasks.rs`, and the crate of the task becomes a dependency of
-`motion-bridge`. Its config has the key `physics` (default `false`): `true` reports fixed synthetic
-physics settings.
+`motion-bridge`.
 
 `write_bench` writes the results file of the bench (`motion-provenance` for where it came from,
 `motion-formats` to validate and write it). The bench itself is `tests/bridge/bench.py`:
