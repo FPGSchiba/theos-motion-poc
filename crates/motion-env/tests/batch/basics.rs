@@ -1,13 +1,11 @@
 //! Reset, step, restarts and seeds of a batch (MP-05.2, MP-05.4).
 
-mod support;
-
 use std::sync::Arc;
 
+use crate::support::{Counter, Probe, Rig, Script, ScriptFn, probed, run, seed_number};
 use motion_env::{Batch, BatchError, Cause, EnvError, Environment, Factory, Outcome};
 use motion_formats::layout::Layout;
 use motion_formats::physics::{JointKind, PhysicsSettings};
-use support::{Counter, Probe, Rig, Script, ScriptFn, probed, run, seed_number};
 
 fn terminate_at_2(_: usize, _: u64, step: u64) -> Script {
     if step == 2 {
@@ -76,8 +74,13 @@ fn an_episode_that_ends_in_every_step() {
 fn all_environments_end_in_the_same_step() {
     let mut rig = rig(terminate_at_1, 8, 4).unwrap();
     rig.reset(Some(1)).unwrap();
-    assert!(rig.step(&[0.0; 8]).unwrap());
+    assert!(rig.step(&[0.25; 8]).unwrap());
     assert_eq!(rig.terminated, [true; 8]);
+    assert_eq!(rig.truncated, [false; 8]);
+    for env in 0..8 {
+        assert_eq!(rig.final_row(env), [seed_number(1, env, 0), 1.0, 0.25]);
+        assert_eq!(rig.row(env), [seed_number(1, env, 1), 0.0, 0.0]);
+    }
 }
 
 // AC: MP-05.2
@@ -85,9 +88,16 @@ fn all_environments_end_in_the_same_step() {
 fn termination_and_truncation_are_told_apart() {
     let mut rig = rig(mixed, 3, 2).unwrap();
     rig.reset(Some(1)).unwrap();
-    assert!(rig.step(&[0.0; 3]).unwrap());
+    assert!(rig.step(&[0.5; 3]).unwrap());
     assert_eq!(rig.terminated, [true, false, false]);
     assert_eq!(rig.truncated, [false, true, false]);
+    for env in [0, 1] {
+        // An ended episode restarts, whichever way it ended.
+        assert_eq!(rig.final_row(env), [seed_number(1, env, 0), 1.0, 0.5]);
+        assert_eq!(rig.row(env), [seed_number(1, env, 1), 0.0, 0.0]);
+    }
+    assert_eq!(rig.final_row(2), [0.0; 3]);
+    assert_eq!(rig.row(2), [seed_number(1, 2, 0), 1.0, 0.5]);
 }
 
 // AC: MP-05.2
@@ -122,7 +132,7 @@ fn rewards_are_the_sum_of_the_terms() {
     assert_eq!(rig.batch.reward_terms(), ["alive", "effort"]);
 }
 
-/// Every array of 200 steps with episodes of changing length, as bits.
+/// Every array of 200 steps (terminations and truncations of changing length), as bits.
 fn record(
     n: usize,
     threads: usize,
@@ -130,10 +140,12 @@ fn record(
     only: Option<usize>,
 ) -> Result<Vec<u64>, BatchError> {
     fn cut(env: usize, _: u64, step: u64) -> Script {
-        match step % (3 + env as u64 % 5) {
-            0 => Script::Terminate,
-            _ if step.is_multiple_of(11) => Script::Truncate,
-            _ => Script::Run,
+        if !step.is_multiple_of(3 + env as u64 % 5) {
+            Script::Run
+        } else if env % 3 == 1 {
+            Script::Truncate
+        } else {
+            Script::Terminate
         }
     }
     let mut rig = rig(cut, n, threads)?;
@@ -147,6 +159,7 @@ fn record(
         for env in (0..n).filter(|e| only.is_none_or(|o| o == *e)) {
             let rows = [rig.row(env), rig.final_row(env)].concat();
             bits.extend(rows.iter().map(|x| u64::from(x.to_bits())));
+            bits.extend(rig.terms_row(env).iter().map(|x| u64::from(x.to_bits())));
             bits.push(rig.rewards[env].to_bits());
             bits.push(u64::from(rig.terminated[env]) + 2 * u64::from(rig.truncated[env]));
         }
@@ -247,7 +260,7 @@ fn shaped(odd: usize, change: fn(&mut Shaped)) -> Factory {
     Box::new(move |index| {
         let mut env = Shaped {
             inner: Counter::new(index, run, Arc::default()),
-            layout: support::layout(),
+            layout: crate::support::layout(),
             terms: vec!["alive".to_owned(), "effort".to_owned()],
             physics: Some(settings(60)),
         };
@@ -266,16 +279,28 @@ fn refused(factory: Factory, n: usize, threads: usize) -> BatchError {
     }
 }
 
+fn plain() -> Factory {
+    probed(run, &Arc::default())
+}
+
 // AC: MP-05.2
 #[test]
-fn a_batch_refuses_what_it_cannot_run() {
-    let plain = || probed(run, &Arc::default());
+fn a_batch_refuses_sizes_it_cannot_run() {
     assert!(matches!(refused(plain(), 0, 1), BatchError::NoEnvironments));
     assert!(matches!(refused(plain(), 1, 0), BatchError::NoThreads));
-    assert!(matches!(
-        refused(plain(), usize::MAX / 2, 1),
-        BatchError::TooLarge
-    ));
+    // The element count of the arrays overflows, their bytes overflow, and the slots cannot be
+    // allocated: the first two without, the last with a count that does not overflow anything.
+    for n in [usize::MAX / 2, 1 << 61, 1_000_000_000_000_000] {
+        assert!(
+            matches!(refused(plain(), n, 1), BatchError::TooLarge),
+            "{n}"
+        );
+    }
+}
+
+// AC: MP-05.2
+#[test]
+fn a_batch_refuses_an_invalid_shape() {
     let bad = |change| refused(shaped(0, change), 2, 1);
     assert!(matches!(
         bad(|e| e.layout.name = "Bad Name".into()),
@@ -297,6 +322,11 @@ fn a_batch_refuses_what_it_cannot_run() {
         bad(|e| e.terms[1] = "alive".into()),
         BatchError::RewardTermName { index: 1 }
     ));
+}
+
+// AC: MP-05.2
+#[test]
+fn a_batch_refuses_environments_that_differ() {
     let differs = |change| refused(shaped(1, change), 3, 2);
     let mismatch = |error| match error {
         BatchError::Mismatch { env: 1, what } => what,
@@ -309,6 +339,11 @@ fn a_batch_refuses_what_it_cannot_run() {
         "physics settings"
     );
     assert_eq!(mismatch(differs(|e| e.physics = None)), "physics settings");
+}
+
+// AC: MP-05.2
+#[test]
+fn a_batch_refuses_a_factory_that_fails_or_panics() {
     let failing: Factory = Box::new(|index| {
         if index == 2 {
             Err(EnvError::new("no"))
@@ -346,12 +381,48 @@ fn a_wrong_size_leaves_the_batch_usable() {
             found: 3
         }
     ));
-    rig.finals.truncate(5);
-    assert!(matches!(rig.step(&[0.0; 2]), Err(BatchError::Size { .. })));
-    rig.finals.resize(6, 0.0);
     assert_eq!(probe.steps(), 0);
     assert!(rig.batch.reset(Some(1), &mut [0.0; 5]).is_err());
     assert!(!rig.step(&[0.0; 2]).unwrap());
     assert_eq!(rig.row(0)[1], 1.0);
     assert_eq!(probe.builds(), 2);
+}
+
+// AC: MP-05.2
+#[test]
+fn every_buffer_of_a_step_and_a_reset_is_checked() {
+    type Spoil = fn(&mut Rig);
+    let cases: [(&str, Spoil); 6] = [
+        ("observations", |r| {
+            r.observations.pop();
+        }),
+        ("reward terms", |r| r.reward_terms.push(0.0)),
+        ("rewards", |r| r.rewards.push(0.0)),
+        ("terminated", |r| {
+            r.terminated.pop();
+        }),
+        ("truncated", |r| r.truncated.push(false)),
+        ("final observations", |r| r.finals.push(0.0)),
+    ];
+    for (name, spoil) in cases {
+        let probe = Arc::new(Probe::default());
+        let mut rig = Rig::new(Batch::new(probed(run, &probe), 2, 2).unwrap());
+        rig.reset(Some(1)).unwrap();
+        spoil(&mut rig);
+        match rig.step(&[0.0; 2]) {
+            Err(BatchError::Size { what, .. }) => assert_eq!(what, name),
+            _ => assert_eq!(name, "a size error"),
+        }
+        assert_eq!(probe.steps(), 0, "{name}");
+    }
+    let mut rig = rig(run, 2, 2).unwrap();
+    assert!(matches!(
+        rig.batch.reset(Some(1), &mut [0.0; 7]),
+        Err(BatchError::Size {
+            what: "observations",
+            expected: 6,
+            found: 7
+        })
+    ));
+    assert_eq!(rig.batch.base_seed(), None);
 }

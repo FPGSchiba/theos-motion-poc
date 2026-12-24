@@ -25,20 +25,6 @@ pub enum Script {
     NanAndTerminate,
 }
 
-impl Script {
-    /// Every script: a test binary that builds only some of them still compiles all.
-    pub const ALL: [Self; 8] = [
-        Self::Run,
-        Self::Terminate,
-        Self::Truncate,
-        Self::Error,
-        Self::Panic,
-        Self::NanObservation,
-        Self::NanReward,
-        Self::NanAndTerminate,
-    ];
-}
-
 /// `(environment, resets since built, step)`. The resets count the current episode, so it is 1 in
 /// the first episode; the step is 1 in the first step and 0 in the reset.
 pub type ScriptFn = fn(usize, u64, u64) -> Script;
@@ -125,7 +111,6 @@ impl Counter {
     }
 
     fn act(script: Script) -> Result<(), EnvError> {
-        debug_assert!(Script::ALL.contains(&script), "an unknown script");
         match script {
             Script::Error => Err(EnvError::new("scripted error")),
             Script::Panic => resume_unwind(Box::new("scripted panic")),
@@ -236,6 +221,11 @@ impl Rig {
     /// The observation row of an environment.
     pub fn row(&self, env: usize) -> &[f32] {
         &self.observations[3 * env..3 * env + 3]
+    }
+
+    /// The reward terms row of an environment.
+    pub fn terms_row(&self, env: usize) -> &[f32] {
+        &self.reward_terms[2 * env..2 * env + 2]
     }
 
     /// The final row of an environment.

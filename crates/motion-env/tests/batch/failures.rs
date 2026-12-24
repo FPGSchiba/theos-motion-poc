@@ -1,11 +1,11 @@
 //! Errors, panics and numbers that are not finite (MP-05.2).
 
-mod support;
-
 use std::sync::Arc;
 
-use motion_env::{Batch, BatchError, Cause, EnvError, Failure};
-use support::{Probe, Rig, Script, ScriptFn, probed, seed_number};
+use crate::support::{Counter, Probe, Rig, Script, ScriptFn, probed, seed_number};
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use motion_env::{Batch, BatchError, Cause, EnvError, Factory, Failure};
 
 fn failure(error: BatchError) -> Failure {
     match error {
@@ -205,7 +205,7 @@ fn step_after_a_failure_still_fails() {
     for _ in 0..2 {
         match rig.step(&[0.0; 4]) {
             Err(BatchError::StillFailed(text)) => assert_eq!(text, first),
-            other => assert!(other.is_err(), "the batch went on"),
+            _ => assert_eq!("a batch that fails again", "something else"),
         }
     }
 }
@@ -233,7 +233,7 @@ fn reset_after_a_failure_rebuilds_and_goes_on() {
 fn a_non_finite_action_steps_nothing() {
     for bad in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
         let probe = Arc::new(Probe::default());
-        let mut rig = started(support::run, 4, 2, &probe).unwrap();
+        let mut rig = started(crate::support::run, 4, 2, &probe).unwrap();
         let mut actions = [0.0_f32; 4];
         actions[2] = bad;
         match rig.step(&actions) {
@@ -244,10 +244,92 @@ fn a_non_finite_action_steps_nothing() {
             }) => {
                 assert_eq!((env, term.as_str(), component.as_str()), (2, "drive", "x"));
             }
-            other => assert!(other.is_err(), "the step went on"),
+            _ => assert_eq!("an action error", "something else"),
         }
         assert_eq!(probe.steps(), 0);
         assert!(!rig.step(&[0.0; 4]).unwrap());
         assert_eq!(rig.row(0)[1], 1.0);
     }
+}
+
+fn nan_in_first_reset(env: usize, resets: u64, step: u64) -> Script {
+    if env == 1 && resets == 1 && step == 0 {
+        Script::NanObservation
+    } else {
+        Script::Run
+    }
+}
+
+fn nan_in_automatic_reset(env: usize, resets: u64, step: u64) -> Script {
+    match (env, resets, step) {
+        (1, 2, 0) => Script::NanObservation,
+        (_, _, 1) => Script::Terminate,
+        _ => Script::Run,
+    }
+}
+
+fn nan_cause() -> Cause {
+    Cause::Observation {
+        term: "state".to_owned(),
+        component: "step".to_owned(),
+    }
+}
+
+// AC: MP-05.2
+#[test]
+fn a_nan_in_an_explicit_reset_is_a_failure() {
+    let mut rig = Rig::new(Batch::new(probed(nan_in_first_reset, &Arc::default()), 3, 2).unwrap());
+    let failed = failure(rig.reset(Some(3)).unwrap_err());
+    assert_eq!((failed.env, failed.step), (1, 0));
+    assert_eq!(failed.seed, motion_env::episode_seed(3, 1, 0));
+    assert_eq!(failed.cause, nan_cause());
+    assert!(matches!(
+        rig.step(&[0.0; 3]),
+        Err(BatchError::StillFailed(_))
+    ));
+}
+
+// AC: MP-05.2
+#[test]
+fn a_nan_in_an_automatic_reset_is_a_failure() {
+    let mut rig = started(nan_in_automatic_reset, 3, 2, &Arc::default()).unwrap();
+    let failed = failure(rig.step(&[0.0; 3]).unwrap_err());
+    assert_eq!((failed.env, failed.step), (1, 0));
+    assert_eq!(failed.seed, motion_env::episode_seed(3, 1, 1));
+    assert_eq!(failed.cause, nan_cause());
+}
+
+// AC: MP-05.2
+#[test]
+fn a_batch_whose_rebuild_fails_stays_failed() {
+    let broken = Arc::new(AtomicBool::new(false));
+    let factory: Factory = {
+        let broken = Arc::clone(&broken);
+        Box::new(move |index| {
+            if broken.load(Ordering::SeqCst) && index == 1 {
+                return Err(EnvError::new("cannot build"));
+            }
+            Ok(Box::new(Counter::new(index, error_at_3, Arc::default())))
+        })
+    };
+    let mut rig = Rig::new(Batch::new(factory, 3, 2).unwrap());
+    rig.reset(Some(3)).unwrap();
+    rig.step(&[0.0; 3]).unwrap();
+    rig.step(&[0.0; 3]).unwrap();
+    let first = failure(rig.step(&[0.0; 3]).unwrap_err()).to_string();
+    broken.store(true, Ordering::SeqCst);
+    assert!(matches!(
+        rig.reset(None),
+        Err(BatchError::Build {
+            env: 1,
+            cause: Cause::Error(_)
+        })
+    ));
+    match rig.step(&[0.0; 3]) {
+        Err(BatchError::StillFailed(text)) => assert_eq!(text, first),
+        _ => assert_eq!("a failed batch", "something else"),
+    }
+    broken.store(false, Ordering::SeqCst);
+    rig.reset(None).unwrap();
+    assert!(!rig.step(&[0.0; 3]).unwrap());
 }

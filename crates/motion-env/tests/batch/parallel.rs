@@ -1,15 +1,13 @@
 //! The batch steps its environments at the same time (MP-05.3).
 
-mod support;
-
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use crate::support::{Probe, Rig, probed, run, seed_number};
 use motion_env::{Batch, EnvError, Environment, Factory, Outcome};
 use motion_formats::layout::Layout;
 use motion_formats::physics::PhysicsSettings;
-use support::{Probe, Rig, probed, run, seed_number};
 
 const WAIT: Duration = Duration::from_secs(30);
 
@@ -59,13 +57,13 @@ fn partners() -> Factory {
     let (b_to_a, a_from_b) = channel();
     let ends = Mutex::new(vec![
         Some(Partner {
-            layout: support::layout(),
+            layout: crate::support::layout(),
             terms: terms(),
             send: b_to_a,
             receive: b_from_a,
         }),
         Some(Partner {
-            layout: support::layout(),
+            layout: crate::support::layout(),
             terms: terms(),
             send: a_to_b,
             receive: a_from_b,

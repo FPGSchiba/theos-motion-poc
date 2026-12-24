@@ -85,6 +85,37 @@ fn product(a: usize, b: usize) -> Result<usize, BatchError> {
     a.checked_mul(b).ok_or(BatchError::TooLarge)
 }
 
+/// A vector with room for `n` items, or `TooLarge` when memory has none.
+fn reserve<T>(n: usize) -> Result<Vec<T>, BatchError> {
+    let mut items = Vec::new();
+    items
+        .try_reserve_exact(n)
+        .map_err(|_| BatchError::TooLarge)?;
+    Ok(items)
+}
+
+/// Checks that every array of a step fits in memory, as a count and in bytes, and that the
+/// vectors of the batch can be allocated; nothing is built before this holds.
+fn check_room(shape: &Shape, n: usize) -> Result<(), BatchError> {
+    let arrays = [
+        (shape.observation_size, size_of::<f32>()),
+        (shape.action_size, size_of::<f32>()),
+        (shape.reward_terms.len(), size_of::<f32>()),
+        (1, size_of::<f64>()),
+    ];
+    for (per_env, item) in arrays {
+        let bytes = product(product(per_env, n)?, item)?;
+        if isize::try_from(bytes).is_err() {
+            return Err(BatchError::TooLarge);
+        }
+    }
+    // Only tried here: the vectors of the batch are reserved where they are filled.
+    reserve::<Slot>(n)?;
+    reserve::<Box<dyn Environment>>(n)?;
+    reserve::<Built>(n)?;
+    Ok(())
+}
+
 impl Batch {
     /// Builds `num_envs` environments on a pool of `threads` threads of the batch's own.
     ///
@@ -106,23 +137,16 @@ impl Batch {
         // Environment 0 first: its shape says whether the arrays can exist at all.
         let first = build_one(&factory, 0)?;
         let shape = Shape::of(first.as_ref())?;
-        for size in [
-            shape.observation_size,
-            shape.action_size,
-            shape.reward_terms.len(),
-        ] {
-            product(size, num_envs)?;
-        }
-        let mut envs = vec![first];
+        check_room(&shape, num_envs)?;
+        let mut envs = reserve(num_envs)?;
+        envs.push(first);
         envs.extend(build_range(&pool, &factory, 1..num_envs)?);
         for (index, env) in envs.iter().enumerate() {
             shape.check(index, env.as_ref())?;
         }
-        let slots = envs
-            .into_iter()
-            .enumerate()
-            .map(|(index, env)| Slot::new(index, env, shape.action_size))
-            .collect();
+        let mut slots = reserve(num_envs)?;
+        let new_slot = |(index, env)| Slot::new(index, env, shape.action_size);
+        slots.extend(envs.into_iter().enumerate().map(new_slot));
         Ok(Self {
             factory,
             pool,
@@ -142,7 +166,8 @@ impl Batch {
     ///
     /// # Errors
     /// [`BatchError`] for a wrong size, `None` before any seed, a failed rebuild or an
-    /// environment that fails; after the last two the batch stays failed.
+    /// environment that fails; after the last two the batch stays failed. A rebuild that fails
+    /// keeps what was set before it: the new base seed, and counters of 0 for `Some(seed)`.
     pub fn reset(&mut self, seed: Option<u64>, observations: &mut [f32]) -> Result<(), BatchError> {
         let size = product(self.shape.observation_size, self.slots.len())?;
         expect_size("observations", size, observations.len())?;
