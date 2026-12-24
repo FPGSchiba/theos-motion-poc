@@ -81,7 +81,7 @@ pub enum RetargetError {
 }
 
 /// A joint of the body as the places of its two parts.
-struct Link2 {
+struct JointEnds {
     parent: usize,
     child: usize,
 }
@@ -106,10 +106,10 @@ pub fn retarget(clip: &Clip, map: &JointMap, body: &Body) -> Result<Retargeted, 
     let links = bones::link(map, &source, body)?;
     let legs = Legs::measure(&source, body, &links, map.ankle_height)?;
     let pelvis = body.pelvis().ok_or(RetargetError::NoLegs)?;
-    let ends: Vec<Link2> = body
+    let ends: Vec<JointEnds> = body
         .joints
         .iter()
-        .map(|j| Link2 {
+        .map(|j| JointEnds {
             parent: body.part_index(&j.parent).unwrap_or(pelvis),
             child: body.part_index(&j.child).unwrap_or(pelvis),
         })
@@ -141,7 +141,7 @@ fn frame(
     links: &[Link],
     legs: &Legs,
     body: &Body,
-    ends: &[Link2],
+    ends: &[JointEnds],
     pelvis: usize,
     frame: usize,
 ) -> Frame {

@@ -117,6 +117,9 @@ pub struct Rig {
     pub root_from_pelvis: DVec3,
     /// Added to the height of the source's root, in source metres.
     pub lift: f64,
+    /// Extra factors for single bones: the offset of the bone of a part (its distance from its
+    /// parent bone) is multiplied by it.
+    pub bone_scales: Vec<(&'static str, f64)>,
 }
 
 /// One bone of the source.
@@ -145,6 +148,15 @@ impl Rig {
             collars: false,
             root_from_pelvis: DVec3::ZERO,
             lift: 0.0,
+            bone_scales: Vec::new(),
+        }
+    }
+
+    /// Lengthens single bones: the offset of the bone of each named part is scaled.
+    pub fn with_bone_scales(self, bone_scales: &[(&'static str, f64)]) -> Self {
+        Self {
+            bone_scales: bone_scales.to_vec(),
+            ..self
         }
     }
 
@@ -197,6 +209,13 @@ impl Rig {
                 })
                 .collect(),
         }
+    }
+
+    fn bone_scale(&self, bone: &str) -> f64 {
+        self.bone_scales
+            .iter()
+            .find(|(part, _)| Self::bone_name(part) == bone)
+            .map_or(1.0, |(_, factor)| *factor)
     }
 
     fn bones(&self) -> Vec<SourceBone> {
@@ -255,7 +274,10 @@ impl Rig {
                 offset: array3(match bone.parent {
                     None => DVec3::ZERO,
                     Some(p) => {
-                        bones[p].t_pose.inverse() * (bone.origin - bones[p].origin) * self.size
+                        bones[p].t_pose.inverse()
+                            * (bone.origin - bones[p].origin)
+                            * self.size
+                            * self.bone_scale(&bone.name)
                     }
                 }),
             })

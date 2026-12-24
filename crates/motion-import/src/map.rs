@@ -117,12 +117,12 @@ impl JointMap {
         if self.version != VERSION {
             return Err(MapError::Version {
                 found: self.version,
-                line: line_of(text, "version", 0),
+                line: line_of(text, "version", None, 0),
             });
         }
         if !self.ankle_height.is_finite() {
             return Err(MapError::AnkleHeight {
-                line: line_of(text, "ankle_height", 0),
+                line: line_of(text, "ankle_height", None, 0),
             });
         }
         for (index, entry) in self.parts.iter().enumerate() {
@@ -130,7 +130,7 @@ impl JointMap {
                 .iter()
                 .filter(|p| p.part == entry.part)
                 .count();
-            let line = line_of(text, &format!("\"{}\"", entry.part), earlier);
+            let line = line_of(text, "part", Some(&entry.part), earlier);
             if earlier > 0 {
                 return Err(MapError::Duplicate {
                     part: entry.part.clone(),
@@ -146,7 +146,10 @@ impl JointMap {
 impl PartMap {
     fn validate(&self, line: Option<usize>) -> Result<(), MapError> {
         let part = || self.part.clone();
-        if !self.x.iter().chain(&self.y).all(|n| n.is_finite()) {
+        let lengths = [DVec3::from(self.x).length(), DVec3::from(self.y).length()];
+        if !self.x.iter().chain(&self.y).all(|n| n.is_finite())
+            || !lengths.iter().all(|l| l.is_finite())
+        {
             return Err(MapError::NotFinite { part: part(), line });
         }
         for (key, v) in [("x", DVec3::from(self.x)), ("y", DVec3::from(self.y))] {
@@ -183,11 +186,34 @@ impl PartMap {
     }
 }
 
-/// The line (from 1) of the `nth` line that contains `needle`.
-fn line_of(text: &str, needle: &str, nth: usize) -> Option<usize> {
-    text.lines()
-        .enumerate()
-        .filter(|(_, line)| line.contains(needle))
-        .nth(nth)
-        .map(|(index, _)| index + 1)
+/// The line (from 1) of the `nth` (from 0) place in the text where `key` is followed by `:`
+/// and, when `value` is given, by that quoted string. Comments (`//` to the end of a line) are
+/// ignored. Two such places on one line are both on that line.
+fn line_of(text: &str, key: &str, value: Option<&str>, nth: usize) -> Option<usize> {
+    let mut seen = 0;
+    for (index, line) in text.lines().enumerate() {
+        let code = line.split("//").next().unwrap_or(line);
+        let here = places(code, key, value);
+        if seen + here > nth {
+            return Some(index + 1);
+        }
+        seen += here;
+    }
+    None
+}
+
+/// How often `key`, spaces, `:`, spaces and the quoted `value` follow each other in `code`.
+fn places(code: &str, key: &str, value: Option<&str>) -> usize {
+    code.match_indices(key)
+        .filter(|(at, _)| {
+            let before = code[..*at].chars().next_back();
+            if before.is_some_and(|c| c.is_alphanumeric() || c == '_') {
+                return false;
+            }
+            let Some(rest) = code[at + key.len()..].trim_start().strip_prefix(':') else {
+                return false;
+            };
+            value.is_none_or(|v| rest.trim_start().starts_with(&format!("\"{v}\"")))
+        })
+        .count()
 }

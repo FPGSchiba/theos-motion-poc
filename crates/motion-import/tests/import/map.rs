@@ -161,7 +161,7 @@ fn a_bone_the_clip_lacks_is_refused() {
     ));
 }
 
-const ACCAD: &str = include_str!("../../clips/accad-male2.map.ron");
+const ACCAD: &str = include_str!("../../../../clips/accad-male2.map.ron");
 
 // AC: MP-03.2
 #[test]
@@ -177,4 +177,41 @@ fn the_accad_map_covers_every_part_of_the_stand_in() {
         );
     }
     assert!((map.ankle_height - 0.073).abs() < 1e-12);
+}
+
+// AC: MP-03.2
+#[test]
+fn a_bad_ankle_height_names_its_key_line_not_a_comment() {
+    let bad = "// ankle_height: the height of the ankle\n(\n    version: 1,\n    ankle_height: NaN,\n    parts: [],\n)\n";
+    assert!(matches!(
+        JointMap::load(bad),
+        Err(MapError::AnkleHeight { line: Some(4) })
+    ));
+}
+
+// AC: MP-03.2
+#[test]
+fn a_part_name_in_a_comment_is_not_its_line() {
+    let bad = text(
+        1,
+        &[
+            "        // \"pelvis\" again",
+            &part("pelvis", X, Y),
+            "        (part:   \"pelvis\" , bone: \"B\", x: (1.0, 0.0, 0.0), y: (0.0, 1.0, 0.0)),",
+        ],
+    );
+    assert!(matches!(
+        JointMap::load(&bad),
+        Err(MapError::Duplicate { line: Some(7), .. })
+    ));
+}
+
+// AC: MP-03.2
+#[test]
+fn a_huge_vector_is_refused() {
+    let bad = text(1, &[&part("pelvis", "(1e200, 0.0, 0.0)", Y)]);
+    assert!(matches!(
+        JointMap::load(&bad),
+        Err(MapError::NotFinite { part, .. }) if part == "pelvis"
+    ));
 }

@@ -222,3 +222,33 @@ fn a_body_without_feet_has_no_legs() {
     let result = retarget(&clip, &rig.map(0.08), &rig.body);
     assert!(matches!(result, Err(RetargetError::NoLegs)), "{result:?}");
 }
+
+// AC: MP-03.2
+#[test]
+fn the_root_scale_is_the_mean_leg_length_ratio_of_single_bones() {
+    // The thigh of a leg is the distance from the hip bone to the knee bone, which is the offset
+    // of the shin bone; the shin of a leg is the offset of the foot bone. The body has 0.42 and
+    // 0.43 m. Left 0.42 * 2.5 + 0.43 * 1.5, right 0.42 * 2.0 + 0.43 * 2.0; the hips stay.
+    let rig = Rig::new(standin()).with_bone_scales(&[
+        ("left_shin", 2.5),
+        ("left_foot", 1.5),
+        ("right_shin", 2.0),
+        ("right_foot", 2.0),
+    ]);
+    let left = 0.42 * 2.5 + 0.43 * 1.5;
+    let right = 0.42 * 2.0 + 0.43 * 2.0;
+    let ratio = 0.85 / f64::midpoint(left, right);
+    let mut target = Target::at_rest(&rig.body, FRAMES);
+    for (f, place) in target.positions.iter_mut().enumerate() {
+        #[expect(clippy::cast_precision_loss, reason = "tiny test numbers")]
+        let f = f as f64;
+        *place += DVec3::new(0.3 * f, 0.0, 0.1 * f);
+    }
+    let (clip, result) = run(&rig, &target, 0.08);
+    let moved = vec3(clip.root.positions[3]) - vec3(clip.root.positions[0]);
+    let ours = vec3(result.clip.root.positions[3]) - vec3(result.clip.root.positions[0]);
+    assert!(
+        (moved * ratio - ours).length() < 1e-5,
+        "{moved:?} {ours:?} {ratio}"
+    );
+}
