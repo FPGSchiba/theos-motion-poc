@@ -9,7 +9,7 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
 | P00 | Foundation and gate | 0 | done | #2 | #3 |
 | P01 | Contracts | 0 | done | #6 | #7 |
 | P02 | Doll and world | 1 | todo | | |
-| P03 | Clip pipeline | 1 | spec-pr | | |
+| P03 | Clip pipeline | 1 | spec-pr | #11 | |
 | P04 | Recorder and viewer | 1 | todo | | |
 | P05 | Training bridge | 1 | todo | | |
 | P06 | PPO trainer | 1 | todo | | |
