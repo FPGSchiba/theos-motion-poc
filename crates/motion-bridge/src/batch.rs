@@ -23,6 +23,14 @@ type StepArrays<'py> = (
     bool,
 );
 
+/// What the lock guards: the batch, and what stays readable without it.
+struct Held {
+    /// `None` once closed.
+    batch: Option<Batch>,
+    /// The base seed the batch had when it was closed.
+    last_seed: Option<u64>,
+}
+
 /// A batch of environments; `motion_bridge.BridgeVectorEnv` is the interface to use.
 ///
 /// Every array it returns is new and belongs to Python. Calls from several Python threads take
@@ -30,8 +38,7 @@ type StepArrays<'py> = (
 /// the GIL could keep the thread that holds it from finishing.
 #[pyclass(frozen, module = "motion_bridge._native")]
 pub struct NativeBatch {
-    /// `None` once closed.
-    batch: Mutex<Option<Batch>>,
+    held: Mutex<Held>,
     /// The number of environments.
     #[pyo3(get)]
     num_envs: usize,
@@ -94,7 +101,10 @@ impl NativeBatch {
             reward_terms: batch.reward_terms().to_vec(),
             observation_size: batch.layout().observation_size(),
             action_size: batch.layout().action_size(),
-            batch: Mutex::new(Some(batch)),
+            held: Mutex::new(Held {
+                batch: Some(batch),
+                last_seed: None,
+            }),
         })
     }
 
@@ -102,8 +112,8 @@ impl NativeBatch {
     ///
     /// The batch catches the panics of its environments, except when one is dropped. That happens
     /// in a rebuild, and the batch still counts as failed then, so it can be used after the panic.
-    fn lock(&self) -> MutexGuard<'_, Option<Batch>> {
-        self.batch.lock().unwrap_or_else(PoisonError::into_inner)
+    fn lock(&self) -> MutexGuard<'_, Held> {
+        self.held.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// Runs `f` on the batch with the GIL released.
@@ -112,7 +122,7 @@ impl NativeBatch {
         py: Python<'_>,
         f: impl FnOnce(&mut Batch) -> Result<T, BatchError> + Send,
     ) -> PyResult<T> {
-        py.detach(|| match self.lock().as_mut() {
+        py.detach(|| match self.lock().batch.as_mut() {
             Some(batch) => f(batch).map_err(|error| to_python(&error, Call::Run)),
             None => Err(closed()),
         })
@@ -204,15 +214,23 @@ impl NativeBatch {
     /// Drops the environments and the threads; closing twice does nothing.
     fn close(&self, py: Python<'_>) {
         py.detach(|| {
-            // Taken in a statement of its own, so that the lock is free while they are dropped.
-            let batch = self.lock().take();
+            let mut held = self.lock();
+            let batch = held.batch.take();
+            if let Some(batch) = &batch {
+                held.last_seed = batch.base_seed();
+            }
+            // The lock is free while the environments are dropped.
+            drop(held);
             drop(batch);
         });
     }
 
-    /// The base seed in use; `None` before the first reset.
+    /// The base seed in use, also after `close`; `None` before the first reset.
     #[getter]
-    fn base_seed(&self, py: Python<'_>) -> PyResult<Option<u64>> {
-        self.run(py, |batch| Ok(batch.base_seed()))
+    fn base_seed(&self, py: Python<'_>) -> Option<u64> {
+        py.detach(|| {
+            let held = self.lock();
+            held.batch.as_ref().map_or(held.last_seed, Batch::base_seed)
+        })
     }
 }
