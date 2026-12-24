@@ -647,6 +647,10 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "clap",
+ "motion-formats",
+ "motion-provenance",
+ "motion-sim",
+ "tempfile",
  "tracing-subscriber",
 ]
 
