@@ -299,12 +299,14 @@ the contracts has no feet. Clip tests use a synthetic clip; no motion data is ne
 **Contracts used:** `episode`, `strikes`, `scene`, `clip`, `body`, `results`, as written.
 **Contract changes needed:** none.
 
-**Agreements with other sessions** (that with P02 is decided by Jann; the others are subject to the
-specs of those phases):
+**Agreements with other sessions** (Jann decided that with P02, and that with P03 is in its merged
+spec; that with P04 is subject to the spec of P04):
 
 - P02, P03, P04: the shape of `crates/motion-cli` and who creates it (§4.2).
 - P03: owns the clip sampler, forward kinematics as a module of `motion-formats`, and the placing of
-  a clip in a scene. Past the end of a clip that is not cyclic, the sampler gives no pose.
+  a clip in a scene. Past the end of a clip that is not cyclic, the sampler gives no pose. Clip
+  files hold only rotations the body's joints can take, so the joint error is against a pose the
+  body can reach.
 - P04: its recorder interface passes `&Step` and the end, and can feed several recorders. Collecting
   an `Episode` is one of them; the adapter lives with the caller.
 - P02: the caller owns the loop, `step(&controls, &mut episode::Step)`, and a helper in
