@@ -8,7 +8,7 @@ use motion_formats::error::FormatError;
 #[derive(Debug, thiserror::Error)]
 #[non_exhaustive]
 pub enum PolicyError {
-    /// A file could not be read.
+    /// A file could not be read, or is a text file that is not UTF-8 (`InvalidData`).
     #[error("cannot read {}: {source}", path.display())]
     Read {
         /// The file.
@@ -33,7 +33,8 @@ pub enum PolicyError {
         message: String,
     },
     /// The checkpoint's layout is not the expected one. Both are written as `<name> v<version>`.
-    #[error("the checkpoint has layout {found}, expected {expected}")]
+    /// They are equal when only the content differs.
+    #[error("{}", layout_differs(found, expected))]
     LayoutDiffers {
         /// The layout in the checkpoint.
         found: String,
@@ -92,4 +93,12 @@ pub enum PolicyError {
         /// What `tract` said.
         message: String,
     },
+}
+
+fn layout_differs(found: &str, expected: &str) -> String {
+    if found == expected {
+        format!("the checkpoint has layout {found} as expected, but its content differs")
+    } else {
+        format!("the checkpoint has layout {found}, expected {expected}")
+    }
 }

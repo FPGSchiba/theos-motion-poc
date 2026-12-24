@@ -1,7 +1,7 @@
 //! A checkpoint folder loaded and playable.
 
 use std::fs;
-use std::io::Cursor;
+use std::io::{Cursor, ErrorKind};
 use std::path::Path;
 use std::sync::Arc;
 
@@ -45,18 +45,30 @@ fn read_file(path: &Path) -> Result<Vec<u8>, PolicyError> {
     })
 }
 
+/// Reads a UTF-8 file; other bytes are a `Read` error of the kind `InvalidData`.
+fn read_text(path: &Path) -> Result<String, PolicyError> {
+    fs::read_to_string(path).map_err(|source| PolicyError::Read {
+        path: path.to_path_buf(),
+        source,
+    })
+}
+
 fn describe(layout: &Layout) -> String {
     format!("{} v{}", layout.name, layout.layout_version)
 }
 
 fn check_physics(folder: &Path, world: World<'_>) -> Result<(), PolicyError> {
     let path = folder.join(PHYSICS_FILE);
-    match (world, path.is_file()) {
-        (World::NoRapier, false) => Ok(()),
-        (World::NoRapier, true) => Err(PolicyError::PhysicsUnexpected { path }),
-        (World::Rapier(_), false) => Err(PolicyError::PhysicsMissing { path }),
-        (World::Rapier(current), true) => {
-            let text = String::from_utf8_lossy(&read_file(&path)?).into_owned();
+    let stored = match read_text(&path) {
+        Ok(text) => Some(text),
+        Err(PolicyError::Read { source, .. }) if source.kind() == ErrorKind::NotFound => None,
+        Err(error) => return Err(error),
+    };
+    match (world, stored) {
+        (World::NoRapier, None) => Ok(()),
+        (World::NoRapier, Some(_)) => Err(PolicyError::PhysicsUnexpected { path }),
+        (World::Rapier(_), None) => Err(PolicyError::PhysicsMissing { path }),
+        (World::Rapier(current), Some(text)) => {
             let stored = PhysicsSettings::from_json(&text)
                 .map_err(|source| PolicyError::Format { path, source })?;
             let keys = stored.differences(current);
@@ -146,7 +158,7 @@ impl Policy {
         world: World<'_>,
     ) -> Result<Self, PolicyError> {
         let layout_path = folder.join(LAYOUT_FILE);
-        let text = String::from_utf8_lossy(&read_file(&layout_path)?).into_owned();
+        let text = read_text(&layout_path)?;
         let layout = layout::load(&text).map_err(|source| PolicyError::Format {
             path: layout_path,
             source,

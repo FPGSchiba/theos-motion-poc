@@ -3,26 +3,25 @@
 mod common;
 
 use std::fs;
+use std::io::ErrorKind;
 
 use common::{Checkpoint, TestResult, physics};
 use motion_formats::layout::{self, Layout};
 use motion_policy::{Policy, PolicyError, World};
 
-fn load_with(checkpoint: &Checkpoint, expected: &Layout, world: World<'_>) -> PolicyError {
+fn load_with(
+    checkpoint: &Checkpoint,
+    expected: &Layout,
+    world: World<'_>,
+) -> Result<PolicyError, Box<dyn std::error::Error>> {
     match Policy::load(checkpoint.path(), expected, world) {
-        Ok(_) => PolicyError::Inference {
-            message: "the checkpoint loaded".to_owned(),
-        },
-        Err(error) => error,
+        Ok(_) => Err("the checkpoint loaded, but a refusal was expected".into()),
+        Err(error) => Ok(error),
     }
 }
 
 fn refusal(checkpoint: &Checkpoint) -> Result<PolicyError, Box<dyn std::error::Error>> {
-    Ok(load_with(
-        checkpoint,
-        &checkpoint.layout()?,
-        World::NoRapier,
-    ))
+    load_with(checkpoint, &checkpoint.layout()?, World::NoRapier)
 }
 
 fn with_layout(
@@ -51,7 +50,7 @@ fn a_missing_layout_is_a_read_error() -> TestResult {
     let checkpoint = Checkpoint::new()?;
     let expected = checkpoint.layout()?;
     fs::remove_file(checkpoint.path().join("layout.json"))?;
-    let error = load_with(&checkpoint, &expected, World::NoRapier);
+    let error = load_with(&checkpoint, &expected, World::NoRapier)?;
     assert!(matches!(error, PolicyError::Read { .. }), "{error:?}");
     Ok(())
 }
@@ -72,7 +71,7 @@ fn a_missing_physics_file_is_refused_when_a_world_is_given() -> TestResult {
         &checkpoint,
         &checkpoint.layout()?,
         World::Rapier(&physics()),
-    );
+    )?;
     assert!(
         matches!(error, PolicyError::PhysicsMissing { .. }),
         "{error:?}"
@@ -85,7 +84,7 @@ fn a_broken_layout_is_a_format_error() -> TestResult {
     let checkpoint = Checkpoint::new()?;
     let expected = checkpoint.layout()?;
     checkpoint.write("layout.json", "{ not json")?;
-    let error = load_with(&checkpoint, &expected, World::NoRapier);
+    let error = load_with(&checkpoint, &expected, World::NoRapier)?;
     assert!(matches!(error, PolicyError::Format { .. }), "{error:?}");
     Ok(())
 }
@@ -94,13 +93,68 @@ fn a_broken_layout_is_a_format_error() -> TestResult {
 fn a_layout_that_differs_in_one_high_is_refused() -> TestResult {
     let checkpoint = Checkpoint::new()?;
     let expected = with_layout(&checkpoint, |l| l.actions[0].high[0] = 3.0)?;
-    let error = load_with(&checkpoint, &expected, World::NoRapier);
+    let error = load_with(&checkpoint, &expected, World::NoRapier)?;
+    assert_eq!(
+        error.to_string(),
+        "the checkpoint has layout pendulum v1 as expected, but its content differs"
+    );
     match error {
         PolicyError::LayoutDiffers { found, expected } => {
             assert_eq!(found, "pendulum v1");
             assert_eq!(expected, "pendulum v1");
         }
         other => return Err(format!("{other:?}").into()),
+    }
+    Ok(())
+}
+
+#[test]
+fn a_layout_of_another_version_names_both() -> TestResult {
+    let checkpoint = Checkpoint::new()?;
+    let expected = with_layout(&checkpoint, |l| l.layout_version = 2)?;
+    let error = load_with(&checkpoint, &expected, World::NoRapier)?;
+    assert_eq!(
+        error.to_string(),
+        "the checkpoint has layout pendulum v1, expected pendulum v2"
+    );
+    Ok(())
+}
+
+/// The kind of a `Read` error of the file `name`.
+fn read_kind(error: PolicyError, name: &str) -> Result<ErrorKind, Box<dyn std::error::Error>> {
+    match error {
+        PolicyError::Read { path, source } if path.ends_with(name) => Ok(source.kind()),
+        other => Err(format!("{other:?}").into()),
+    }
+}
+
+#[test]
+fn text_that_is_not_utf_8_is_a_read_error() -> TestResult {
+    let checkpoint = Checkpoint::new()?;
+    let expected = checkpoint.layout()?;
+    let settings = physics();
+    let mut text = settings.to_json()?.into_bytes();
+    text.push(0xff);
+    checkpoint.write("physics.json", text)?;
+    let error = load_with(&checkpoint, &expected, World::Rapier(&settings))?;
+    assert_eq!(read_kind(error, "physics.json")?, ErrorKind::InvalidData);
+
+    let mut text = fs::read(checkpoint.path().join("layout.json"))?;
+    text.push(0xff);
+    checkpoint.write("layout.json", text)?;
+    let error = load_with(&checkpoint, &expected, World::NoRapier)?;
+    assert_eq!(read_kind(error, "layout.json")?, ErrorKind::InvalidData);
+    Ok(())
+}
+
+#[test]
+fn physics_that_cannot_be_read_are_not_missing() -> TestResult {
+    let checkpoint = Checkpoint::new()?;
+    fs::create_dir(checkpoint.path().join("physics.json"))?;
+    let settings = physics();
+    for world in [World::Rapier(&settings), World::NoRapier] {
+        let error = load_with(&checkpoint, &checkpoint.layout()?, world)?;
+        assert_ne!(read_kind(error, "physics.json")?, ErrorKind::NotFound);
     }
     Ok(())
 }
@@ -115,7 +169,7 @@ fn physics_that_differ_name_exactly_the_key() -> TestResult {
         &checkpoint,
         &checkpoint.layout()?,
         World::Rapier(&physics()),
-    );
+    )?;
     match error {
         PolicyError::PhysicsDiffers { keys } => assert_eq!(keys, ["solver_iterations"]),
         other => return Err(format!("{other:?}").into()),
@@ -149,7 +203,7 @@ fn one_more_observation_gives_a_network_size_error() -> TestResult {
     let checkpoint = Checkpoint::new()?;
     let bigger = with_layout(&checkpoint, bigger_observation)?;
     checkpoint.write("layout.json", layout::save(&bigger)?)?;
-    let error = load_with(&checkpoint, &bigger, World::NoRapier);
+    let error = load_with(&checkpoint, &bigger, World::NoRapier)?;
     assert!(
         matches!(
             error,
@@ -169,7 +223,7 @@ fn one_more_action_gives_a_network_size_error() -> TestResult {
     let checkpoint = Checkpoint::new()?;
     let bigger = with_layout(&checkpoint, bigger_action)?;
     checkpoint.write("layout.json", layout::save(&bigger)?)?;
-    let error = load_with(&checkpoint, &bigger, World::NoRapier);
+    let error = load_with(&checkpoint, &bigger, World::NoRapier)?;
     assert!(
         matches!(
             error,
