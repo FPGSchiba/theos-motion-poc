@@ -3,16 +3,41 @@ name = "theos-motion-poc"
 version = "0.1.0"
 description = "Learned, physically simulated character motion with Rapier and PPO"
 requires-python = ">=3.14,<3.15"
-dependencies = []
+dependencies = ["motion-trainer"]
 
 [tool.uv]
 package = false
+default-groups = ["dev", "cpu"]
+conflicts = [[{ group = "cpu" }, { group = "cuda" }]]
+
+[tool.uv.workspace]
+members = ["python/motion_trainer"]
+
+[tool.uv.sources]
+motion-trainer = { workspace = true }
+torch = [
+    { index = "pytorch-cpu", group = "cpu" },
+    { index = "pytorch-cu132", group = "cuda" },
+]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[[tool.uv.index]]
+name = "pytorch-cu132"
+url = "https://download.pytorch.org/whl/cu132"
+explicit = true
 
 [dependency-groups]
 dev = [
     "ruff==0.17.8",
     "pytest==9.2.0",
+    "onnxruntime==1.32.0",
 ]
+cpu = ["torch==2.16.0"]
+cuda = ["torch==2.16.0"]
 
 [tool.ruff]
 line-length = 100

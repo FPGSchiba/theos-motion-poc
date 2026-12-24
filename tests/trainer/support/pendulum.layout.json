@@ -1,0 +1,33 @@
+{
+  "format": "layout",
+  "version": 1,
+  "name": "pendulum",
+  "layout_version": 1,
+  "observations": [
+    {
+      "name": "direction",
+      "size": 2,
+      "unit": "1",
+      "components": ["cos", "sin"],
+      "description": "Toy task of the trainer's tests: cosine and sine of the pendulum's angle from upright."
+    },
+    {
+      "name": "angular_velocity",
+      "size": 1,
+      "unit": "rad/s",
+      "components": ["rate"],
+      "description": "Toy task of the trainer's tests: how fast the pendulum turns."
+    }
+  ],
+  "actions": [
+    {
+      "name": "torque",
+      "size": 1,
+      "unit": "N·m",
+      "components": ["hinge"],
+      "low": [-2.0],
+      "high": [2.0],
+      "description": "Toy task of the trainer's tests: the torque on the hinge, after scaling."
+    }
+  ]
+}

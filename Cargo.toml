@@ -52,6 +52,7 @@ proc-macro2 = { version = "1.0", features = ["span-locations"] }
 pulldown-cmark = { version = "0.13", default-features = false }
 motion-formats = { path = "crates/motion-formats" }
 motion-metrics = { path = "crates/motion-metrics" }
+motion-policy = { path = "crates/motion-policy" }
 motion-provenance = { path = "crates/motion-provenance" }
 motion-sim = { path = "crates/motion-sim" }
 rapier3d = "=0.36.1"
@@ -71,6 +72,7 @@ syn = { version = "2.0", features = ["full", "visit", "extra-traits"] }
 tempfile = "3.27"
 thiserror = "2.0"
 toml = "1.1"
+tract-onnx = "=0.23.12"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 unicode-normalization = "0.1"
