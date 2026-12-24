@@ -14,6 +14,8 @@ use crate::counts::Counts;
 use crate::episode::Episode;
 use crate::error::MetricsError;
 use crate::helper::Helper;
+use crate::joint_error::JointError;
+use crate::joint_error::Reference;
 use crate::measured::Measured;
 use crate::sliding::Sliding;
 
@@ -35,6 +37,8 @@ pub struct Input<'a> {
     pub episode: &'a Episode,
     /// What is asked of its strikes.
     pub strikes: StrikeMode<'a>,
+    /// The poses of the clip to compare with, if any.
+    pub reference: Option<&'a Reference>,
 }
 
 /// One number with its name and unit, and the part it belongs to when it belongs to one.
@@ -126,6 +130,7 @@ metrics! {
     counts: Counts,
     helper: Helper,
     sliding: Sliding,
+    joint_error: JointError,
 }
 
 impl Totals {
@@ -165,9 +170,4 @@ fn measure(value: Value, given: &BTreeMap<String, ConditionValue>) -> Measure {
         unit: value.unit.to_owned(),
         conditions: (!map.is_empty()).then(|| Conditions::new(map)),
     }
-}
-
-/// A count as a number; a count beyond 2^32 is not reached by any sweep.
-pub(crate) fn as_f64<T: TryInto<u32>>(n: T) -> f64 {
-    n.try_into().map_or(f64::from(u32::MAX), f64::from)
 }

@@ -2,7 +2,8 @@
 
 use crate::error::MetricsError;
 use crate::measured::Measured;
-use crate::totals::{Input, Metric, Value, as_f64};
+use crate::number::as_f64;
+use crate::totals::{Input, Metric, Value};
 
 /// How many episodes there were, how many were broken, how many fell, and for how long steps
 /// were measured.

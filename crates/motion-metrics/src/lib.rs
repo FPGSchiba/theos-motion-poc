@@ -13,7 +13,9 @@ mod error;
 mod fall;
 mod geometry;
 mod helper;
+mod joint_error;
 mod measured;
+mod number;
 mod sliding;
 mod totals;
 
@@ -21,5 +23,6 @@ pub use broken::{BrokenAt, first_broken};
 pub use episode::Episode;
 pub use error::MetricsError;
 pub use fall::FallRule;
+pub use joint_error::{PartPose, Reference};
 pub use measured::Measured;
 pub use totals::{Input, StrikeMode, Totals};

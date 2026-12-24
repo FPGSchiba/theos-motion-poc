@@ -6,6 +6,7 @@
 mod episode;
 mod fall;
 mod helper;
+mod joint_error;
 mod sliding;
 mod support;
 mod totals;

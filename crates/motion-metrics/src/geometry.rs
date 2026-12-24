@@ -22,7 +22,12 @@ pub(crate) fn quat(q: &[f32; 4]) -> DQuat {
 
 /// The place in the world of the point that is at `local` in the frame of the part in `state`.
 pub(crate) fn carried(state: &PartState, local: DVec3) -> DVec3 {
-    vec3(&state.position) + quat(&state.rotation) * local
+    carried_by(&state.position, &state.rotation, local)
+}
+
+/// [`carried`] for a part given by its `position` and `rotation`.
+pub(crate) fn carried_by(position: &[f32; 3], rotation: &[f32; 4], local: DVec3) -> DVec3 {
+    vec3(position) + quat(rotation) * local
 }
 
 /// Where `world` is in the frame of the part in `state`: the inverse of [`carried`].

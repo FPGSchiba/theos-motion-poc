@@ -6,7 +6,7 @@ use crate::broken::first_broken;
 use crate::episode::Episode;
 use crate::error::MetricsError;
 use crate::fall::FallRule;
-use crate::totals::as_f64;
+use crate::number::as_f64;
 
 /// An episode that is not broken, cut at its fall: every metric reads only these steps.
 #[derive(Debug, Clone, Copy)]

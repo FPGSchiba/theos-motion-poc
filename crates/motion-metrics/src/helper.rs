@@ -5,7 +5,8 @@ use motion_formats::episode::{Header, Step};
 use crate::error::MetricsError;
 use crate::geometry::vec3;
 use crate::measured::Measured;
-use crate::totals::{Input, Metric, Value, as_f64};
+use crate::number::as_f64;
+use crate::totals::{Input, Metric, Value};
 
 /// The sum of the shares of the measured steps, and how many steps they are.
 #[derive(Debug, Clone, Default)]

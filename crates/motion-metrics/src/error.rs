@@ -25,4 +25,10 @@ pub enum MetricsError {
     /// The body has no weight, so a force cannot be a share of it.
     #[error("the body has no weight: the gravity of the world is 0")]
     NoWeight,
+    /// A pose of the reference cannot be compared with the body.
+    #[error("the reference has a pose in step {step} that does not fit the body")]
+    Reference {
+        /// The step of the pose.
+        step: u32,
+    },
 }

@@ -6,7 +6,8 @@ use motion_formats::episode::{Contact, ContactOther, PartState, Step};
 use crate::error::MetricsError;
 use crate::geometry::{carried, local_of, vec3};
 use crate::measured::Measured;
-use crate::totals::{Input, Metric, Value, as_f64};
+use crate::number::as_f64;
+use crate::totals::{Input, Metric, Value};
 
 /// Touching steps this far apart (the steps between them plus one) belong to one footstep.
 const BRIDGED: usize = 3;

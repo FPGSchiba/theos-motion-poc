@@ -2,9 +2,9 @@
 //! the helper pushes with the force each test gives.
 
 use motion_formats::episode::{EndReason, Step};
-use motion_metrics::{Input, MetricsError, StrikeMode, Totals};
+use motion_metrics::{MetricsError, Totals};
 
-use crate::support::{episode, episode_with, ground_contact, header, measures, value};
+use crate::support::{episode, episode_with, ground_contact, header, input, measures, value};
 
 /// A change that gives the helper `force` in every step.
 fn pushing(force: [f32; 3]) -> impl Fn(u32, &mut Step) {
@@ -57,10 +57,6 @@ fn steps_after_the_fall_count_nothing() {
 fn the_share_of_a_point_is_a_mean_over_steps_and_not_over_episodes() {
     let strong = episode(100, pushing([0.0, 250.0, 0.0]));
     let weak = episode(300, pushing([0.0, 50.0, 0.0]));
-    let input = |episode| Input {
-        episode,
-        strikes: StrikeMode::Skip,
-    };
     let sum = Totals::of(&input(&strong)).expect("measured")
         + Totals::of(&input(&weak)).expect("measured");
     let measures = sum
@@ -81,10 +77,7 @@ fn a_world_without_gravity_has_no_weight() {
     let mut header = header();
     header.physics.gravity = [0.0; 3];
     let episode = episode_with(header, 5, EndReason::Finished, |_, _| {});
-    let result = Totals::of(&Input {
-        episode: &episode,
-        strikes: StrikeMode::Skip,
-    });
+    let result = Totals::of(&input(&episode));
     assert!(matches!(result, Err(MetricsError::NoWeight)), "{result:?}");
 }
 

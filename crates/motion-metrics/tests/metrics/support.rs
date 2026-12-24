@@ -200,13 +200,18 @@ pub fn fall_in_step(part: &str, at: u32) -> impl Fn(u32, &mut Step) {
     }
 }
 
-/// Every value the totals of `episode` give, with the walker's striker skipped.
-pub fn measures(episode: &Episode) -> Vec<Measure> {
-    let totals = Totals::of(&Input {
+/// What the metrics read of `episode`: its strikes skipped, no clip to compare with.
+pub fn input(episode: &Episode) -> Input<'_> {
+    Input {
         episode,
         strikes: StrikeMode::Skip,
-    })
-    .expect("the episode can be measured");
+        reference: None,
+    }
+}
+
+/// Every value the totals of `episode` give, with the walker's striker skipped.
+pub fn measures(episode: &Episode) -> Vec<Measure> {
+    let totals = Totals::of(&input(episode)).expect("the episode can be measured");
     totals
         .measures(&Conditions::default())
         .expect("no condition is reserved")
