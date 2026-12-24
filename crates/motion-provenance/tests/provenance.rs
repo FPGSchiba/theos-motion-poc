@@ -100,10 +100,7 @@ fn an_untracked_file_does_not_make_the_commit_dirty() -> TestResult {
 
 #[test]
 fn a_folder_that_is_no_repository_is_named() -> TestResult {
-    // A `.git` file that points nowhere stops git from looking in the folders above, so the test
-    // also holds when the temporary folder lies inside a work tree.
     let dir = TempDir::new()?;
-    std::fs::write(dir.path().join(".git"), "gitdir: ./no-such-folder\n")?;
     match commit(dir.path()) {
         Err(ProvenanceError::NotARepository { folder }) => assert_eq!(folder, dir.path()),
         other => return Err(format!("expected NotARepository, got {other:?}").into()),
