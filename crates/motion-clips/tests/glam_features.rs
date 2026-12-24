@@ -1,6 +1,8 @@
-//! Cargo joins the features of a crate across the workspace. Rapier builds `glam` without `std`,
-//! so its maths runs on `libm`; a feature of ours that changes this would change what Rapier
-//! computes (decision 1 of the P03 plan). This test reads the workspace and checks it.
+//! Cargo joins the features of a crate across the workspace, so a maths feature of ours (`libm`,
+//! `fast-math`, the defaults) would change what Rapier computes (decision 1 of the P03 plan). Since
+//! `std` is on through Rapier (`glamx/std` of parry3d and `nalgebra/std`), `glam`'s own functions
+//! with sines use the system's, so ours call `libm` directly. This test reads the workspace and
+//! checks that none of our crates asks for these features.
 
 #![cfg(test)]
 

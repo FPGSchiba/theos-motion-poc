@@ -12,8 +12,10 @@ Playing clips for the motion proof of concept (phase P03).
 - `Pose::targets(&body)` gives the angle and angular velocity of every axis in the axis order of
   `docs/contracts/body.md`. `ExactPose` is the same pose in `f64` (`sample_exact`).
 
-`glam` is used with `f64` and `nostd-libm` only, as Rapier does: a feature of ours such as `std`
-would change what Rapier computes. `tests/glam_features.rs` checks this.
+`glam` is used with `f64` and `nostd-libm` only, as Rapier does: Cargo joins features across the
+workspace, so a maths feature of ours would change what Rapier computes. Since `std` is on through
+Rapier, `glam`'s own functions with sines use the system's, so ours call `libm` directly.
+`tests/glam_features.rs` checks this.
 
 `tests/fixtures/standin.body.ron` is a stand-in for `bodies/human.body.ron` (P02's table). Tests of
 other crates may read it until the real file is on `main`. All test clips are synthetic.
