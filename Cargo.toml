@@ -46,10 +46,12 @@ anyhow = "1.0"
 cargo_metadata = "0.23"
 clap = { version = "4.6", features = ["derive"] }
 git-conventional = "0.12"
+glam = { version = "0.33", default-features = false, features = ["std"] }
 globset = "0.4"
 proc-macro2 = { version = "1.0", features = ["span-locations"] }
 pulldown-cmark = { version = "0.13", default-features = false }
 motion-formats = { path = "crates/motion-formats" }
+motion-metrics = { path = "crates/motion-metrics" }
 motion-policy = { path = "crates/motion-policy" }
 motion-provenance = { path = "crates/motion-provenance" }
 motion-sim = { path = "crates/motion-sim" }
