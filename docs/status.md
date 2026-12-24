@@ -7,7 +7,7 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
 | Phase | Name | Wave | State | Spec PR | Build PR |
 |---|---|---|---|---|---|
 | P00 | Foundation and gate | 0 | done | #2 | #3 |
-| P01 | Contracts | 0 | spec-pr | (this PR) | |
+| P01 | Contracts | 0 | spec-pr | #6 | |
 | P02 | Doll and world | 1 | todo | | |
 | P03 | Clip pipeline | 1 | todo | | |
 | P04 | Recorder and viewer | 1 | todo | | |
