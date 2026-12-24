@@ -1616,6 +1616,7 @@ dependencies = [
  "clap",
  "git-conventional",
  "globset",
+ "motion-formats",
  "proc-macro2",
  "pulldown-cmark",
  "ruff_python_ast",

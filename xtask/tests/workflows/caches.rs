@@ -2,12 +2,13 @@
 
 use std::collections::BTreeSet;
 
+use cargo_metadata::MetadataCommand;
 use xtask::verdict::GATE_ORDER;
 use yaml_rust2::Yaml;
 
 use crate::support::{
     CI, PLATFORMS, SETUP_ACTION, TestResult, USES_SETUP, WORKFLOWS, XTASK_ACTION, action_of,
-    action_steps, all_jobs, entries, every_step, parse, read,
+    action_steps, all_jobs, entries, every_step, parse, read, root,
 };
 
 /// True for a push to `main`, a manual run on `main` and the weekly run, which has the ref of the
@@ -155,6 +156,51 @@ fn the_cached_xtask_is_the_one_of_the_same_source() -> TestResult {
             && step["if"].is_badvalue()
     });
     assert!(builds, "the setup action always builds xtask");
+    Ok(())
+}
+
+/// The folders, from the root, of the crates of the workspace that xtask is built from, directly or
+/// through one another, without its own.
+fn local_crates_of_xtask() -> TestResult<BTreeSet<String>> {
+    let metadata = MetadataCommand::new()
+        .manifest_path(root()?.join("Cargo.toml"))
+        .no_deps()
+        .exec()?;
+    let mut found = BTreeSet::new();
+    let mut pending = vec!["xtask".to_owned()];
+    while let Some(name) = pending.pop() {
+        let package = metadata
+            .packages
+            .iter()
+            .find(|package| package.name.as_str() == name)
+            .ok_or_else(|| format!("{name} is not a package of the workspace"))?;
+        for dependency in &package.dependencies {
+            let Some(path) = &dependency.path else {
+                continue;
+            };
+            let folder = path.strip_prefix(&metadata.workspace_root)?;
+            let folder: Vec<&str> = folder.components().map(|part| part.as_str()).collect();
+            if found.insert(folder.join("/")) {
+                pending.push(dependency.name.clone());
+            }
+        }
+    }
+    Ok(found)
+}
+
+// AC: MP-00.4, MP-01.7
+#[test]
+fn the_key_of_the_cached_xtask_names_every_local_crate_it_is_built_from() -> TestResult {
+    let crates = local_crates_of_xtask()?;
+    assert!(crates.contains("crates/motion-formats"), "{crates:?}");
+    for (file, action) in [(SETUP_ACTION, CACHE_SAVE), (XTASK_ACTION, CACHE_RESTORE)] {
+        let step = step_of(file, action)?;
+        let key = step["with"]["key"].as_str().ok_or("no key")?;
+        for folder in &crates {
+            let glob = format!("'{folder}/**'");
+            assert!(key.contains(&glob), "{file}: {glob} is not in {key}");
+        }
+    }
     Ok(())
 }
 

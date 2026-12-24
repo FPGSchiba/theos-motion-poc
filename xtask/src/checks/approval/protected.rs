@@ -273,6 +273,7 @@ mod tests {
         let rules = real()?;
         for path in [
             "crates/a/src/lib.rs",
+            "crates/other/src/lib.rs",
             "Cargo.toml",
             "Cargo.lock",
             "README.md",
@@ -297,6 +298,7 @@ mod tests {
             "deny.toml",
             "rust-toolchain.toml",
             ".cargo/config.toml",
+            "crates/motion-formats/src/body.rs",
         ] {
             assert!(rules.matches(path), "{path}");
         }

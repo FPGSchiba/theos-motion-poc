@@ -12,6 +12,7 @@ protected = [
     ".github/**",
     "gate/**",
     "xtask/**",
+    "crates/motion-formats/**",
     "deny.toml",
     "rust-toolchain.toml",
     ".cargo/**",
