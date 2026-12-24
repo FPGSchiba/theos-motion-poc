@@ -43,9 +43,9 @@ fn clip_rules(checks: &mut Checks, clips: &[SceneClip], steps: u32) {
         match previous {
             None => checks.require(clip.start_step == 0, start, "must be 0 for the first clip"),
             Some(before) => checks.require(
-                clip.start_step > before,
+                clip.start_step >= before,
                 start,
-                "must be after the start of the clip before",
+                "must not be before the start of the clip before",
             ),
         }
         checks.require(

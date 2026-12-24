@@ -3,7 +3,7 @@
 
 use motion_formats::body::{self, Body, Role, Shape};
 
-use crate::support::{change, example, paths};
+use crate::support::{change, example, parse_path, paths};
 
 const EXAMPLE: &str = "doll.body.ron";
 
@@ -86,20 +86,19 @@ fn a_file_may_start_with_the_name_of_the_struct() {
 // AC: MP-01.1, MP-01.8
 #[test]
 fn an_unknown_key_is_rejected_where_it_stands() {
+    let parse =
+        |from: &str, to: &str| parse_path(body::load(&change(&doll(), from, to)).map(|_| ()));
+    assert_eq!(parse("version: 1,", "version: 1,\n    extra: 1,"), "extra");
     assert_eq!(
-        paths_after("version: 1,", "version: 1,\n    extra: 1,"),
-        ["extra"]
-    );
-    assert_eq!(
-        paths_after(
+        parse(
             "friction: 0.8,\n            roles: [Pelvis]",
             "friction: 0.8,\n            extra: 1,\n            roles: [Pelvis]"
         ),
-        ["parts[0].extra"]
+        "parts[0].extra"
     );
     assert_eq!(
-        paths_after("Ball(radius: 0.1)", "Ball(radius: 0.1, extra: 1)"),
-        ["parts[2].shape.Ball.extra"]
+        parse("Ball(radius: 0.1)", "Ball(radius: 0.1, extra: 1)"),
+        "parts[2].shape.Ball.extra"
     );
 }
 

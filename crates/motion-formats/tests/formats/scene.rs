@@ -5,7 +5,7 @@ use motion_formats::ground;
 use motion_formats::scene::{self, Ground, Pose, Scene};
 use motion_formats::{FormatError, body};
 
-use crate::support::{change, example, paths};
+use crate::support::{change, example, parse_path, paths};
 
 const EXAMPLE: &str = "bumps.scene.ron";
 
@@ -27,6 +27,17 @@ fn edited(edit: impl FnOnce(&mut Scene)) -> Vec<String> {
     let mut scene = scene::load(&text()).expect("the example loads");
     edit(&mut scene);
     paths(scene::validate(&scene))
+}
+
+/// `text` as it is written inside a RON string: a backslash is doubled, so it is a backslash of the
+/// value and not an escape.
+fn ron_text(text: &str) -> String {
+    text.replace('\\', "\\\\")
+}
+
+/// The path of the parse error of the example with one change.
+fn parse(from: &str, to: &str) -> String {
+    parse_path(scene::load(&change(&text(), from, to)).map(|_| ()))
 }
 
 fn none() -> Vec<String> {
@@ -126,11 +137,7 @@ fn a_first_clip_that_does_not_start_at_zero_is_rejected() {
 
 // AC: MP-01.6, MP-01.8
 #[test]
-fn clips_out_of_order_are_rejected() {
-    assert_eq!(
-        after("start_step: 240", "start_step: 0"),
-        ["clips[1].start_step"]
-    );
+fn a_clip_that_starts_before_the_one_ahead_is_rejected() {
     assert_eq!(
         edited(|s| {
             let clips = s.clips.as_mut().expect("clips");
@@ -139,6 +146,21 @@ fn clips_out_of_order_are_rejected() {
             clips[2].start_step = 200;
         }),
         ["clips[2].start_step"]
+    );
+}
+
+// AC: MP-01.6, MP-01.8
+#[test]
+fn clips_may_start_at_the_same_step() {
+    // A punch may start at any step of a walk, step 0 included.
+    assert_eq!(after("start_step: 240", "start_step: 0"), none());
+    assert_eq!(
+        edited(|s| {
+            let clips = s.clips.as_mut().expect("clips");
+            clips[1].start_step = 300;
+            clips.push(clips[1].clone());
+        }),
+        none()
     );
 }
 
@@ -161,7 +183,7 @@ fn the_pose_clip_needs_a_clip() {
 fn a_body_path_that_is_not_plain_is_rejected() {
     let body = "docs/contracts/examples/doll.body.ron";
     for bad in ["/a", "C:/a", "a/../b", "a\\b", ""] {
-        assert_eq!(after(body, bad), ["body"], "body {bad:?}");
+        assert_eq!(after(body, &ron_text(bad)), ["body"], "body {bad:?}");
     }
 }
 
@@ -170,7 +192,7 @@ fn a_body_path_that_is_not_plain_is_rejected() {
 fn a_clip_file_that_is_not_plain_is_rejected() {
     for bad in ["/a", "C:/a", "a/../b", "a\\b", ""] {
         assert_eq!(
-            after("walk.clip.json", bad),
+            after("walk.clip.json", &ron_text(bad)),
             ["clips[0].file"],
             "file {bad:?}"
         );
@@ -247,7 +269,6 @@ fn a_cell_or_size_that_is_not_positive_is_rejected() {
 fn a_size_that_is_not_a_whole_number_of_cells_is_rejected() {
     assert_eq!(after("size: 8.0", "size: 8.1"), ["ground.Bumpy.size"]);
     assert_eq!(after("size: 8.0", "size: 0.1"), ["ground.Bumpy.size"]);
-    assert_eq!(after("size: 8.0", "size: 8.1"), ["ground.Bumpy.size"]);
     assert_eq!(after("size: 8.0", "size: 0.25"), none());
 }
 
@@ -256,7 +277,6 @@ fn a_size_that_is_not_a_whole_number_of_cells_is_rejected() {
 fn more_than_4096_cells_along_a_side_are_rejected() {
     assert_eq!(after("size: 8.0", "size: 1024.0"), none());
     assert_eq!(after("size: 8.0", "size: 1024.25"), ["ground.Bumpy.size"]);
-    assert_eq!(after("cell: 0.25", "cell: 1.0\n"), none());
     assert_eq!(
         load_paths(&change(
             &change(&text(), "cell: 0.25", "cell: 1.0"),
@@ -314,22 +334,22 @@ fn nan_and_infinity_written_in_the_text_are_rejected() {
 #[test]
 fn an_unknown_key_inside_the_ground_is_rejected() {
     assert_eq!(
-        after("seed: 7,", "seed: 7,\n        roughness: 1.0,"),
-        ["ground.Bumpy.roughness"]
+        parse("seed: 7,", "seed: 7,\n        roughness: 1.0,"),
+        "ground.Bumpy.roughness"
     );
 }
 
 // AC: MP-01.6, MP-01.8
 #[test]
 fn unknown_keys_elsewhere_and_a_wrong_format_are_rejected() {
-    assert_eq!(after("steps: 600", "steps: 600, gravity: 1.0"), ["gravity"]);
+    assert_eq!(parse("steps: 600", "steps: 600, gravity: 1.0"), "gravity");
     assert_eq!(
-        after("yaw: 1.5708,", "yaw: 1.5708, roll: 0.0,"),
-        ["start.roll"]
+        parse("yaw: 1.5708,", "yaw: 1.5708, roll: 0.0,"),
+        "start.roll"
     );
     assert_eq!(
-        after("steps: 6,", "steps: 6, torque: 1.0,"),
-        ["shoves[0].torque"]
+        parse("steps: 6,", "steps: 6, torque: 1.0,"),
+        "shoves[0].torque"
     );
     let load = |from: &str, to: &str| scene::load(&change(&text(), from, to)).map(|_| ());
     assert!(matches!(

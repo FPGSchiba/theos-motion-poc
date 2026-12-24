@@ -33,13 +33,20 @@ pub fn change(text: &str, from: &str, to: &str) -> String {
     text.replacen(from, to, 1)
 }
 
-/// The paths of what a result complains about: every problem of an `Invalid` error, or the path
-/// of a parse error. Empty for `Ok`. Fails for any other error.
+/// The paths of the problems of an `Invalid` error; empty for `Ok`. Fails for any other error, a
+/// parse error included, so a test that expects a broken rule cannot pass on a parse error.
 pub fn paths(result: Result<(), FormatError>) -> Vec<String> {
     match result {
         Ok(()) => Vec::new(),
         Err(FormatError::Invalid(problems)) => problems.into_iter().map(|p| p.path).collect(),
-        Err(FormatError::Parse { path, .. }) => vec![path],
-        Err(other) => panic!("unexpected error: {other}"),
+        Err(other) => panic!("expected a broken rule, got: {other}"),
+    }
+}
+
+/// The path of a `Parse` error. Fails for `Ok` and for any other error.
+pub fn parse_path(result: Result<(), FormatError>) -> String {
+    match result {
+        Err(FormatError::Parse { path, .. }) => path,
+        other => panic!("expected a parse error, got: {other:?}"),
     }
 }

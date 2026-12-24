@@ -134,10 +134,9 @@ pub fn heights(ground: &Ground) -> Result<Option<HeightGrid>, FormatError> {
         return Ok(None);
     };
     let cells = cell_count(*cell, *size).unwrap_or(0);
-    let heights = SplitMix64(*seed)
-        .take((cells + 1) * (cells + 1))
-        .map(|u| height_of(u, *height))
-        .collect();
+    let count = (cells + 1) * (cells + 1);
+    let mut heights = Vec::with_capacity(count);
+    heights.extend(SplitMix64(*seed).take(count).map(|u| height_of(u, *height)));
     Ok(Some(HeightGrid {
         cells,
         cell: *cell,

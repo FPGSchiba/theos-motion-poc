@@ -3,7 +3,7 @@
 
 use motion_formats::clip::{self, Clip};
 
-use crate::support::{change, example, paths};
+use crate::support::{change, example, parse_path, paths};
 
 const EXAMPLE: &str = "step.clip.json";
 
@@ -93,24 +93,24 @@ fn a_clip_survives_saving_as_compact_json() {
 #[test]
 fn an_unknown_key_is_rejected_where_it_stands() {
     let text = step();
-    let at = |from: &str, to: &str| paths(clip::load(&change(&text, from, to)).map(|_| ()));
+    let at = |from: &str, to: &str| parse_path(clip::load(&change(&text, from, to)).map(|_| ()));
     assert_eq!(
         at("\"rate\": 30.0,", "\"rate\": 30.0, \"extra\": 1,"),
-        ["extra"]
+        "extra"
     );
     assert_eq!(
         at(
             "\"licence\": \"CC0-1.0\",",
             "\"licence\": \"CC0-1.0\", \"extra\": 1,"
         ),
-        ["source.extra"]
+        "source.extra"
     );
     assert_eq!(
         at(
             "\"name\": \"pelvis\",",
             "\"name\": \"pelvis\", \"extra\": 1,"
         ),
-        ["skeleton[0].extra"]
+        "skeleton[0].extra"
     );
 }
 

@@ -99,8 +99,11 @@ The helper, with limits that are 0 or more like every value here:
   sideways so that the pelvis starts above `position`. The clip keeps this placement for the whole
   episode, and its own heading is not removed. On bumpy ground the body starts higher by `height`,
   so it never starts inside the ground.
-- **Clips.** The first clip is the base and starts at step 0; the next ones start later, each after
-  the one before. At episode time `t` a clip is played at `from + (t - start_step·dt)`.
+- **Clips.** The first clip is the base and starts at step 0; a later one starts at the same step
+  as the one before or after it, so a punch may start at any step of a walk, step 0 included. At episode time `t` a clip is played at
+  `from + (t - start_step·dt)`.
+- How a clip's height follows the bumps of the ground, and how a later clip is laid over the first,
+  is left to P08.
 - A shove pushes the part with `force` during the steps `start_step` to `start_step + steps - 1`.
 - The files a scene names are not opened by `validate`: CI has no clips.
   `check_with_body(scene, body)` checks that every shoved part is a part of the body; whoever loads
@@ -133,7 +136,7 @@ A file is refused, and the problem names the key, when it has:
 - a duration of 0 steps;
 - a shove or clip that starts at or after the end of the scene;
 - a shove of 0 steps;
-- a first clip that does not start at step 0, or clips that do not start one after the other;
+- a first clip that does not start at step 0, or a clip that starts before the one ahead of it;
 - the pose `Clip` without a clip, or with an empty list of clips;
 - a `body` or clip `file` that is empty, absolute (also `C:/…`), has a `..` component or a `\`;
 - negative friction, height, `from` or helper value, or any number that is not finite;
