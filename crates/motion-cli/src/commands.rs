@@ -22,7 +22,7 @@ impl Command {
     /// Whatever the command reports; `main` prints it and exits with 1.
     pub fn run(self) -> anyhow::Result<()> {
         match self {
-            Self::Bench(args) => bench::run(&args),
+            Self::Bench(args) => bench::run(args),
         }
     }
 }

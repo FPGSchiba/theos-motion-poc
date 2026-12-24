@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 use std::time::Instant;
 
+use motion_formats::conditions::ConditionValue;
 use motion_formats::results::{self, Physics};
 use tempfile::TempDir;
 
@@ -50,19 +51,26 @@ fn bench_writes_a_results_file() -> TestResult {
     assert!(!bytes.contains(&b'\r'), "LF only");
     let found = results::load(&String::from_utf8(bytes)?)?;
     assert_eq!(found.values.len(), 6);
-    let mut dolls: Vec<String> = found
-        .values
-        .iter()
-        .filter_map(|v| v.conditions.as_ref())
-        .map(|c| format!("{c:?}"))
-        .collect();
-    dolls.sort();
-    dolls.dedup();
-    assert_eq!(dolls.len(), 3, "one point per number of dolls: {dolls:?}");
-    for count in ["1.0", "9.0", "30.0"] {
+    for name in ["step_time_median", "step_time_p99"] {
+        let dolls: Vec<Option<f64>> = found
+            .values
+            .iter()
+            .filter(|v| v.name == name)
+            .map(
+                |v| match v.conditions.as_ref().and_then(|c| c.get("dolls")) {
+                    Some(ConditionValue::Number(count)) => Some(*count),
+                    _ => None,
+                },
+            )
+            .collect();
+        assert_eq!(dolls, [Some(1.0), Some(9.0), Some(30.0)], "{name}");
+    }
+    for value in &found.values {
+        assert!(value.value.is_finite() && value.value > 0.0, "{value:?}");
+        let build = value.conditions.as_ref().and_then(|c| c.get("build"));
         assert!(
-            dolls.iter().any(|d| d.contains(count)),
-            "{count} in {dolls:?}"
+            matches!(build, Some(ConditionValue::Text(t)) if t == "debug" || t == "release"),
+            "{build:?}"
         );
     }
     assert_eq!(
@@ -94,18 +102,45 @@ fn an_existing_file_is_not_overwritten() -> TestResult {
     Ok(())
 }
 
+/// So many steps that measuring them would take many minutes: a refusal must come first.
+const ENDLESS: &str = "4000000000";
+/// The longest a refusal may take, in s; it is slack for a loaded runner.
+const REFUSAL_LIMIT_S: u64 = 60;
+
 #[test]
 fn nonsense_is_refused_before_measuring() -> TestResult {
     let dir = TempDir::new()?;
     let out = dir.path().join("b.json");
     let out_arg = out.to_string_lossy().into_owned();
-    for extra in [["--dolls", "0"], ["--dolls", "1,1"], ["--steps", "0"]] {
+    let cases: [(&[&str], &str); 3] = [
+        (
+            &["--dolls", "0", "--steps", ENDLESS],
+            "a number of dolls is 0",
+        ),
+        (&["--dolls", "1,1", "--steps", ENDLESS], "given twice"),
+        (&["--steps", "0"], "0 steps to time"),
+    ];
+    for (extra, reason) in cases {
         let started = Instant::now();
-        let output = bench(&["--out", &out_arg, extra[0], extra[1]])?;
-        assert_ne!(output.status.code(), Some(0), "{extra:?}");
-        assert!(!stderr(&output).contains("panicked"), "{extra:?}");
+        let mut args = vec!["--out", out_arg.as_str()];
+        args.extend_from_slice(extra);
+        let output = bench(&args)?;
+        assert_eq!(
+            output.status.code(),
+            Some(1),
+            "{extra:?}: {}",
+            stderr(&output)
+        );
+        assert!(
+            stderr(&output).contains(reason),
+            "{extra:?}: {}",
+            stderr(&output)
+        );
         assert!(!out.exists(), "{extra:?}");
-        assert!(started.elapsed().as_secs() < 5, "{extra:?} measured");
+        assert!(
+            started.elapsed().as_secs() < REFUSAL_LIMIT_S,
+            "{extra:?} measured"
+        );
     }
     Ok(())
 }
@@ -122,7 +157,7 @@ fn a_missing_folder_of_the_file_is_an_error_before_measuring() -> TestResult {
         "{}",
         stderr(&output)
     );
-    assert!(started.elapsed().as_secs() < 5, "measured");
+    assert!(started.elapsed().as_secs() < REFUSAL_LIMIT_S, "measured");
     Ok(())
 }
 

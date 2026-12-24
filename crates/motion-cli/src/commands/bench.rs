@@ -34,9 +34,10 @@ pub struct Args {
 /// # Errors
 /// A plan that makes no sense, an `--out` that exists or has no folder, a folder that is no
 /// git repository, an unreadable body, or a file that cannot be written.
-pub fn run(args: &Args) -> anyhow::Result<()> {
-    let plan = Plan::new(&args.dolls, args.steps).context("the bench plan makes no sense")?;
-    check_out(&args.out)?;
+pub fn run(args: Args) -> anyhow::Result<()> {
+    let Args { out, dolls, steps } = args;
+    let plan = Plan::new(&dolls, steps).context("the bench plan makes no sense")?;
+    check_out(&out)?;
     let provenance =
         motion_provenance::of_process().context("cannot tell where the run is from")?;
     let text = std::fs::read_to_string(BODY_FILE)
@@ -56,7 +57,7 @@ pub fn run(args: &Args) -> anyhow::Result<()> {
         values: measures(&times),
     };
     let json = results::save(&results).context("the results are not valid")?;
-    write_new(&args.out, &json)
+    write_new(&out, &json)
 }
 
 /// Refuses an `--out` that exists or whose folder is missing, before anything is measured.
@@ -78,13 +79,24 @@ fn check_out(out: &Path) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Writes a file that must not exist yet.
+/// Writes a file that must not exist yet. A file that was created but not written is removed.
 fn write_new(out: &Path, text: &str) -> anyhow::Result<()> {
     let mut file = OpenOptions::new()
         .write(true)
         .create_new(true)
         .open(out)
         .with_context(|| format!("cannot create {}", out.display()))?;
-    file.write_all(text.as_bytes())
-        .with_context(|| format!("cannot write {}", out.display()))
+    let Err(written) = file.write_all(text.as_bytes()) else {
+        return Ok(());
+    };
+    drop(file);
+    let write_error =
+        anyhow::Error::new(written).context(format!("cannot write {}", out.display()));
+    match std::fs::remove_file(out) {
+        Ok(()) => Err(write_error),
+        Err(removed) => Err(write_error.context(format!(
+            "and cannot remove {} again: {removed}",
+            out.display()
+        ))),
+    }
 }
