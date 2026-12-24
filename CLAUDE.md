@@ -23,6 +23,8 @@ Higher beats lower. `docs/research.md` is background, not a source of truth.
 - Every piece of work is a phase of the umbrella spec, run with the project skill
   `.claude/skills/motion-phase/SKILL.md`. Use superpowers for every step it names.
 - One phase = one phase spec PR (waits for Jann) + one implementation branch and PR.
+- One phase = two sessions: one refines it up to the merged spec, one plans, builds and reviews it up
+  to the merged PR (decision 0005).
 - Never work on `main`. Never push to `main`.
 - **Every phase runs in its own git worktree from its first step on**, the spec included, so
   several sessions can run phases in parallel from the same clone. Consent for
