@@ -13,13 +13,15 @@ stream of MessagePack records, one per step. Python reads only the exported layo
 settings of a policy pass through it as JSON text that it does not interpret.
 
 Every file carries its format and version. A reader rejects a version it does not know; nothing is
-migrated. The crate is a protected path, like the pages in `docs/contracts/`.
+migrated. Only results, which are committed, stay readable in every version they ever had.
+The crate is a protected path, like the pages in `docs/contracts/`.
 
 ## Why
 
 Six phases build against these formats at the same time, and only the layout crosses into Python. A
-crate without Rapier can move into Theos-Engine as it is. MessagePack keeps every bit of a float, NaN
-included, which JSON cannot; in a probe a 30 s episode took 3.4 MB against 6.9 MB as JSON lines.
+crate without Rapier can move into Theos-Engine as it is.
+MessagePack keeps every bit of a float, NaN included, which JSON cannot; in two probes a 30 s episode took
+3.4 and 5.1 MB against 6.9 and 8.9 MB as JSON lines.
 
 ## Options considered
 
@@ -27,7 +29,8 @@ included, which JSON cannot; in a probe a 30 s episode took 3.4 MB against 6.9 M
   across fields.
 - Schemas first, with code generated for Rust and Python: a generator to keep, and the validators
   still by hand.
-- Episodes as JSON lines, or in MCAP, whose messages we would still have to define.
+- Episodes as JSON lines, or in MCAP, whose messages we would still have to define, or as rerun's
+  `.rrd`, which would make every reader depend on the viewer.
 
 ## Consequences
 

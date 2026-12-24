@@ -50,13 +50,15 @@ Checked on 24 Dec 2026. Probes ran on macOS (Apple silicon) with Rust 1.99.1.
 |---|---|---|---|
 | Body | MJCF, URDF, OpenUSD; [`mjcf-rs`](https://crates.io/crates/mjcf-rs) 0.36.1, [`urdf-rs`](https://crates.io/crates/urdf-rs) 0.10.1 | Rust parsers exist (looked up, not probed). MP-01.1 fixes RON, and the formats have no field for our roles | Own types, read by `ron` |
 | RON | [`ron`](https://github.com/ron-rs/ron) 0.12.3 (MIT/Apache, Oct 2026); [`ron2`](https://github.com/ron-rs/ron2) 0.6.1; [`ron-schema`](https://crates.io/crates/ron-schema) 1.0.0 | Probed: `ron` names an unknown field and its line; with `serde_path_to_error` the path is exact (`parts[0].colour`). It accepts `NaN` and `inf`, and trailing text unless `end()` is called. `ron-schema` has 67 recent downloads | `ron` + [`serde_path_to_error`](https://github.com/dtolnay/path-to-error) 0.1.20 |
-| Rule checks | [`garde`](https://github.com/jprochazk/garde) 0.23.0, [`validator`](https://github.com/Keats/validator) 0.21.0 | Looked up. Made for rules on one field; most of ours cross fields (a joint names a part, the tree, counts per step) | Own checks, one function per format |
+| Rule checks | [`garde`](https://github.com/jprochazk/garde) 0.23.0, [`validator`](https://github.com/Keats/validator) 0.21.0 | Looked up. `garde` can check across fields with custom rules, but those we would write anyway (the tree, counts per step), and it names no rule we need beyond them | Own checks, one function per format |
 | JSON Schema | [`schemars`](https://github.com/GREsau/schemars) 1.2.3 | Probed, works. Cannot express the cross-field rules; Python needs only the layout | Not used; one derive adds it later |
-| Clip | [MimicKit](https://github.com/xbpeng/MimicKit) (pickle: `fps`, `loop_mode`, `frames`); [mjlab](https://mujocolab.github.io/mjlab/main/source/training/motion_imitation.html) (NPZ from CSV) | MimicKit's file has no version, source or licence, and pickle runs code when loaded. mjlab's NPZ is indexed by MuJoCo's body order | Own format in JSON |
-| Layout | [Isaac Lab IO descriptors](https://isaac-sim.github.io/IsaacLab/v2.3.2/source/policy_deployment/01_io_descriptors/io_descriptors_101.html) (docs of 2.3.2) | Same idea: ordered terms with name, shape, units, joint names, exported from the running environment. The samples show no version | Same idea, own JSON with a version |
-| Episode | MessagePack ([`rmp-serde`](https://github.com/3Hren/msgpack-rust) 1.3.1), JSON lines, [`postcard`](https://github.com/jamesmunns/postcard), [MCAP](https://mcap.dev/) 0.26.0, Parquet, rerun `.rrd` | Table below. MCAP is a container whose messages we would still define. Parquet is made for columns, not for appending steps. For `.rrd`, [rerun 0.23](https://rerun.io/blog/release-0.23) promised only that files of the previous version open; no newer promise was found | MessagePack |
+| Clip | [MimicKit](https://github.com/xbpeng/MimicKit) (pickle: `fps`, `loop_mode`, `frames`); [mjlab](https://mujocolab.github.io/mjlab/main/source/training/motion_imitation.html) (NPZ from CSV) | MimicKit's file has no version, source or licence, and pickle runs code when loaded. mjlab's NPZ is indexed by MuJoCo's body order. [ProtoMotions](https://github.com/NVlabs/ProtoMotions) has its own `.motion` files with full body states (looked up) | Own format in JSON |
+| Layout | [Isaac Lab IO descriptors](https://isaac-sim.github.io/IsaacLab/v2.3.2/source/policy_deployment/01_io_descriptors/io_descriptors_101.html) (docs of 2.3.2) | Same idea: ordered terms with name, shape, units, joint names, exported from the running environment. The samples show no version. In `main` the module is deprecated, to be removed in 3.2, in favour of [LEAPP](https://github.com/nvidia-isaac/leapp), which exports the whole policy with its pre- and postprocessing (Apache-2.0, alpha). LEAPP belongs to P06's check | Named terms as in Isaac Lab, own JSON with a version |
+| Episode | MessagePack ([`rmp-serde`](https://github.com/3Hren/msgpack-rust) 1.3.1), JSON lines, [`postcard`](https://github.com/jamesmunns/postcard), [MCAP](https://mcap.dev/) 0.26.0, Parquet, rerun `.rrd` | Table below. MCAP is a container whose messages we would still define. Parquet has its index at the end, so a crash loses the file. `.rrd` is stable enough: files of 0.23 and later [load in every newer version](https://rerun.io/docs/concepts/logging-and-ingestion/rrd-format). But it is a viewer's log: metrics and trainer would depend on rerun to read our fields, against MP-04.1 | MessagePack |
 
 Probe: a synthetic episode of 1,800 steps (30 s) with 15 bodies, 32 targets and 2 contacts per step.
+The table uses short field names; with the names of §6.4 and noisier data the peer
+review measured 5.1 MB (2.1 MB with zstd) against 8.9 MB as JSON lines.
 
 | Encoding | Size | With zstd | Write / read | NaN and infinity |
 |---|---|---|---|---|
@@ -66,7 +68,8 @@ Probe: a synthetic episode of 1,800 steps (30 s) with 15 bodies, 32 targets and 
 
 **Are we rebuilding something that exists?** The containers and parsers are existing crates; only
 the content of the formats is ours, because no format found has it. **Is the plan still the state of
-the art?** Yes: named, self-describing layouts are what Isaac Lab exports too.
+the art?** Yes. The survey was repeated by an independent peer reviewer, who found nothing to adopt
+instead.
 
 ## 4. Architecture
 
@@ -82,9 +85,9 @@ Jann chose on 24 Dec 2026.
 
 The crate is called `motion-formats` **(Jann)**.
 
-**How episodes are stored:** MessagePack, one record per step **(Jann)**, over JSON lines (twice the
-size, loses NaN, which is what a failed simulation contains) and MCAP (container without a use
-here).
+**How episodes are stored:** MessagePack, one record per step **(Jann)**, over JSON lines (about 1.7
+to 2 times the size, and it loses NaN, which is what a failed simulation contains) and MCAP
+(container without a use here).
 
 ### 4.1 The crate
 
@@ -110,14 +113,19 @@ A module that outgrows one job is split by the plan. Adding a format is one modu
 
 ### 5.1 Conventions
 
-- Metres, kilograms, seconds, radians, newtons. Y is up, a character faces +Z **(Jann)**.
-  The axes are right-handed.
+- Metres, kilograms, seconds, radians, newtons. Y is up, a character faces +Z **(Jann)**. The axes
+  are right-handed.
 - Quaternions are `[x, y, z, w]` **(Jann)**, of length 1 within 1e-3.
 - Files written by hand are RON (body, scene); clip, layout, strike reports and results are JSON;
   episodes are MessagePack **(Jann)**.
 - Names (parts, joints, terms, measures) are non-empty and unique within their list.
 - Time is counted in physics steps wherever it must be exact **(call)**. Step `n` covers the time
   from `n·dt` to `(n+1)·dt`; the first step is 0.
+- **What a step stands for (call).** Everything measured in step `n` belongs to its **end**, the
+  time `(n+1)·dt`: body states, a strike's peak, and the clip pose they are compared with. A motor
+  target that follows a clip is the clip at that same time, the pose the step should reach. One step
+  is 16.7 ms, about the whole tolerance of R4, so no phase may choose this for itself.
+- At episode time `t` a clip is played at `from + (t - start_step·dt)` (§6.6).
 
 ### 5.2 Loading, versions, errors
 
@@ -126,6 +134,9 @@ A module that outgrows one job is split by the plan. Adding a format is one modu
   file does not matter. The loader reads these two before the rest, so a file of version 2 says
   "version 2 is not supported" and not "unknown key".
 - A wrong format or an unknown version is rejected. There is no migration **(Jann)**.
+- **Results are the exception to one version per format:** they are committed and may come from long
+  runs, so their validator goes on accepting every version it ever had. A new version keeps the old
+  type, physics settings included, as it was.
 - Unknown keys are rejected at every level, inside enum variants too. So is text after the value.
 - Loading always validates: `body::load(text) -> Result<Body, FormatError>`; `validate(&Body)`
   exists for values built in code, and saving validates too.
@@ -135,14 +146,16 @@ A module that outgrows one job is split by the plan. Adding a format is one modu
   **(Jann)**.
 - A missing key is reported with the path of its parent and the name of the key.
 - NaN and infinity are rejected everywhere but in an episode's steps and start state **(Jann)**.
-- Optional keys may be left out of a file; they are written only when set.
+- Optional keys may be left out of a file; they are written only when set, in RON without `Some`
+  (`implicit_some`). A vector in RON is `(x, y, z)`. The pages show both.
 
 ### 5.3 Joint rotations and angles
 
 Three phases need the same answer to "what is a joint's angle", so it is part of the contract.
 
-- **Rest pose:** every part's axes are the world's axes **(call)**. A part's shape may lie along any
-  axis, so nothing is lost, and no format needs a rest rotation.
+- **Rest pose:** every part's axes are the world's axes **(call)**. No format needs a rest rotation
+  then, and a shape may lie along any axis. The price: the rest pose is also the zero of every
+  motor, see the range below.
 - **Joint rotation** `r` = inverse(parent rotation) · child rotation. In the rest pose it is the
   identity.
 - **Joint frame** `f`: an optional rotation on the joint that turns its axes; the identity when left
@@ -151,12 +164,22 @@ Three phases need the same answer to "what is a joint's angle", so it is part of
   what Rapier 0.36.1 compares with a motor's target in 3D (`motor_angular` in
   `joint_constraint_helper.rs`), so a target written in this measure needs no conversion. It is
   **not** an Euler angle. For a joint with one axis it is the plain hinge angle.
+- **A rotation the joint cannot reach** (a retargeted elbow with some twist) is first replaced by
+  one it can: the parts of `q` on locked axes become 0 and the rest is scaled back to length 1; if
+  nothing is left, it is the identity.
+- **Range:** a ball joint's motors work well while its **total** rotation from the rest pose stays
+  well below 180°; there `w` reaches 0 and the sign flips. Two axes at 90° each are already 180°. In
+  a probe a joint held at 110° or 130° went to a wrong pose after a push of 30° when its damping was
+  low, and always came back up to 90°. `frame` does not help: it turns the axes, not the zero. So
+  P02 chooses a rest pose near the middle of each ball joint's range; arms out to the sides (a
+  T-pose) are 90° from both hanging and overhead.
 - **Limits** are measured by Rapier as `2·atan2(q_i, w)`. Both measures agree for one axis; for
   joints with two or three axes they differ when several axes are bent. The page of the body format
   says so.
 - `angles.rs` has `joint_angles(r, joint) -> angles` and the way back, `rotation_from_angles`, which
   sets `q_i = sin(angle_i / 2)`, `w = sqrt(1 - Σ q_i²)`, and scales the three parts to length 1 when
-  their sum of squares exceeds 1. P02, P03, P04 and P07 use these two and no version of their own.
+  their sum of squares exceeds 1. Such targets belong to no rotation, so there the way back does not
+  return the angles it was given. P02, P03, P04 and P07 use these two and no version of their own.
 - **Target angular velocities** are the components of the child's angular velocity relative to the
   parent, in the joint frame on the parent's side, in rad/s. This is the velocity of a Rapier motor.
 
@@ -181,6 +204,8 @@ Field lists are the contract; Rust names follow them. `?` marks an optional key.
 - The rest pose stands on the ground plane `y = 0`.
 - Two parts that share a joint never collide. All other pairs of parts do, unless `no_contact` lists
   them **(call)**.
+- Friction is per part and per ground; Rapier's default rule applies, so a contact has the **mean**
+  of the two. P09's range of 0.4 to 1.2 has to be read with that in mind.
 - Limits of exactly (-π, π) mean "no limit": Rapier switches a limit off over a full turn.
 - Motor units: N·m/rad, N·m·s/rad, N·m (Rapier's `ForceBased` model).
 - The order of parts and of joint axes in the file is the order in every other format: "part 3" is
@@ -210,19 +235,23 @@ duplicate name.
   is retargeting (P03).
 - **A retargeted clip** (`body` is set) uses the body's part names as skeleton names, its root is
   the part with the role `Pelvis`, every parent is the parent part of the body, and `root.positions`
-  is the centre of the pelvis. Its rotations are then the joint rotations `r` of §5.3 as they are.
-  `clip::check_with_body(&Clip, &Body)` checks this **(call)**. Scenes, motors and metrics take only
-  retargeted clips; raw ones stay inside P03.
-- Frame `k` is at `k / rate` seconds. A cyclic clip does not repeat its first frame at the end; it
-  lasts `frames / rate` seconds, any other clip `(frames - 1) / rate`. The root motion of a cyclic
-  clip continues from cycle to cycle; how is the sampler's part (MP-03.3).
+  is the centre of the pelvis. Its rotations are then the joint rotations `r` of §5.3 as they are. A
+  part's place in the skeleton is the anchor of the joint to its parent, for the pelvis its centre,
+  and the offsets must match the body within 1 mm; so a clip made for longer legs is refused.
+  `clip::check_with_body(&Clip, &Body)` checks all this **(call)**. Scenes, motors and metrics take
+  only retargeted clips; raw ones stay inside P03.
+- Frame `k` is at `k / rate` seconds. A clip lasts `(frames - 1) / rate` seconds.
+- **A cyclic clip ends with a closing frame (call):** its last frame is the first frame of the next
+  cycle, with the same joint rotations, root height and tilt, but moved on and turned by one cycle.
+  So the way covered per cycle is in the file, and the sampler (MP-03.3) guesses nothing.
 - A skeleton joint without a track keeps the identity.
 
 **Rejected:** a track whose joint is not in the skeleton, or is the skeleton's root (its rotation is
 in `root`); two tracks for one joint; a skeleton that is not one tree, or lists a joint before its
 parent; tracks of different length; fewer than 2 frames; a rotation that is not of length 1; an
-empty title, URL or licence; a rate that is not positive; with the body, a clip that breaks one of
-the rules for a retargeted clip.
+empty title, URL or licence; a rate that is not positive; a cyclic clip whose last frame does not
+close the cycle (rotations within 1e-3, height within 1 mm); with the body, a clip that breaks one
+of the rules for a retargeted clip.
 
 Whether a licence is **allowed** is not decided here but in `motion fetch-clips` (MP-03.4).
 
@@ -238,10 +267,14 @@ Whether a licence is **allowed** is not decided here but in `motion fetch-clips`
 - Terms follow each other without gaps, in file order; a term's offset is the sum of the sizes
   before it, computed by the crate and not stored.
 - `unit` is one of `m`, `rad`, `m/s`, `rad/s`, `N`, `N·m`, `kg`, `s`, `1` (no unit).
-- Values are listed as they are before normalisation, which belongs to the trainer (MP-06.1).
+- Observations are listed as they are before normalisation, which belongs to the trainer (MP-06.1).
+- Actions are in their unit, after scaling: the policy's bounded output from -1 to 1 maps linearly
+  to `low` to `high` **(call)**. `description` must say what the number is relative to, for example
+  an offset from the clip's angle or an angle from the rest pose.
 
-**Rejected:** a size of 0 or different from the number of components; a duplicate term or component
-name; no observation or no action; `low ≥ high`; an unknown unit; a layout version of 0.
+**Rejected:** a size of 0 or different from the number of components; an empty description; a
+duplicate term or component name; no observation or no action; `low ≥ high`; an unknown unit; a
+layout version of 0.
 
 **A change needs a new version.** Each task keeps its exported layouts in `layouts/` at the repo
 root, `layouts/<name>.v<layout_version>.json`, all versions side by side **(call)**. The crate has
@@ -265,7 +298,7 @@ step, one `end`. Steps are appended while the episode runs.
 | Record | Content |
 |---|---|
 | `header` | `format`, `version`; `body` and `scene`, whole; `clips[]` (`sha256` of each clip of the scene, in order); `controller` (text: what drove the motors, for example a policy file and its hash); `conditions?` (as in §6.7, for example the control delay); `physics` (§6.8); `commit`; `rewards[]` (names of the reward terms); `start[]` (state of every part before step 0) |
-| `step` | `step`; `parts[]`; `targets[]`; `helper`; `shoves[]`; `contacts[]`; `rewards[]` |
+| `step` | `step`; `parts[]`; `targets[]`; `helper`; `contacts[]`; `rewards[]` |
 | `end` | `steps` (how many), `reason`: `Finished`, `Fell`, `Stopped` |
 
 - `parts[]`, in body order: `position`, `rotation`, `velocity`, `angular_velocity`, in the world, at
@@ -274,14 +307,14 @@ step, one `end`. Steps are appended while the episode runs.
   step.
 - `helper`: `force` and `torque` in the world, applied to the part with the role `Pelvis` during the
   step; zeros without a helper.
-- `shoves[]`: `part`, `force`, applied during the step. Not named in the criterion; recorded because
-  P09 shoves at random, and then no scene says when **(call)**.
+
 - `contacts[]`: `part`, `other` (`Ground` or `Part(index)`), `point`, `normal` (from `other` to
   `part`), `impulse` (N·s, along the normal, over the step). Only contacts with an impulse above 0;
-  a contact between two parts appears once, with the lower index as `part`.
+  a contact between two parts appears once, with the lower index as `part`. Rapier merges contacts
+  by default, and the impulses then sit in `solver_manifolds()`, not in `manifolds()`.
 - `rewards[]`: one number per name of the header, as added to the return.
-- Body and scene are in the header **as simulated**, after any randomisation of mass, motor strength
-  or friction (P09), so metrics use the masses that moved. The seed is the scene's.
+- Body and scene are in the header **as simulated**, after any randomisation (§6.9), so metrics use
+  the masses that moved and the scene lists every shove. The seed is the scene's.
 - So a recording can be replayed alone, also after the files have changed. Only the error against a
   clip needs one more file: the clip with the recorded hash. The caller computes the hashes.
 
@@ -297,7 +330,7 @@ whose lists differ in length from the header; a part index that does not exist; 
 not count up from 0; an `end` with the wrong count; anything after `end`; an unknown key.
 
 Episodes are not committed, except the example. They are not compressed **(call)**: a 30 s episode
-has about 3 MB, and a reader that streams stays simple.
+has about 5 MB, and a reader that streams stays simple.
 
 ### 6.5 Strike reports (`*.strikes.json`)
 
@@ -305,7 +338,8 @@ has about 3 MB, and a reader that streams stays simple.
 |---|---|
 | `episode` | the episode's file name |
 | `detection` | `min_speed` (m/s), `min_gap` (steps), `window` (steps, ≥ 1) |
-| `strikes[]` | `part`, `step`, `velocity`, `relative_velocity`, `momentum_change`, `direction`, `helper_share` |
+| `attempts?` | list of `part`, `first_step`, `last_step`: the punches that were started, given by the caller |
+| `strikes[]` | `attempt?` (index), `part`, `step`, `velocity`, `relative_velocity`, `momentum_change`, `direction`, `helper_share` |
 
 MP-07.2 finds strikes "as the P01 contract defines them", so this is the definition **(call)**:
 
@@ -314,17 +348,29 @@ MP-07.2 finds strikes "as the P01 contract defines them", so this is the definit
   **shoulder** is the anchor of the joint between the limb and that part.
 - The **speed** is that of the tip relative to the pelvis: the length of the tip's velocity minus
   the pelvis's velocity, both of the parts' centres, in the world frame. So walking adds nothing.
-- A **strike** is a step whose speed is at least `min_speed` and the highest within `min_gap` steps
-  on both sides. The earliest wins a tie. Steps in the first or last `window` steps do not count.
+- Only steps in which the limb **extends** count: `relative_velocity · direction > 0`. That leaves
+  out the way back, which can be faster than the punch.
+- **Without attempts**, a strike is an extending step whose speed is at least `min_speed` and the
+  highest of all extending steps within `min_gap` steps on both sides. This is a search: a fast arm
+  swing can be found too.
+- **With attempts**, each has at most one strike: the extending step of highest speed from
+  `first_step` to `last_step`, whatever its speed. An attempt without one stays without; it counts
+  as a miss. R1 and R4 use attempts, because a spread over the successful punches only would look
+  better than it is.
+- The earliest step wins a tie. The first `window` steps of an episode do not count.
 - `velocity` is the tip's in the world; `relative_velocity` the difference above.
 - `momentum_change` is the limb's momentum (sum of mass times velocity) at `step` minus that at
-  `step - window`, in kg·m/s.
+  `step - window`, in kg·m/s. It is the momentum built up before the peak, not what a hit delivers;
+  for a limb that starts at rest it follows the peak speed closely, which R1's reading has to
+  consider.
 - `direction` is the unit vector from the shoulder to the tip's centre at `step`, in the world.
 - `helper_share` is the upward helper force in that step, at least 0, over the body's weight.
 - The three detection values are recorded and have no default here. P07 and P08 choose them.
 
 **Rejected:** a direction that is not of length 1; a negative helper share; strikes out of step
-order or closer than `min_gap` for one part; a relative speed below `min_speed`; a negative setting.
+order or closer than `min_gap` for one part, or slower than `min_speed`, where there are no
+attempts; with attempts, a strike without its index, outside its steps, on another part, or two for
+one attempt; a strike that does not extend; a negative setting.
 
 ### 6.6 Scene (`*.scene.ron`)
 
@@ -363,8 +409,8 @@ order or closer than `min_gap` for one part; a relative speed below `min_speed`;
 **Rejected:** a duration of 0; a shove or clip that starts at or after the end; a shove of 0 steps;
 a first clip that does not start at step 0, or clips out of order; the pose `Clip` without a clip;
 an absolute path, one with `..` or with `\`; negative friction, height, gain or limit; a cell size
-or ground size that is not positive, or a ground size that is not a whole number of cells; a negative
-`from`; with the body, a shove on a part it does not have.
+or ground size that is not positive, or a ground size that is not a whole number of cells; a
+negative `from`; with the body, a shove on a part it does not have.
 
 ### 6.7 Results (`docs/results/*.json`)
 
@@ -408,6 +454,20 @@ ONNX file, and Rust compares it when it loads the policy. Python never interpret
 **Rejected:** 0 steps per second or 0 solver iterations; an empty Rapier version. The validator does
 not require the values of G1: it describes what ran.
 
+### 6.9 Randomisation
+
+Formats hold concrete values only; no file has a range **(call)**.
+
+- The ranges (P09: friction, mass, motor strength, delay, shoves) belong to the configuration of the
+  task, and so does a list of bodies or scenes to choose from.
+- At the start of an episode the task turns base body, base scene, ranges and seed into one concrete
+  `Body` and one concrete `Scene`, with every shove of the episode in `shoves`, and validates both.
+  Nothing is written to disk for that. The simulation sees only the result, and a recording holds
+  it.
+- What has no key of its own, such as the control delay, goes into the header's `conditions`.
+- Changing the size of a body needs its clips retargeted again; `clip::check_with_body` refuses a
+  clip that no longer fits. The umbrella plans no such change.
+
 ## 7. The gate
 
 The build PR changes protected paths, as the umbrella says, so it waits for Jann. For P01 that
@@ -449,7 +509,9 @@ overrides "never change protected paths on this branch" in the skill, as it did 
 
 A rejection test takes the example, changes one thing and checks the path in the error. The angles
 of §5.3 have tests with known answers (one axis, two axes, a turned frame, `w < 0`, ±π) and a round
-trip. P02 compares them with Rapier itself; P01 has no Rapier.
+trip. One test compares `joint_angles`, its way back and the target velocity with Rapier itself:
+`rapier3d` `=0.36.1` is a **dev-dependency** of the crate for that, never a dependency **(call)**.
+The known answers alone come from the same formula as the code.
 
 The example episode is a few steps long and built in code; a test compares the file with that value,
 so it cannot get stale unnoticed. All examples are synthetic and say so where the format has text.
@@ -483,9 +545,9 @@ sessions").
 |---|---|
 | A format misses something a later phase needs | The entries of P02 to P12 were read against §6. Knowingly left out: the target and due time of a strike (P12, optional, adds them as a version 2) and how a second clip is laid over the first (P08). The change process covers the rest |
 | The angle measure is not what animators expect | It is documented as such; formats store rotations as quaternions, and angles only where motors use them |
-| An angle near ±π on one axis of a ball joint folds back (`asin`) | A property of Rapier's motors. The human's ball joints should stay well inside; P02 sets the limits |
+| A ball joint turned far from its rest pose is driven to a wrong pose | A property of Rapier's motors (§5.3). P02 chooses the rest pose and limits for it |
 | The page and the code of a format drift apart | A test compares the keys of the example with those the page names |
-| A protected crate slows wave 1 down | Accepted for formats that six sessions share |
+| A protected crate slows wave 1 down, for bugs in `angles.rs` and `ground.rs` too | Accepted: a silent change there would break sessions that build at the same time |
 | xtask now depends on a crate of the workspace, so a broken crate stops the gate from building | It would fail `clippy` and `test` as well; CI still turns red |
 
 ## 11. Review Focus
@@ -498,6 +560,8 @@ The inputs most likely to break this phase:
   (allowed) and the next larger `f32` (not); integers where floats are expected.
 - An unknown key inside a shape or another enum variant; a duplicate key; a cycle in joints or
   skeleton; two trees.
+- A cyclic clip whose closing rotation is `-q` instead of `q` (the same rotation); an attempt with
+  no extending step, or one that reaches past the end of the episode.
 - A quaternion of length 0; one with `w < 0`; three angles that cannot belong to one rotation.
 - An episode cut off at any byte; two episodes in one file; a header alone; a huge length prefix in
   a damaged file (it must not allocate that much).
