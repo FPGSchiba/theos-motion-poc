@@ -5,15 +5,10 @@ use motion_clips::ClipSampler;
 use motion_clips::rotation::{about_y, exp, log, quat, vec3};
 use motion_formats::angles::reachable_rotation;
 use motion_formats::clip::{Clip, check_with_body, validate};
-use motion_import::shape::{Play, ShapeError, cut, place};
+use motion_import::shape::{Play, ShapeError, place};
 
 use crate::rig::{Rig, Target, difference, standin};
 use crate::synth::{Gaps, INTERVALS, joint_index, num, retargeted, walk_target};
-
-fn raw(frames: usize) -> Clip {
-    let body = standin();
-    Rig::new(body.clone()).clip(&Target::moving(&body, frames))
-}
 
 fn track<'a>(clip: &'a Clip, part: &str) -> &'a [[f32; 4]] {
     &clip
@@ -22,73 +17,6 @@ fn track<'a>(clip: &'a Clip, part: &str) -> &'a [[f32; 4]] {
         .find(|t| t.joint == part)
         .expect("a track")
         .rotations
-}
-
-// AC: MP-03.5
-#[test]
-fn cutting_nothing_gives_the_whole_clip() {
-    let clip = raw(10);
-    assert_eq!(cut(&clip, None, None).expect("cuts"), clip);
-}
-
-// AC: MP-03.5
-#[test]
-fn a_cut_keeps_both_ends_of_the_range() {
-    let clip = raw(10);
-    let part = cut(&clip, Some(2), Some(5)).expect("cuts");
-    assert_eq!(part.frames(), 4);
-    assert_eq!(part.root.positions, clip.root.positions[2..=5]);
-    assert_eq!(part.root.rotations, clip.root.rotations[2..=5]);
-    for t in &clip.joints {
-        assert_eq!(track(&part, &t.joint), &t.rotations[2..=5], "{}", t.joint);
-    }
-    assert_eq!(
-        (&part.name, part.rate, &part.skeleton),
-        (&clip.name, clip.rate, &clip.skeleton)
-    );
-    let tail = cut(&clip, Some(7), None).expect("cuts");
-    assert_eq!(tail.root.positions, clip.root.positions[7..]);
-    let head = cut(&clip, None, Some(3)).expect("cuts");
-    assert_eq!(head.root.positions, clip.root.positions[..=3]);
-}
-
-// AC: MP-03.5
-#[test]
-fn a_cut_is_never_cyclic() {
-    let body = standin();
-    let mut clip = Rig::new(body.clone()).clip(&Target::at_rest(&body, 5));
-    clip.cyclic = true;
-    validate(&clip).expect("a clip that stands still closes");
-    let part = cut(&clip, Some(1), Some(3)).expect("cuts");
-    assert!(!part.cyclic);
-    assert_eq!(part.frames(), 3);
-}
-
-// AC: MP-03.5
-#[test]
-fn ranges_that_are_no_clip_are_refused() {
-    let clip = raw(10);
-    for (first, last) in [
-        (Some(0), Some(10)),
-        (Some(5), Some(3)),
-        (Some(4), Some(4)),
-        (Some(12), None),
-        (None, Some(0)),
-    ] {
-        let error = cut(&clip, first, last).expect_err("refused");
-        assert!(
-            matches!(error, ShapeError::Range { frames: 10, .. }),
-            "{first:?} {last:?}: {error}"
-        );
-    }
-}
-
-// AC: MP-03.5
-#[test]
-fn a_clip_that_is_not_valid_is_refused_by_cut() {
-    let mut clip = raw(10);
-    clip.rate = 0.0;
-    assert!(matches!(cut(&clip, None, None), Err(ShapeError::Format(_))));
 }
 
 fn walk(gaps: Gaps) -> Clip {
@@ -168,6 +96,37 @@ fn closing_spreads_the_gap_and_keeps_the_rest() {
     let (y0, yn) = (top(&clip, 0), top(&clip, INTERVALS));
     let mid = top(&placed, half);
     assert!((mid - (top(&clip, half) + (y0 - yn) * 0.5)).abs() < 1e-5);
+}
+
+// AC: MP-03.5
+#[test]
+fn the_roots_rotation_gap_is_spread_over_every_frame() {
+    let body = standin();
+    let mut target = walk_target(&body, Gaps::NONE);
+    for k in 0..=INTERVALS {
+        let s = num(k) / num(INTERVALS);
+        // The root drifts in heading and in tilt, 4 degrees in all.
+        target.rotations[k] = exp(DVec3::new(0.03 * s, 0.05 * s, 0.02 * s))
+            * exp(DVec3::X * (0.05 * libm::sin(std::f64::consts::TAU * s)));
+    }
+    let clip = retargeted(&target);
+    let placed = place(&clip, &body, &Play::Cycle).expect("closes");
+    let roots = |c: &Clip| -> Vec<DQuat> { c.root.rotations.iter().map(|q| quat(*q)).collect() };
+    let (before, after) = (roots(&clip), roots(&placed));
+    let drift = log(before[0] * before[INTERVALS].inverse());
+    assert!(
+        drift.x.abs() > 0.01 && drift.z.abs() > 0.01,
+        "the drift tilts: {drift:?}"
+    );
+    let turn = after[0] * before[0].inverse();
+    for k in 0..=INTERVALS {
+        let want = turn * exp(drift * (num(k) / num(INTERVALS))) * before[k];
+        assert!(
+            difference(after[k], want) < 1e-5,
+            "frame {k}: {:?} is not {want:?}",
+            after[k]
+        );
+    }
 }
 
 // AC: MP-03.5
@@ -302,7 +261,7 @@ fn a_cycle_that_goes_nowhere_has_no_way() {
 #[test]
 fn a_clip_that_does_not_fit_the_body_is_refused_by_place() {
     let body = standin();
-    let clip = raw(10); // a raw clip has no body
+    let clip = Rig::new(standin()).clip(&Target::moving(&body, 10)); // a raw clip has no body
     assert!(matches!(
         place(&clip, &body, &Play::Cycle),
         Err(ShapeError::Format(_))

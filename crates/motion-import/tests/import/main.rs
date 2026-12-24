@@ -3,6 +3,7 @@
 #![cfg(test)]
 
 mod bvh;
+mod cut;
 mod errors;
 mod map;
 mod play;

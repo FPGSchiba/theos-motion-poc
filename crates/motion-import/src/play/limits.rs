@@ -58,3 +58,97 @@ impl JointLimits {
             .fold(0.0, f64::max)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use glam::DVec3;
+    use motion_clips::rotation::exp;
+    use motion_formats::body::{Axis, JointAxis, Limits, Motor};
+
+    use super::*;
+
+    const MOTOR: Motor = Motor {
+        stiffness: 0.0,
+        damping: 0.0,
+        max_torque: 0.0,
+    };
+
+    fn axis(axis: Axis, min: f32, max: f32) -> JointAxis {
+        JointAxis {
+            axis,
+            limits: Limits { min, max },
+            motor: MOTOR,
+        }
+    }
+
+    fn joint(frame: Option<[f32; 4]>, axes: Vec<JointAxis>) -> JointLimits {
+        JointLimits::new(&Joint {
+            name: "limits".into(),
+            parent: "a".into(),
+            child: "b".into(),
+            anchor: [0.0; 3],
+            frame,
+            axes,
+        })
+    }
+
+    #[test]
+    fn nothing_is_beyond_inside_the_limits_and_at_a_limit() {
+        let limits = joint(None, vec![axis(Axis::Y, -1.0, 0.5)]);
+        assert_eq!(limits.beyond(exp(DVec3::Y * 0.2)), 0.0);
+        assert!(limits.beyond(exp(DVec3::Y * 0.5)) < 1e-12);
+        assert_eq!(limits.beyond(DQuat::IDENTITY), 0.0);
+    }
+
+    #[test]
+    fn the_excess_is_measured_from_the_nearer_end() {
+        let limits = joint(None, vec![axis(Axis::Y, -1.0, 0.5)]);
+        assert!((limits.beyond(exp(DVec3::Y * 0.8)) - 0.3).abs() < 1e-12);
+        assert!((limits.beyond(exp(DVec3::Y * -1.25)) - 0.25).abs() < 1e-12);
+        // The same rotation as -q gives the same excess.
+        assert!((limits.beyond(-exp(DVec3::Y * 0.8)) - 0.3).abs() < 1e-12);
+    }
+
+    #[test]
+    fn a_joint_with_several_axes_reports_the_worst_axis() {
+        let limits = joint(
+            None,
+            vec![
+                axis(Axis::X, -0.5, 0.5),
+                axis(Axis::Y, -0.5, 0.5),
+                axis(Axis::Z, -0.5, 0.5),
+            ],
+        );
+        let turn = exp(DVec3::new(0.7, 0.1, -0.9));
+        // Rapier's measure of one axis is 2·atan2(q_i, w) of the whole rotation.
+        let (about_x, about_z) = (
+            2.0 * libm::atan2(turn.x, turn.w),
+            2.0 * libm::atan2(turn.z, turn.w),
+        );
+        let want = (about_x - 0.5).max(-0.5 - about_z);
+        assert!(want > 0.0);
+        assert!(
+            (limits.beyond(turn) - want).abs() < 1e-12,
+            "{} {want}",
+            limits.beyond(turn)
+        );
+    }
+
+    #[test]
+    fn a_locked_axis_has_no_limit() {
+        let limits = joint(None, vec![axis(Axis::Y, -0.5, 0.5)]);
+        assert_eq!(limits.beyond(exp(DVec3::X * 2.0)), 0.0);
+    }
+
+    #[test]
+    fn the_axes_of_a_joint_with_a_frame_are_turned_by_it() {
+        // The frame turns the joint's Y axis onto the world's -X axis (a quarter turn about Z).
+        let frame = exp(DVec3::Z * std::f64::consts::FRAC_PI_2);
+        let limits = joint(
+            Some(motion_clips::rotation::array(frame)),
+            vec![axis(Axis::Y, -0.5, 0.5)],
+        );
+        assert!((limits.beyond(exp(DVec3::X * -0.8)) - 0.3).abs() < 1e-6);
+        assert!(limits.beyond(exp(DVec3::Y * 0.8)) < 1e-6);
+    }
+}
