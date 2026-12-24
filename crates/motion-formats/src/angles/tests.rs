@@ -251,3 +251,52 @@ fn an_angle_that_no_axis_uses_cannot_spoil_the_rotation() {
             .all(|p| p.is_nan())
     );
 }
+
+// AC: MP-03.2
+#[test]
+fn a_reachable_rotation_is_kept() {
+    let ball = joint(&[Axis::X, Axis::Y, Axis::Z], None);
+    let r = turn([0.6, 0.0, 0.8], 2.5);
+    assert_close(&reachable_rotation(r, &ball), &r, 1e-6);
+    // The same rotation with the other sign comes back with `w ≥ 0`.
+    assert_close(&reachable_rotation(r.map(|p| -p), &ball), &r, 1e-6);
+}
+
+// AC: MP-03.2
+#[test]
+fn a_reachable_rotation_drops_the_locked_axes_and_keeps_the_angles() {
+    let frame = turn([0.0, 0.6, 0.8], 0.9);
+    for frame in [None, Some(frame)] {
+        for axes in [&[Axis::Y][..], &[Axis::Z, Axis::X]] {
+            let j = joint(axes, frame);
+            let r = turn([0.48, 0.6, 0.64], 1.7);
+            let reached = reachable_rotation(r, &j);
+            let angles = joint_angles(r, &j);
+            assert_close(&joint_angles(reached, &j), &angles, 1e-5);
+            assert_close(&reached, &rotation_from_angles(&angles, &j), 1e-5);
+            assert_close(&reachable_rotation(reached, &j), &reached, 1e-6);
+        }
+    }
+}
+
+// AC: MP-03.2
+#[test]
+fn a_rotation_with_nothing_reachable_becomes_the_identity() {
+    let j = joint(&[Axis::Y], None);
+    assert_close(
+        &reachable_rotation([1.0, 0.0, 0.0, 0.0], &j),
+        &IDENTITY,
+        0.0,
+    );
+}
+
+// AC: MP-03.2
+#[test]
+fn a_rotation_that_is_not_finite_has_no_reachable_one() {
+    let j = joint(&[Axis::Y], None);
+    for bad in [f32::NAN, f32::INFINITY] {
+        // Also on a locked axis.
+        let got = reachable_rotation([bad, 0.0, 0.0, 1.0], &j);
+        assert!(got.iter().all(|p| p.is_nan()), "{got:?}");
+    }
+}
