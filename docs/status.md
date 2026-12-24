@@ -7,7 +7,7 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
 | Phase | Name | Wave | State | Spec PR | Build PR |
 |---|---|---|---|---|---|
 | P00 | Foundation and gate | 0 | done | #2 | #3 |
-| P01 | Contracts | 0 | spec-pr | #6 | |
+| P01 | Contracts | 0 | in-progress | #6 | |
 | P02 | Doll and world | 1 | todo | | |
 | P03 | Clip pipeline | 1 | todo | | |
 | P04 | Recorder and viewer | 1 | todo | | |
@@ -24,7 +24,7 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
 
 | Phase | Worktree | Branch | Owns | Uses |
 |---|---|---|---|---|
-| P01 (refinement) | `.worktrees/P01-contracts-spec` | `spec/P01-contracts` | `docs/specs/phases/P01-contracts.md`, `docs/decisions/0006-*` | – |
+| P01 (build) | `.worktrees/P01-contracts` | `phase/P01-contracts` | `crates/motion-formats/**`, `docs/contracts/**`, `docs/plans/P01-contracts.md`, `xtask/**`, `gate/**`, `docs/gate.md`, `.github/actions/**` | – |
 
 ## Result questions
 
