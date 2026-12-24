@@ -330,8 +330,8 @@ fn wrong_controls_step_nothing() {
     assert_eq!(step(&mut tried, &good), step(&mut untouched, &good));
 }
 
-// Rapier breaks only for a part of less than 1 kg, where force / mass overflows; the hand has 0.5 kg.
-// A heavier part gets an absurd but finite state, which is recorded as it is.
+// Rapier breaks only for a part of less than 1 kg, where force / mass overflows; the hand has
+// 0.5 kg. A heavier part gets an absurd but finite state, which is recorded as it is.
 #[test]
 fn a_broken_simulation_is_no_error() {
     let body = doll();

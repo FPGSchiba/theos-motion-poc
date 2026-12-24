@@ -14,6 +14,12 @@ pub(crate) const NO_HELPER: HelperWrench = HelperWrench {
     torque: [0.0; 3],
 };
 
+/// The target of an axis in the rest pose.
+const REST: Target = Target {
+    angle: 0.0,
+    velocity: 0.0,
+};
+
 /// Everything that acts on a body during one step, besides gravity and contacts.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Controls {
@@ -38,12 +44,8 @@ impl Controls {
     /// The controls that hold the rest pose: all targets 0, no helper and no pushes.
     #[must_use]
     pub fn rest(body: &Body) -> Self {
-        let rest = Target {
-            angle: 0.0,
-            velocity: 0.0,
-        };
         Self {
-            targets: vec![rest; body.axis_count()],
+            targets: vec![REST; body.axis_count()],
             helper: NO_HELPER,
             pushes: Vec::new(),
         }
@@ -52,12 +54,8 @@ impl Controls {
     /// Sets these controls back to [`Controls::rest`] for a body of `axes` motor axes, keeping
     /// the memory of the buffers.
     pub(crate) fn reset_to_rest(&mut self, axes: usize) {
-        let rest = Target {
-            angle: 0.0,
-            velocity: 0.0,
-        };
         self.targets.clear();
-        self.targets.resize(axes, rest);
+        self.targets.resize(axes, REST);
         self.helper = NO_HELPER;
         self.pushes.clear();
     }

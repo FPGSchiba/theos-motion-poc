@@ -105,7 +105,8 @@ pub fn measures(times: &[StepTime]) -> Vec<Measure> {
 /// The percentile by nearest rank: the smallest value with at least `share` of all values at or
 /// below it. `share` goes from 0 to 1. Sorts the values.
 ///
-/// A `share` below 0 gives the smallest value. A `share` above 1 gives the largest, and so does NaN.
+/// A `share` below 0 gives the smallest value. A `share` above 1 gives the largest, and so does
+/// NaN.
 ///
 /// NaN sorts last, whatever its sign, so it is not lost. `None` for no values.
 pub fn percentile(values: &mut [f64], share: f64) -> Option<f64> {

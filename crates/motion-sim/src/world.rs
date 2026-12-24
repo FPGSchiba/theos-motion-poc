@@ -32,8 +32,8 @@ impl World {
     /// Puts the body into the scene.
     ///
     /// With the pose `Rest` the start follows from the scene, and `start` must be `None`. With
-    /// `Clip` it holds the state of every part in body order, already placed in the scene: turned by
-    /// the yaw, moved so that the pelvis is above the position, and raised by `height` on bumpy
+    /// `Clip` it holds the state of every part in body order, already placed in the scene: turned
+    /// by the yaw, moved so that the pelvis is above the position, and raised by `height` on bumpy
     /// ground. That is the caller's job; the world moves nothing.
     ///
     /// Shoves and the helper of the scene are not applied, and a warning is logged for each of the

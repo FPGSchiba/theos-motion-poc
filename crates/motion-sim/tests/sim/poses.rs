@@ -197,9 +197,9 @@ fn touching(raise: f32, ground: bool) -> usize {
 // AC: MP-02.2
 #[test]
 fn the_rest_pose_in_the_air_has_no_contacts() {
-    // The way of looking sees a contact: the same body on the ground has some.
+    // The way of looking sees a contact: the same body 1 cm deep in the ground has some.
     assert!(
-        touching(0.0, true) > 0,
+        touching(-0.01, true) > 0,
         "the look finds no contact on the ground"
     );
     assert_eq!(

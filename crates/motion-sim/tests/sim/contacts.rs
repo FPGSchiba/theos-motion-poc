@@ -116,11 +116,13 @@ fn a_resting_ball_pushes_with_its_weight() {
 
 #[test]
 fn a_ground_inserted_after_the_ball_is_read_alike() {
-    let body = one_part(Shape::Ball { radius: RADIUS }, 0.8);
+    // The ball slides, so that the points on the two sides are apart after the step.
+    let body = one_part(Shape::Ball { radius: RADIUS }, 0.0);
     let mut world = settings::physics_world(&settings::standard()).expect("standard settings");
     let mut filter = PairFilter::default();
-    let doll = insert(&mut world, &mut filter, &body, &start(RADIUS, 0.0, 0.0));
-    let ground = ground::insert(&mut world, &FLAT).expect("a valid ground");
+    let doll = insert(&mut world, &mut filter, &body, &start(RADIUS, 0.0, 3.0));
+    let ground = Ground::Flat { friction: 0.0 };
+    let ground = ground::insert(&mut world, &ground).expect("a valid ground");
     support::run(&mut world, &filter, 120);
     let mut found = Vec::new();
     contacts::read(&world, doll.colliders(), ground, &mut found);
@@ -131,10 +133,11 @@ fn a_ground_inserted_after_the_ball_is_read_alike() {
         distance(contact.normal, [0.0, 1.0, 0.0]) <= 1e-3,
         "{contact:?}"
     );
-    assert!(
-        contact.point[1] <= 0.005,
-        "the point is below the ball: {contact:?}"
-    );
+    let [x, y, z] = support::states(&doll, &world)[0].position;
+    assert!(x > 5.0, "the ball slides, but is at {x} m");
+    let off = distance(contact.point, [x, y - RADIUS, z]);
+    assert!(off <= 0.005, "the point is {off} m from the lowest one");
+    assert_impulse(contact.impulse, MASS * WEIGHT_PER_STEP, 0.02);
 }
 
 #[test]
