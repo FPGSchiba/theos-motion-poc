@@ -4,7 +4,8 @@ The physics of the motion proof of concept (phase P02): a body file becomes a do
 world. The human body itself is the file `bodies/human.body.ron`, tested in `tests/sim/human.rs`.
 
 `World` is one body in one scene: `World::step` takes `Controls` (motor targets, helper, pushes) and
-fills a step of the episode contract. The body starts as the scene says.
+fills a step of the episode contract. The body starts as the scene says. `World::states` reads where
+the parts are now, for controls that depend on it, such as a spring on the pelvis.
 
 `doll::Doll` puts a body into a world and reads its parts back; `contacts` reads what the parts
 touch; `settings` makes the world and `ground` its ground.
@@ -26,7 +27,8 @@ for _ in 0..scene.steps {
 }
 ```
 
-`run::run_scene` is this loop for callers without needs of their own.
+`run::run_scene` is this loop for callers without needs of their own. Its controller gets the world
+and can call `World::states` before every step.
 
 ## What the world leaves to its caller
 

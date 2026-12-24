@@ -98,6 +98,15 @@ impl World {
         self.steps_done
     }
 
+    /// Writes the state of every part now into `out`, in body order; what was in `out` is dropped.
+    /// Before step 0 these are the states of [`World::start`], and after a step those it reported.
+    ///
+    /// With this, a controller can answer to where the body is. See [`Doll::states`] for a part
+    /// that went non-finite.
+    pub fn states(&self, out: &mut Vec<PartState>) {
+        self.doll.states(&self.physics, out);
+    }
+
     /// The largest joint gap now, in m. See [`Doll::max_joint_gap`].
     #[must_use]
     pub fn max_joint_gap(&self) -> f32 {
@@ -129,7 +138,7 @@ impl World {
 
     /// Writes the state after a step, and the controls that led to it, into `step`.
     fn record(&self, controls: &Controls, step: &mut Step) {
-        self.doll.states(&self.physics, &mut step.parts);
+        self.states(&mut step.parts);
         step.targets.clone_from(&controls.targets);
         step.helper = controls.helper;
         let parts = self.doll.colliders();

@@ -10,7 +10,7 @@ use motion_sim::world::empty_step;
 use motion_sim::{Controls, Push, World, settings};
 
 use crate::support::{
-    BUMPY, FLAT, clip_scene, floats, header, human, part_index, scene, state_floats, world,
+    BUMPY, FLAT, bits, clip_scene, floats, header, human, part_index, scene, state_floats, world,
 };
 
 const STEPS: u32 = 300;
@@ -92,10 +92,6 @@ fn run_human(scene: &Scene, steps: u32) -> Vec<Step> {
     record(world(&human(), scene), steps, |world, controls| {
         drive(world, scene, controls);
     })
-}
-
-fn bits(numbers: &[f32]) -> Vec<u32> {
-    numbers.iter().map(|n| n.to_bits()).collect()
 }
 
 /// Whether two steps are the same in every number, every float by its bits.

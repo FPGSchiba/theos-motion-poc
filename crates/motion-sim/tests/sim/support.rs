@@ -252,3 +252,8 @@ pub fn state_floats(states: &[PartState]) -> Vec<f32> {
     };
     states.iter().flat_map(of_state).collect()
 }
+
+/// The numbers by their bits, so that a comparison is exact: `==` takes 0 and -0 for equal.
+pub fn bits(numbers: &[f32]) -> Vec<u32> {
+    numbers.iter().map(|n| n.to_bits()).collect()
+}

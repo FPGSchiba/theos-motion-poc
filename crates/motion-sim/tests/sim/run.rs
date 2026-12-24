@@ -8,7 +8,7 @@ use motion_sim::bench::percentile;
 use motion_sim::run::run_scene;
 use motion_sim::{Controls, Push, SimError};
 
-use crate::support::{FLAT, doll, in_the_air, one_part, scene, world};
+use crate::support::{FLAT, doll, human, in_the_air, one_part, part_index, scene, world};
 
 const GO_ON: ControlFlow<()> = ControlFlow::Continue(());
 
@@ -126,6 +126,46 @@ fn the_controls_are_at_rest_before_every_call() {
     )
     .expect("a run");
     assert_eq!(calls, 3);
+}
+
+/// The height of the pelvis of the human after 3 s in its rest pose on flat ground, with a spring
+/// of `stiffness` in N/m that pulls the pelvis up to where it started.
+fn pelvis_height_with_spring(stiffness: f32) -> f32 {
+    let body = human();
+    let pelvis = part_index(&body, "pelvis");
+    let mut world = world(&body, &scene(FLAT));
+    let wanted = world.start()[pelvis].position[1];
+    let damping = stiffness / 10.0;
+    let mut parts = Vec::new();
+    let mut height = wanted;
+    run_scene(
+        &mut world,
+        180,
+        |world, controls| {
+            world.states(&mut parts);
+            let state = parts[pelvis];
+            let pull = stiffness * (wanted - state.position[1]) - damping * state.velocity[1];
+            controls.helper.force = [0.0, pull, 0.0];
+        },
+        |step| {
+            height = step.parts[pelvis].position[1];
+            GO_ON
+        },
+    )
+    .expect("a run");
+    height
+}
+
+#[test]
+fn a_controller_can_hold_the_pelvis_with_a_spring() {
+    let (held, fallen) = (
+        pelvis_height_with_spring(2000.0),
+        pelvis_height_with_spring(0.0),
+    );
+    assert!(
+        held > fallen + 0.2,
+        "the pelvis is at {held} m with the spring and at {fallen} m without"
+    );
 }
 
 #[test]

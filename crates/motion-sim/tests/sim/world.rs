@@ -14,8 +14,8 @@ use motion_sim::{Controls, Push, SimError, World, ground, settings};
 use rapier3d::prelude::Vector;
 
 use crate::support::{
-    BUMPY, FLAT, MASS, clip_scene, doll, header, human, in_the_air, insert, one_part, part_index,
-    refused, run, scene, states, world,
+    BUMPY, FLAT, MASS, bits, clip_scene, doll, header, human, in_the_air, insert, one_part,
+    part_index, refused, run, scene, state_floats, states, world,
 };
 
 const BALL: Shape = Shape::Ball { radius: 0.1 };
@@ -102,6 +102,29 @@ fn a_step_reports_what_happened() {
         assert_eq!(out.targets, controls.targets);
         assert_eq!(out.helper, controls.helper);
         assert_eq!(out.rewards, [0.0; 0]);
+    }
+}
+
+fn state_bits(states: &[PartState]) -> Vec<u32> {
+    bits(&state_floats(states))
+}
+
+#[test]
+fn the_states_are_those_of_the_start_and_then_of_the_last_step() {
+    let body = human();
+    let mut world = world(&body, &scene(BUMPY));
+    // Something old in the buffer, which must not stay.
+    let mut found = world.start()[..3].to_vec();
+    world.states(&mut found);
+    assert_eq!(found.len(), body.parts.len());
+    assert_eq!(state_bits(&found), state_bits(world.start()));
+    let controls = pushing(&body, &[push(1, [300.0, 0.0, 0.0])]);
+    for number in 0..60 {
+        let before = state_bits(&found);
+        let out = step(&mut world, &controls);
+        world.states(&mut found);
+        assert_eq!(state_bits(&found), state_bits(&out.parts), "step {number}");
+        assert_ne!(state_bits(&found), before, "step {number} moves the body");
     }
 }
 
