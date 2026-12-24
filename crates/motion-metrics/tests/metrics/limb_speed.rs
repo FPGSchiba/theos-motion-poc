@@ -4,14 +4,13 @@
 //! limb is then 3 kg times the arm's velocity plus 2 kg times the hand's. The back hand of
 //! `two_handed` weighs 4 kg and extends along -X.
 
-use motion_formats::body::Role;
 use motion_formats::conditions::{ConditionValue, Conditions};
 use motion_formats::episode::{EndReason, Header, Step};
 use motion_formats::results::Measure;
 use motion_formats::strike::Attempt;
 use motion_metrics::{Episode, Input, MetricsError, StrikeMode, Totals};
 
-use crate::support::{episode, episode_with, header, index, two_handed};
+use crate::support::{chest_strikes, episode, episode_with, header, index, two_handed};
 
 /// A change that gives the hand `(step, hand speed, arm speed)` along +X in those steps.
 fn punches(list: &[(u32, f32, f32)]) -> impl Fn(u32, &mut Step) {
@@ -306,19 +305,13 @@ fn bad_attempts_are_an_error_for_a_broken_episode_too() {
     ));
 }
 
-fn chest_strikes() -> Header {
-    let mut header = header();
-    header.body.parts[index("chest")].roles = Some(vec![Role::Chest, Role::Striker]);
-    header
-}
-
 // AC: MP-07.1
 #[test]
 fn a_striker_without_a_limb_is_an_error_unless_skipped() {
     let attempts = [attempt("hand", 0, 10)];
     for episode in [
-        episode_with(chest_strikes(), 60, EndReason::Finished, |_, _| {}),
-        broken(chest_strikes()),
+        episode_with(chest_strikes(header()), 60, EndReason::Finished, |_, _| {}),
+        broken(chest_strikes(header())),
     ] {
         for mode in [StrikeMode::Search, StrikeMode::Attempts(&attempts)] {
             let result = totals(&episode, mode);

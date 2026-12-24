@@ -231,6 +231,20 @@ fn episodes_with_equal_seeds_and_different_starts_are_two_runs() {
 
 // AC: MP-07.4
 #[test]
+fn episodes_with_equal_seeds_and_starts_but_other_reward_names_are_two_runs() {
+    let folder = Folder::new();
+    let scene = folder.scene("flat.scene.ron", &header().scene);
+    let mut renamed = header_of("flat", 1);
+    renamed.rewards = vec!["other".to_owned()];
+    folder.episode("a", &still(header_of("flat", 1)));
+    folder.episode("b", &still(renamed));
+    let measurement = measure(&folder, &[scene], false);
+    assert_eq!(value_of(&measurement, 0, "episodes"), Some(2.0));
+    assert_eq!(measurement.seeds, [1]);
+}
+
+// AC: MP-07.4
+#[test]
 fn an_episode_may_have_another_seed_and_helper_than_its_scene_file() {
     let folder = Folder::new();
     let scene = folder.scene("flat.scene.ron", &header().scene);

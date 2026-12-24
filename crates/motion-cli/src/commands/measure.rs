@@ -70,7 +70,8 @@ fn log(note: &Note) {
 }
 
 /// Fails now for what would fail after a long run: an existing `--out`, and a folder for it that
-/// is missing, unless the folder of the reports, which is created, holds it. The reports are checked when their names are known, before the first write.
+/// is missing, unless the folder of the reports, which is created, holds it. The reports are
+/// checked when their names are known, before the first write.
 fn refuse_existing(out: &Path, strikes: Option<&Path>) -> anyhow::Result<()> {
     if out.symlink_metadata().is_ok() {
         bail!("{} exists already: it is not overwritten", out.display());

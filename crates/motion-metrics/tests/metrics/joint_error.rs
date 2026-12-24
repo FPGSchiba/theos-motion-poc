@@ -116,6 +116,19 @@ fn an_arm_turned_in_place_moves_only_the_anchor_it_carries() {
     close(value(&measures, "joint_error"), expected);
 }
 
+// AC: MP-07.1, MP-07.3
+#[test]
+fn rotations_that_are_not_exactly_unit_are_normalised() {
+    // The records hold rotations that are only about 1 long: 1.005 about nothing is still no turn.
+    let episode = episode(10, |_, step| {
+        for part in &mut step.parts {
+            part.rotation = [0.0, 0.0, 0.0, 1.005];
+        }
+    });
+    let measures = compared(&episode, &constant(10, &rest()));
+    close(value(&measures, "joint_error"), 0.0);
+}
+
 /// The pose turned by `yaw` about the vertical through the pelvis.
 fn turned(pose: &[PartPose], yaw: f32) -> Vec<PartPose> {
     let pelvis = pose[index("pelvis")].position;

@@ -201,7 +201,6 @@ fn an_error_of_the_measurement_writes_nothing() {
     let missing = inputs.scene(&header("lost", 0));
     let out = outputs.path().join("measure.json");
     let reports = outputs.path().join("reports");
-    let before = [snapshot(inputs.path()), snapshot(outputs.path())];
     let args = [
         flat.as_path(),
         missing.as_path(),
@@ -213,8 +212,7 @@ fn an_error_of_the_measurement_writes_nothing() {
         &reports,
     ];
     let output = motion(&args);
-    // The new scene file is in `inputs`, so take its snapshot afterwards for the check.
-    let before = [snapshot(inputs.path()), before[1].clone()];
+    let before = [snapshot(inputs.path()), snapshot(outputs.path())];
     refused(&output, "`lost`", &[inputs.path(), outputs.path()], &before);
 }
 
