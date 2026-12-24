@@ -10,9 +10,9 @@
 //! and the rest of stderr is dropped, because it can quote the request.
 
 use std::ffi::OsStr;
-use std::io::Write;
 use std::path::Path;
 use std::process::{Command, Output, Stdio};
+use std::time::Duration;
 
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
@@ -20,10 +20,15 @@ use serde_json::Value;
 
 use super::{CheckState, Comment, LabelSpec, PrState, PullRequests, RepoAdmin, failed, gh_pr};
 use crate::git::Git;
+use crate::process::output_within;
 use crate::{Error, Result};
 
 /// The entries GitHub is asked for on each page of a list; its largest.
 const PAGE_SIZE: &str = "per_page=100";
+
+/// How long one run of `gh` may take. `gh` itself has no limit, and one that hangs would stop the
+/// watch without a word.
+const GH_TIME_LIMIT: Duration = Duration::from_secs(60);
 
 /// GitHub through the `gh` command line.
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -399,16 +404,28 @@ pub(super) fn run_program(
 }
 
 /// Runs `program` with `args` to the end and returns all it did, whether it succeeded or not.
-/// Only a program that cannot start or be waited for is an error. `stdin` is what it reads, if
-/// anything; `request` names the call in errors.
+/// Only a program that cannot start or be waited for, or that takes longer than [`GH_TIME_LIMIT`]
+/// and is stopped, is an error. `stdin` is what it reads, if anything; `request` names the call in
+/// errors.
 pub(super) fn run_output(
     program: &OsStr,
     args: &[String],
     request: &str,
     stdin: Option<&str>,
 ) -> Result<Output> {
+    run_output_within(program, args, request, stdin, GH_TIME_LIMIT)
+}
+
+/// [`run_output`] with another limit than [`GH_TIME_LIMIT`].
+pub(crate) fn run_output_within(
+    program: &OsStr,
+    args: &[String],
+    request: &str,
+    stdin: Option<&str>,
+    limit: Duration,
+) -> Result<Output> {
     tracing::debug!(request, "gh");
-    let mut child = Command::new(program)
+    let child = Command::new(program)
         .args(args)
         .stdin(if stdin.is_some() {
             Stdio::piped()
@@ -420,14 +437,9 @@ pub(super) fn run_output(
         .env("GH_PROMPT_DISABLED", "1")
         .spawn()
         .map_err(|source| failed(request, &format!("cannot start `gh` ({})", source.kind())))?;
-    if let (Some(text), Some(mut pipe)) = (stdin, child.stdin.take()) {
-        // A body is a few kilobytes, which the pipe takes whole. If `gh` stopped reading, its
-        // exit status says why; dropping the pipe ends the input.
-        let _ = pipe.write_all(text.as_bytes());
-    }
-    child
-        .wait_with_output()
-        .map_err(|source| failed(request, &format!("cannot run `gh` ({})", source.kind())))
+    output_within(child, stdin.map(str::to_owned), limit)
+        .map_err(|source| failed(request, &format!("cannot run `gh` ({})", source.kind())))?
+        .ok_or_else(|| failed(request, &format!("`gh` gave no answer within {limit:?}")))
 }
 
 /// The HTTP status in the stderr of a failed `gh api`, which ends in `(HTTP 404)` or the like.
@@ -566,6 +578,7 @@ fn pages<T: DeserializeOwned>(request: &str, json: &str) -> Result<Vec<T>> {
 mod tests {
     use super::*;
     use crate::Error;
+    use crate::process::testing;
 
     const REPO: &str = "owner/repo";
 
@@ -999,6 +1012,19 @@ mod tests {
             select_repo(None, None, || None),
             Err(Error::Missing { .. })
         ));
+    }
+
+    // AC: MP-00.8
+    #[test]
+    fn a_gh_that_hangs_is_a_github_error() -> std::io::Result<()> {
+        let (program, args) = testing::child(testing::HANGS)?;
+        let limit = Duration::from_millis(300);
+        let result = run_output_within(program.as_os_str(), &args, "gh pr view 7", None, limit);
+        let Err(Error::GitHub { message }) = &result else {
+            panic!("expected a GitHub error, got {result:?}");
+        };
+        assert_eq!(message, "gh pr view 7: `gh` gave no answer within 300ms");
+        Ok(())
     }
 
     #[test]

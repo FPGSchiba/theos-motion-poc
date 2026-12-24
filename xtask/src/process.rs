@@ -4,13 +4,18 @@
 //! run as [`CargoCommand`] values, which keeps their arguments testable without running them.
 //! The child gets an argument list, never a shell. [`run_cargo`] shows the child's output;
 //! [`capture_cargo`] reads it, and `cargo_output_showing_stderr` reads it while cargo's stderr
-//! stays visible.
+//! stays visible. `output_within` waits for a child that may hang.
 
 use std::ffi::{OsStr, OsString};
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output, Stdio};
+use std::process::{Child, Command, Output, Stdio};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
+use std::thread;
+use std::time::{Duration, Instant};
 
 use cargo_metadata::{Metadata, MetadataCommand};
+use wait_timeout::ChildExt;
 
 use crate::{Error, Result};
 
@@ -267,10 +272,182 @@ fn command(program: &OsStr, root: &Path, cmd: &CargoCommand) -> Command {
     command
 }
 
+/// The output of `child`, which has its stdout and stderr in pipes, when it ends within `limit`.
+/// Otherwise the child is stopped and the answer is `None`. `stdin` is written to its input, if
+/// that is a pipe, which is then closed.
+///
+/// The output is read while the child runs, so a large one cannot fill the pipe and stop it. The
+/// limit holds for the end of the output too: a descendant can keep the pipes open after the child
+/// has ended. Descendants are not stopped; the threads that read their output end with them.
+///
+/// # Errors
+///
+/// Fails when the child cannot be waited for or its output cannot be read.
+pub(crate) fn output_within(
+    mut child: Child,
+    stdin: Option<String>,
+    limit: Duration,
+) -> std::io::Result<Option<Output>> {
+    let started = Instant::now();
+    if let (Some(text), Some(mut pipe)) = (stdin, child.stdin.take()) {
+        // A child that stops reading says why with its exit status.
+        thread::spawn(move || pipe.write_all(text.as_bytes()));
+    }
+    let stdout = read_aside(child.stdout.take());
+    let stderr = read_aside(child.stderr.take());
+    let left = || limit.saturating_sub(started.elapsed());
+    let ended = (|| {
+        let Some(stdout) = received(&stdout, left())? else {
+            return Ok(None);
+        };
+        let Some(stderr) = received(&stderr, left())? else {
+            return Ok(None);
+        };
+        let status = child.wait_timeout(left())?;
+        Ok(status.map(|status| Output {
+            status,
+            stdout,
+            stderr,
+        }))
+    })();
+    if !matches!(ended, Ok(Some(_))) {
+        // Waiting after the kill leaves no zombie. A child that cannot be killed is not waited for.
+        if let Err(error) = child.kill().and_then(|()| child.wait()) {
+            tracing::debug!(%error, "the child could not be stopped");
+        }
+    }
+    ended
+}
+
+/// Reads `pipe` to its end on a thread of its own; the answer arrives at the receiver.
+fn read_aside(pipe: Option<impl Read + Send + 'static>) -> Receiver<std::io::Result<Vec<u8>>> {
+    let (sender, receiver) = mpsc::channel();
+    thread::spawn(move || {
+        let mut bytes = Vec::new();
+        let read = pipe.map_or(Ok(0), |mut pipe| pipe.read_to_end(&mut bytes));
+        // Nobody listens any more after the limit.
+        let _ = sender.send(read.map(|_| bytes));
+    });
+    receiver
+}
+
+/// What [`read_aside`] has read, or `None` when the pipe is still open after `limit`.
+fn received(
+    output: &Receiver<std::io::Result<Vec<u8>>>,
+    limit: Duration,
+) -> std::io::Result<Option<Vec<u8>>> {
+    match output.recv_timeout(limit) {
+        Ok(read) => read.map(Some),
+        Err(RecvTimeoutError::Timeout) => Ok(None),
+        Err(RecvTimeoutError::Disconnected) => {
+            Err(std::io::Error::other("the output was not read to its end"))
+        }
+    }
+}
+
+/// Slow, chatty and forking children for tests, on every OS: the test binary runs one of its own
+/// ignored tests as the child.
+#[cfg(test)]
+pub(crate) mod testing {
+    use std::io::{self, Write};
+    use std::path::PathBuf;
+    use std::process::{Command, Stdio};
+    use std::time::Duration;
+
+    /// How long a child hangs: much longer than the limits of the tests, and short enough that a
+    /// descendant that nobody stops is soon gone.
+    pub(crate) const HANG: Duration = Duration::from_secs(10);
+
+    /// How many `#` the child of [`WRITES_MUCH`] writes: more than any pipe holds.
+    pub(crate) const MUCH: usize = 5_000_000;
+
+    pub(crate) const HANGS: &str = "hangs";
+    pub(crate) const WRITES_MUCH: &str = "writes_much";
+    pub(crate) const LEAVES_A_DESCENDANT: &str = "leaves_a_descendant";
+
+    /// The program and the arguments that run the test `name` of this module as a child.
+    pub(crate) fn child(name: &str) -> io::Result<(PathBuf, Vec<String>)> {
+        let test = format!("process::testing::{name}");
+        let args = ["--ignored", "--exact", &test].map(str::to_owned);
+        Ok((std::env::current_exe()?, args.to_vec()))
+    }
+
+    #[test]
+    #[ignore = "a child process that other tests start"]
+    fn hangs() {
+        std::thread::sleep(HANG);
+    }
+
+    #[test]
+    #[ignore = "a child process that other tests start"]
+    fn writes_much() -> io::Result<()> {
+        io::stdout().write_all(&vec![b'#'; MUCH])
+    }
+
+    /// Ends at once; the descendant inherits stdout and stderr and keeps them open.
+    #[test]
+    #[ignore = "a child process that other tests start"]
+    fn leaves_a_descendant() -> io::Result<()> {
+        let (program, args) = child(HANGS)?;
+        Command::new(program)
+            .args(args)
+            .stdin(Stdio::null())
+            .spawn()
+            .map(drop)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::path::PathBuf;
+
+    /// Starts the child `name` of [`testing`] with its output in pipes.
+    fn start(name: &str) -> std::io::Result<Child> {
+        let (program, args) = testing::child(name)?;
+        Command::new(program)
+            .args(args)
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+    }
+
+    // AC: MP-00.8
+    #[test]
+    fn a_child_that_hangs_is_stopped_at_the_limit() -> std::io::Result<()> {
+        let started = Instant::now();
+        let output = output_within(start(testing::HANGS)?, None, Duration::from_millis(300))?;
+        assert!(output.is_none(), "{output:?}");
+        assert!(started.elapsed() < testing::HANG / 2);
+        Ok(())
+    }
+
+    // AC: MP-00.8
+    #[test]
+    fn a_descendant_that_keeps_the_output_open_does_not_block() -> std::io::Result<()> {
+        let started = Instant::now();
+        let child = start(testing::LEAVES_A_DESCENDANT)?;
+        let output = output_within(child, None, Duration::from_secs(2))?;
+        assert!(output.is_none(), "{output:?}");
+        assert!(started.elapsed() < testing::HANG / 2);
+        Ok(())
+    }
+
+    // AC: MP-00.8
+    #[test]
+    fn a_large_output_is_read_in_full_while_waiting() -> std::io::Result<()> {
+        let child = start(testing::WRITES_MUCH)?;
+        let output = output_within(child, None, Duration::from_secs(60))?;
+        let Some(output) = output else {
+            panic!("the output was not read in time");
+        };
+        assert!(output.status.success(), "{:?}", output.status);
+        // The test harness of the child writes a few lines of its own around it.
+        let runs = output.stdout.split(|byte| *byte != b'#');
+        assert_eq!(runs.map(<[u8]>::len).max(), Some(testing::MUCH));
+        Ok(())
+    }
 
     fn cmd(args: &[&str], env: &[(&str, &str)]) -> CargoCommand {
         CargoCommand {

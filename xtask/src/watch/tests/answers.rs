@@ -5,8 +5,10 @@ use std::path::Path;
 use serde_json::json;
 
 use super::*;
+use crate::github::gh_cli::run_output_within;
 use crate::github::gh_pr::{Reply, read_checks, read_pr_state};
 use crate::github::settings::Desired;
+use crate::process::testing;
 
 /// The bucket that [`watched`] reads as: the check is not on the pull request.
 const ABSENT: &str = "absent";
@@ -137,5 +139,36 @@ fn a_failed_os_check_is_named_by_workflow_and_job() -> TestResult {
     assert_eq!(lines.len(), 2, "{lines:?}");
     assert!(lines[0].starts_with("pr #7 · FAIL platforms / windows · "));
     assert!(lines[1].starts_with("pr #7 · FAIL platforms / macos · "));
+    Ok(())
+}
+
+/// The error of a real child in the place of `gh` that hangs and is stopped.
+fn hung() -> TestResult<Error> {
+    let (program, args) = testing::child(testing::HANGS)?;
+    let limit = Duration::from_millis(100);
+    match run_output_within(program.as_os_str(), &args, "gh pr view 7", None, limit) {
+        Err(error) => Ok(error),
+        Ok(output) => Err(format!("the child ended: {output:?}").into()),
+    }
+}
+
+// AC: MP-00.8
+#[test]
+fn a_poll_that_hangs_counts_as_a_failed_poll() -> TestResult {
+    let mut polls = Vec::new();
+    for _ in 0..ERRORS_BEFORE_REPORT {
+        polls.push(Poll::Fail(hung()?));
+    }
+    polls.push(ended(PrLifecycle::Merged));
+    let got = run(polls)?;
+    assert_eq!(got.outcome, Outcome::Ended);
+    assert_eq!(got.lines.len(), 2, "{:?}", got.lines);
+    assert!(
+        got.lines[0].starts_with("pr #7 · GITHUB ERROR · failed 5 times in a row: ")
+            && got.lines[0].contains("`gh` gave no answer within"),
+        "{:?}",
+        got.lines
+    );
+    assert!(got.lines[1].contains("MERGED"), "{:?}", got.lines);
     Ok(())
 }
