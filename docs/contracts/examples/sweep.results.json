@@ -1,0 +1,43 @@
+{
+  "format": "results",
+  "version": 1,
+  "question": "R1",
+  "command": "synthetic example for the tests of the contracts, not a measurement: sweep max_up_force",
+  "commit": "0123456789abcdef0123456789abcdef01234567",
+  "dirty": false,
+  "machine": {
+    "os": "windows",
+    "arch": "x86_64",
+    "cpu": "Synthetic CPU",
+    "cores": 8
+  },
+  "physics": {
+    "rapier": {
+      "rapier_version": "0.36.1",
+      "features": ["dim3", "f32", "std"],
+      "steps_per_second": 60,
+      "gravity": [0.0, -9.81, 0.0],
+      "joints": "Impulse",
+      "solver_iterations": 8,
+      "internal_pgs_iterations": 1,
+      "stabilization_iterations": 1,
+      "warmstart_joints": true,
+      "max_ccd_substeps": 1
+    }
+  },
+  "seeds": [1, 2, 3],
+  "values": [
+    {
+      "name": "fall_time",
+      "value": 1.25,
+      "unit": "s",
+      "conditions": {"max_up_force": 300, "scene": "bumps-1"}
+    },
+    {
+      "name": "fall_time",
+      "value": 2.5,
+      "unit": "s",
+      "conditions": {"max_up_force": 600, "scene": "bumps-1"}
+    }
+  ]
+}

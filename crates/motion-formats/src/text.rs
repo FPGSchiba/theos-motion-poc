@@ -48,6 +48,15 @@ pub fn load_json<T: Format + DeserializeOwned>(text: &str) -> Result<T, FormatEr
     json_read::<T>(text)
 }
 
+/// Reads a JSON value that is no file of its own: it has no `format` and `version` keys.
+///
+/// # Errors
+///
+/// `Parse` for anything the parser refuses, including unknown keys and text after the value.
+pub fn read_json<T: DeserializeOwned>(text: &str) -> Result<T, FormatError> {
+    json_read(strip_bom(text))
+}
+
 /// Writes a value as RON: indented, `Some` left out, a vector as `(x, y, z)`, ends with a newline.
 ///
 /// # Errors
