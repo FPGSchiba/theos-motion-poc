@@ -169,7 +169,7 @@ impl Totals {
 }
 
 /// The condition that names the part of a value.
-const PART: &str = "part";
+pub(crate) const PART: &str = "part";
 
 fn measure(value: Value, given: &BTreeMap<String, ConditionValue>) -> Measure {
     let mut map = given.clone();

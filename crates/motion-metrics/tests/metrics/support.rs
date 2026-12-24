@@ -2,11 +2,13 @@
 //! built step by step, so every answer is known.
 
 use std::f32::consts::PI;
+use std::fs;
+use std::path::{Path, PathBuf};
 
 use motion_formats::body::{self, Axis, Body, Joint, JointAxis, Limits, Motor, Part, Role, Shape};
 use motion_formats::conditions::Conditions;
 use motion_formats::episode::{
-    Contact, ContactOther, EndReason, Header, HelperWrench, PartState, Step, Target,
+    Contact, ContactOther, EndReason, EpisodeWriter, Header, HelperWrench, PartState, Step, Target,
 };
 use motion_formats::ground::Ground;
 use motion_formats::physics::{JointKind, PhysicsSettings};
@@ -246,4 +248,53 @@ pub fn measures(episode: &Episode) -> Vec<Measure> {
 /// The value called `name`, when it is written.
 pub fn value(measures: &[Measure], name: &str) -> Option<f64> {
     measures.iter().find(|m| m.name == name).map(|m| m.value)
+}
+
+/// The bytes of the file of `episode`.
+pub fn bytes(episode: &Episode) -> Vec<u8> {
+    let mut writer = EpisodeWriter::new(Vec::new(), episode.header()).expect("a valid header");
+    for step in episode.steps() {
+        writer.step(step).expect("a valid step");
+    }
+    writer
+        .finish(episode.end().reason)
+        .expect("a vector takes it")
+}
+
+/// A temporary folder with a space in its name, for scene and episode files.
+pub struct Folder {
+    /// Removes everything when it is dropped.
+    _root: tempfile::TempDir,
+    path: PathBuf,
+}
+
+impl Folder {
+    pub fn new() -> Self {
+        let root = tempfile::tempdir().expect("a temporary folder");
+        let path = root.path().join("a run");
+        fs::create_dir(&path).expect("a folder");
+        Self { _root: root, path }
+    }
+
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
+    /// Writes the file `name`, also one in a folder that is not there yet, and gives its path.
+    pub fn write(&self, name: &str, bytes: impl AsRef<[u8]>) -> PathBuf {
+        let path = self.path.join(name);
+        let parent = path.parent().expect("a file in the folder");
+        fs::create_dir_all(parent).expect("a folder");
+        fs::write(&path, bytes).expect("a file");
+        path
+    }
+
+    pub fn scene(&self, name: &str, scene: &Scene) -> PathBuf {
+        self.write(name, scene::save(scene).expect("a valid scene"))
+    }
+
+    /// Writes `episode` as `<name>.episode.msgpack`.
+    pub fn episode(&self, name: &str, episode: &Episode) {
+        self.write(&format!("{name}.episode.msgpack"), bytes(episode));
+    }
 }

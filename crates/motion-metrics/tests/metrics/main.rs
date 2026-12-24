@@ -8,6 +8,8 @@ mod fall;
 mod helper;
 mod joint_error;
 mod limb_speed;
+mod measure;
+mod measure_errors;
 mod sliding;
 mod strike_oracle;
 mod strikes;

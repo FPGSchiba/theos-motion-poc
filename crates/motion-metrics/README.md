@@ -7,3 +7,6 @@ speed of the limbs.
 An [`Episode`](src/episode.rs) holds one episode in memory. `broken` finds an episode that cannot
 be measured. Each metric is a module of its own that gives totals for one episode; the totals of
 all episodes of a point are added before a value is computed.
+
+[`measure`](src/measure.rs) does this for files: it reads a list of scenes and a folder of episodes,
+groups the episodes into points and gives the values of a results file.

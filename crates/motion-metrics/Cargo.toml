@@ -12,5 +12,8 @@ glam = { workspace = true, features = ["f64"] }
 motion-formats.workspace = true
 thiserror.workspace = true
 
+[dev-dependencies]
+tempfile.workspace = true
+
 [lints]
 workspace = true
