@@ -97,7 +97,7 @@ pub fn vec3(v: [f32; 3]) -> DVec3 {
     clippy::cast_possible_truncation,
     reason = "f32 is the precision of every file; this is the one place that narrows"
 )]
-fn narrow(x: f64) -> f32 {
+pub(crate) fn narrow(x: f64) -> f32 {
     x as f32
 }
 

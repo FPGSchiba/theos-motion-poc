@@ -219,6 +219,42 @@ fn from_at_the_end_or_past_it_is_an_error_for_a_one_shot_clip() {
     assert!(PlacedClip::first(sampler, &scene, STEP).is_ok());
 }
 
+/// A one-shot clip of `frames` frames at `rate`, for the end-of-clip tests.
+fn one_shot(rate: f32, frames: usize) -> Arc<ClipSampler> {
+    let body = standin();
+    let motion = Motion::still(rate, frames);
+    Arc::new(ClipSampler::new(&clip(&body, &motion), &body).expect("a fitting clip"))
+}
+
+// AC: MP-03.3
+#[test]
+fn from_at_the_end_is_refused_also_when_its_f32_rounds_down() {
+    // (rate, frames, written end): the f32 of the end is below the end of the clip in f64.
+    let cases = [
+        (30.0, 28, "0.9"),
+        (30.0, 22, "0.7"),
+        (120.0, 85, "0.7"),
+        (60.0, 85, "1.4"),
+        (30.0, 601, "20.0"),
+    ];
+    for (rate, frames, end) in cases {
+        let sampler = one_shot(rate, frames);
+        let scene = scene_with(
+            (0.0, 0.0),
+            0.0,
+            &format!("clips: [(file: \"w.clip.json\", start_step: 0, from: {end})],"),
+        );
+        let result = PlacedClip::first(Arc::clone(&sampler), &scene, STEP);
+        assert!(
+            matches!(result, Err(ClipError::StartsPastEnd { .. })),
+            "{rate} Hz, {frames} frames, from {end}: {result:?}"
+        );
+        let before = sampler.duration() - 1.0 / f64::from(rate);
+        let scene = scene_with((0.0, 0.0), 0.0, &one_clip(Some(before)));
+        assert!(PlacedClip::first(sampler, &scene, STEP).is_ok(), "{end}");
+    }
+}
+
 // AC: MP-03.3
 #[test]
 fn a_scene_without_clips_is_no_clip() {

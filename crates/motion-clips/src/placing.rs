@@ -8,8 +8,8 @@ use motion_formats::scene::Scene;
 
 use crate::error::ClipError;
 use crate::pose::{ExactPose, ExactRoot, Pose};
-use crate::rotation::about_y;
-use crate::sampler::ClipSampler;
+use crate::rotation::{about_y, narrow};
+use crate::sampler::{ClipSampler, END_TOLERANCE};
 
 /// The first clip of a scene, laid in the scene: turned by the start's `yaw`, moved so that the
 /// pelvis at `from` is above the start `position`, and played from `from` at its `start_step`.
@@ -47,7 +47,11 @@ impl PlacedClip {
         }
         let from = clip.from.map_or(0.0, f64::from);
         let duration = sampler.duration();
-        if !sampler.is_cyclic() && from >= duration {
+        // `from` is an `f32` in the scene: at the end as an `f32`, or within the sampler's
+        // tolerance of it, the clip has no pose to start from.
+        let at_end =
+            clip.from.is_some_and(|f| f >= narrow(duration)) || from >= duration - END_TOLERANCE;
+        if !sampler.is_cyclic() && at_end {
             return Err(ClipError::StartsPastEnd { from, duration });
         }
         let turn = about_y(f64::from(scene.start.yaw));

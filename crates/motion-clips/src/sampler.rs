@@ -11,7 +11,7 @@ use crate::pose::{ExactJoint, ExactPose, ExactRoot, Pose};
 use crate::rotation::{quat, vec3};
 
 /// How far past the end of a clip that is not cyclic a time still has the last frame, in s.
-const END_TOLERANCE: f64 = 1e-6;
+pub(crate) const END_TOLERANCE: f64 = 1e-6;
 
 /// One joint of the body: its frame and the curve of its track; no curve is the identity.
 #[derive(Debug, Clone)]
