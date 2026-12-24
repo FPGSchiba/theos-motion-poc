@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import gc
 import threading
+import time
 import weakref
 from collections.abc import Callable
 
@@ -137,3 +138,28 @@ def test_close_while_another_thread_steps() -> None:
     finally:
         stop.set()
     assert len(ends) == 1
+
+
+# AC: MP-05.3
+def test_the_gil_is_released_during_a_step() -> None:
+    """While one thread is inside a long step, the main thread keeps running Python."""
+    env = model.make(1, work=80_000_000)
+    env.reset(seed=SEED)
+    before, after = threading.Event(), threading.Event()
+
+    def long_step() -> None:
+        before.set()
+        try:
+            env.step(np.zeros((1, model.ACTION_SIZE), dtype=np.float32))
+        finally:
+            after.set()
+
+    worker = _Thread(long_step)
+    looks = 0
+    deadline = time.monotonic() + TIMEOUT
+    while not after.is_set() and time.monotonic() < deadline:
+        time.sleep(0.01)
+        if before.is_set() and not after.is_set():
+            looks += 1
+    worker.join()
+    assert looks >= 3

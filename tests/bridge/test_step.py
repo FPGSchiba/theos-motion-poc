@@ -110,6 +110,18 @@ def test_the_physics_settings_come_through_as_json() -> None:
 
 
 # AC: MP-05.1
+def test_rewards_are_summed_in_float64() -> None:
+    """The reward is the float64 sum of the float32 terms, which a float32 sum would not give."""
+    env = model.make(1)
+    env.reset(seed=1)
+    _, rewards, _, _, infos = env.step(np.array([[0.01, -0.99]], dtype=np.float32))
+    terms = infos["reward_terms"][0]
+    assert terms.dtype == np.float32
+    assert rewards[0] == sum(float(term) for term in terms)
+    assert float(np.sum(terms, dtype=np.float32)) != rewards[0]
+
+
+# AC: MP-05.1
 def test_arrays_of_earlier_steps_never_change() -> None:
     """What a step returned stays as it was, and no two arrays share memory."""
     env = model.make(4, terminate_after=[1, 2, 3, None])

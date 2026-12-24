@@ -5,11 +5,13 @@ from __future__ import annotations
 import json
 import math
 import os
+import types
 from pathlib import Path
 
 import bench
 import motion_bridge_standin
 import pytest
+from motion_bridge import BridgeVectorEnv
 from motion_bridge_standin import _native
 
 
@@ -81,3 +83,22 @@ def test_the_default_batch_uses_every_processor_it_may() -> None:
     env.close()
     assert threads >= 1
     assert cpus == 1 or threads > 1
+
+
+# AC: MP-05.3
+def test_the_speed_is_environment_steps_over_seconds(monkeypatch: pytest.MonkeyPatch) -> None:
+    """4 environments, 5 steps in 2 s (clock 10.0 then 12.0) are 10 steps per second."""
+    clock = iter([10.0, 12.0])
+    monkeypatch.setattr(bench, "time", types.SimpleNamespace(perf_counter=lambda: next(clock)))
+    configs: list[str] = []
+    make = motion_bridge_standin.make
+
+    def recording_make(
+        task: str, num_envs: int, config: str = "{}", threads: int | None = None
+    ) -> BridgeVectorEnv:
+        configs.append(config)
+        return make(task, num_envs, config, threads)
+
+    monkeypatch.setattr(motion_bridge_standin, "make", recording_make)
+    assert bench.steps_per_second(4, 5, 1) == (1, 10.0)
+    assert [json.loads(config) for config in configs] == [{"work": bench.WORK}]
