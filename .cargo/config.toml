@@ -1,2 +1,9 @@
 [alias]
 xtask = "run --locked --package xtask --target-dir target/xtask-bin --"
+
+# For the crates with a Python extension (PyO3). Without these, every cargo command on the workspace
+# looks for a `python3` on the path and fails when it is older than 3.14, and a Rust-only command
+# would link against it. uv builds the real extension with its own Python.
+[env]
+PYO3_NO_PYTHON = "1"
+PYO3_BUILD_EXTENSION_MODULE = "1"

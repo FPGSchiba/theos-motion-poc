@@ -60,8 +60,9 @@ jobs:
           checks: test
       - run: cargo xtask gate --only test
 
-  # Needs no Rust toolchain, so it takes the cached xtask. uv is installed only when the change
-  # touches Python; the check always runs and says itself when it is not needed.
+  # The Rust toolchain, a build cache and uv are set up only when the change touches code: the tests
+  # build the Rust extensions that Python loads. The check always runs, with the cached xtask, and
+  # says itself when it is not needed.
   python:
     name: python
     runs-on: ubuntu-latest
@@ -74,14 +75,9 @@ jobs:
       - uses: ./.github/actions/xtask
       - id: needs
         run: target/xtask-bin/debug/xtask --root . needs python
-      - id: uv
-        if: steps.needs.outputs.needed == 'true'
-        run: |
-          version="$(target/xtask-bin/debug/xtask --root . tools --print-pin uv)"
-          echo "version=${version}" >> "$GITHUB_OUTPUT"
       - if: steps.needs.outputs.needed == 'true'
-        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        uses: ./.github/actions/setup
         with:
-          version: ${{ steps.uv.outputs.version }}
-          enable-cache: false
+          cache-key: python
+          checks: python
       - run: target/xtask-bin/debug/xtask --root . gate --only python
