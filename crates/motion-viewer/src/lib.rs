@@ -2,4 +2,5 @@
 //!
 //! [`picture`] holds the maths: plain values of what is to be seen, without any viewer.
 
+pub mod error;
 pub mod picture;

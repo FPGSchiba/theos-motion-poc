@@ -6,6 +6,8 @@ use std::ops::RangeInclusive;
 use motion_formats::error::FormatError;
 use motion_formats::ground::{Ground, HeightGrid, heights};
 
+use super::narrow;
+
 /// How near a tile must be to a point to be added, in m; a tile exactly this far is not.
 const REACH: f64 = 2.0;
 /// How far `2 / cell` may be above a whole number and still round down.
@@ -93,14 +95,6 @@ impl Layout {
 )]
 fn clamp_to_i32(v: f64, lo: i32, hi: i32) -> i32 {
     v.clamp(f64::from(lo), f64::from(hi)) as i32
-}
-
-#[expect(
-    clippy::cast_possible_truncation,
-    reason = "a normal's component and a height are within f32"
-)]
-fn narrow(v: f64) -> f32 {
-    v as f32
 }
 
 /// The slope along one axis from the neighbours, one-sided where one is missing.

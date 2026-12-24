@@ -9,6 +9,7 @@ license.workspace = true
 
 [dependencies]
 motion-formats.workspace = true
+thiserror.workspace = true
 
 [dev-dependencies]
 rapier3d.workspace = true

@@ -4,6 +4,8 @@ use std::f32::consts::FRAC_1_SQRT_2;
 
 use motion_formats::body::Axis;
 
+use super::narrow;
+
 /// Where a thing is: a position in m and a unit rotation as `[x, y, z, w]`.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Pose {
@@ -36,14 +38,6 @@ impl Pose {
             rotation: unit,
         })
     }
-}
-
-#[expect(
-    clippy::cast_possible_truncation,
-    reason = "a component of a unit quaternion is within ±1"
-)]
-fn narrow(v: f64) -> f32 {
-    v as f32
 }
 
 /// How the shape of a capsule is placed below the pose of its part.
