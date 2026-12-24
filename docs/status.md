@@ -13,7 +13,7 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
 | P04 | Recorder and viewer | 1 | todo | | |
 | P05 | Training bridge | 1 | todo | | |
 | P06 | PPO trainer | 1 | todo | | |
-| P07 | Metrics | 1 | todo | | |
+| P07 | Metrics | 1 | spec-pr | | |
 | P08 | Driven doll | 2 | todo | | |
 | P09 | Standing task | 2 | todo | | |
 | P10 | Imitation | 3 | todo | | |
@@ -24,6 +24,7 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
 
 | Phase | Worktree | Branch | Owns | Uses |
 |---|---|---|---|---|
+| P07 (refinement) | `.worktrees/P07-metrics-spec` | `spec/P07-metrics` | `docs/specs/phases/P07-metrics.md`, `docs/decisions/0012-metric-definitions.md` | contracts `episode`, `strikes`, `scene`, `clip`, `body`, `results`; `crates/motion-formats` |
 
 ## Result questions
 
