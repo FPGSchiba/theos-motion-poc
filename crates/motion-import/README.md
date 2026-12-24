@@ -18,4 +18,6 @@ Turns motion files into clips of the P01 format (phase P03).
 - A row of the table has the hash of the BVH, not of the zip it came from. To get a new zip from an
   address that did not change, change `sha256` in the list and delete the stored BVH.
 
-All test files are synthetic and written inline.
+All test files are synthetic and written inline. `tests/real.rs` is the exception: it derives the joint
+map again from the real ACCAD files and measures the heading of the punch. It is ignored and run by
+hand, with `ACCAD_MALE2` set to the folder of the files.
