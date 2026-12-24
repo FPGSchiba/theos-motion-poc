@@ -21,6 +21,12 @@ pub(crate) fn conjugate(q: [f32; 4]) -> [f32; 4] {
     [-q[0], -q[1], -q[2], q[3]]
 }
 
+/// The vector `v` turned by the unit quaternion `q`.
+pub(crate) fn rotate(q: [f32; 4], v: [f32; 3]) -> [f32; 3] {
+    let turned = multiply(multiply(q, [v[0], v[1], v[2], 0.0]), conjugate(q));
+    [turned[0], turned[1], turned[2]]
+}
+
 /// `q` scaled to length 1; the identity for a quaternion of length 0; four NaN for one that has a
 /// part that is not finite, so that a failed simulation stays visible.
 pub(crate) fn normalise(q: [f32; 4]) -> [f32; 4] {
@@ -86,6 +92,15 @@ mod tests {
         assert!(
             (yx[0] - 0.5).abs() < 1e-6 && (yx[1] - 0.5).abs() < 1e-6 && (yx[2] - 0.5).abs() < 1e-6
         );
+    }
+
+    #[test]
+    fn rotate_turns_a_vector_counter_clockwise() {
+        let quarter_z = normalise([0.0, 0.0, 1.0, 1.0]);
+        let turned = rotate(quarter_z, [2.0, 0.0, 3.0]);
+        for (got, want) in turned.iter().zip([0.0, 2.0, 3.0]) {
+            assert!((got - want).abs() < 1e-6, "{turned:?}");
+        }
     }
 
     #[test]

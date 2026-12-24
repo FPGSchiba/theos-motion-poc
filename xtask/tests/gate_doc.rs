@@ -9,7 +9,7 @@ use std::error::Error;
 use common::read;
 use xtask::checks::cargo_cmds::Packages;
 use xtask::markdown::{self, Table};
-use xtask::scope::{PythonNeed, RunScope, Scope, test_packages};
+use xtask::scope::{Scope, test_packages};
 use xtask::verdict::{Check, GATE_ORDER, PR_ONLY};
 use xtask::watch::lines::GITHUB_ERROR;
 use xtask::watch::state::STATE_WORDS;
@@ -92,22 +92,12 @@ fn change_row(start: &str) -> TestResult<(Vec<String>, String)> {
     Ok((globs.split(", ").map(str::to_owned).collect(), runs))
 }
 
-/// The checks of the gate that a run leaves out.
-fn left_out(scope: Scope, python: PythonNeed) -> Vec<Check> {
-    let run = RunScope { scope, python };
-    GATE_ORDER
-        .into_iter()
-        .filter(|check| !run.runs(*check))
-        .collect()
-}
-
-// AC: MP-00.2, MP-00.7
+// AC: MP-00.2
 #[test]
 fn the_not_needed_table_lists_the_paths_of_the_code_paths_file() -> TestResult {
     for (start, key) in [
         ("Only non-code paths", "non_code"),
         ("Those and gate documents", "gate_docs"),
-        ("No Python path", "python"),
     ] {
         let (globs, _) = change_row(start)?;
         assert_eq!(globs, toml_list("gate/code-paths.toml", &[], key)?, "{key}");
@@ -128,13 +118,9 @@ fn the_not_needed_table_names_the_checks_that_run() -> TestResult {
             .filter_map(Check::from_name)
             .map(Check::name)
             .collect();
-        let run = RunScope {
-            scope,
-            python: PythonNeed::Needed,
-        };
         let expected: BTreeSet<&str> = GATE_ORDER
             .into_iter()
-            .filter(|check| run.runs(*check))
+            .filter(|check| scope.runs(*check))
             .map(Check::name)
             .collect();
         assert_eq!(documented, expected, "{start}");
@@ -144,14 +130,11 @@ fn the_not_needed_table_names_the_checks_that_run() -> TestResult {
 
 // AC: MP-00.2, MP-00.7
 #[test]
-fn any_other_change_runs_every_check_but_python_without_python_paths() -> TestResult {
-    let every = || Scope::Every { note: None };
+fn any_other_change_runs_every_check() -> TestResult {
     let (_, runs) = change_cells("Anything else")?;
     assert_eq!(runs, "every check");
-    assert_eq!(left_out(every(), PythonNeed::Needed), []);
-    let (_, runs) = change_cells("No Python path")?;
-    assert!(runs.contains("without python"), "{runs}");
-    assert_eq!(left_out(every(), PythonNeed::NotNeeded), [Check::Python]);
+    let every = Scope::Every { note: None };
+    assert!(GATE_ORDER.into_iter().all(|check| every.runs(check)));
     Ok(())
 }
 

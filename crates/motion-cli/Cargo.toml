@@ -1,0 +1,20 @@
+[package]
+name = "motion-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+repository.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "motion"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+clap.workspace = true
+tracing-subscriber.workspace = true
+
+[lints]
+workspace = true

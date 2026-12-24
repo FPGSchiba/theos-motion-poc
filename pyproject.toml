@@ -16,8 +16,7 @@ dev = [
 
 [tool.ruff]
 line-length = 100
-# No notebooks: ruff reads them by default, but a pull request that changes only a notebook does not
-# run the `python` check (`python` in gate/code-paths.toml), and the check for reasons skips them.
+# No notebooks: ruff reads them by default, but the check for reasons skips them.
 extend-exclude = ["reference", "xtask/tests/fixtures", "*.ipynb"]
 
 [tool.ruff.format]

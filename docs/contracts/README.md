@@ -64,6 +64,10 @@ uses these two and no version of its own; [`body.md`](body.md) has the formulas.
   with one axis it is the plain hinge angle.
 - **A rotation the joint cannot reach** is first replaced by one it can: the parts on locked axes
   become 0 and the rest is scaled back to length 1; if nothing is left, it is the identity.
+  `angles::reachable_rotation` gives that rotation.
+- **Where the parts are:** `motion_formats::kinematics::part_poses` gives the position and rotation of
+  every part from the pelvis and the joint rotations. Every phase uses it and no version of its own
+  ([decision 0008](../decisions/0008-one-sampler-and-no-pose-past-the-end.md)).
 - **Range:** a ball joint's motors work well while its total rotation from the rest pose stays well
   below 180°, so a rest pose sits near the middle of each ball joint's range.
 - **Limits** are measured by Rapier as `2·atan2(q_i, w)`. Both measures agree for one axis and

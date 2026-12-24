@@ -115,7 +115,7 @@ phase changes protected paths, so its PR waits for Jann.
   title that is not a Conventional Commit ending with `(PNN)`, `(gate)` or `(docs)`; `commit-msg`
   fails when any commit of the PR is not a Conventional Commit.
 - MP-00.7 `python` runs `ruff format --check`, `ruff check` and `pytest` through `uv`, and reports
-  "not needed" when the PR changes no Python and no Python project file.
+  "not needed" when the PR changes no code.
 - MP-00.8 `cargo xtask pr-watch <n>` reports `GREEN`, `FAIL`, `BEHIND`, `CONFLICT`,
   `WAITING FOR JANN` or `MERGED` for a pull request.
 - MP-00.9 `data/` is ignored by git, and `cargo xtask data-licences` fails when a file in `data/`

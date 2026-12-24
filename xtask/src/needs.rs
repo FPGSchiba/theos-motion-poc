@@ -1,20 +1,20 @@
 //! `cargo xtask needs <check>,…`: whether a run needs any of some checks.
 //!
 //! CI asks before it installs what a job's checks need, so a pull request that changes no code does
-//! not pay for them. The answer is the one `gate` gives: the scope of the run ([`RunScope::runs`]).
+//! not pay for them. The answer is the one `gate` gives: the scope of the run ([`Scope::runs`]).
 
 use std::io::Write;
 use std::path::Path;
 
 use crate::ci::CiEvent;
 use crate::github_output::{OUTPUT_FILE, append_output, not_set};
-use crate::scope::{self, RunScope};
+use crate::scope::{self, Scope};
 use crate::verdict::Check;
 use crate::{Error, Result};
 
 /// Whether any of `checks` runs under `scope`.
 #[must_use]
-pub fn needed_under(scope: &RunScope, checks: &[Check]) -> bool {
+pub fn needed_under(scope: &Scope, checks: &[Check]) -> bool {
     checks.iter().any(|&check| scope.runs(check))
 }
 
@@ -237,19 +237,13 @@ mod tests {
 
     // AC: MP-00.7
     #[test]
-    fn python_is_needed_only_when_python_changed() -> TestResult {
-        let (dir, base, _) = docs_branch()?;
+    fn python_is_needed_for_a_change_of_code_and_not_for_docs() -> TestResult {
+        let (dir, base, docs_only) = docs_branch()?;
         let path = dir.path();
+        let event = pull_request("opened", &base, &docs_only);
+        assert_eq!(answer(path, Some(&event), &[Check::Python])?, "false\n");
         write(path, "crates/a/src/lib.rs", "// a\n")?;
         let head = commit(path, "feat: a")?;
-        let event = pull_request("opened", &base, &head);
-        assert_eq!(answer(path, Some(&event), &[Check::Python])?, "false\n");
-        assert_eq!(
-            answer(path, Some(&event), &[Check::Python, Check::Test])?,
-            "true\n"
-        );
-        write(path, "uv.lock", "version = 1\n")?;
-        let head = commit(path, "build: lock")?;
         let event = pull_request("opened", &base, &head);
         assert_eq!(answer(path, Some(&event), &[Check::Python])?, "true\n");
         Ok(())

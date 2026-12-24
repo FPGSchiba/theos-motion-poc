@@ -19,8 +19,35 @@ use crate::quaternion::{IDENTITY, conjugate, multiply, normalise, upper_half};
 /// of the joint is NaN.
 #[must_use]
 pub fn joint_angles(rotation: [f32; 4], joint: &Joint) -> Vec<f32> {
-    if !rotation.iter().all(|p| p.is_finite()) {
+    let Some(reachable) = reachable_in_frame(rotation, joint) else {
         return vec![f32::NAN; joint.axes.len()];
+    };
+    joint
+        .axes
+        .iter()
+        .map(|axis| 2.0 * reachable[axis.axis.index()].clamp(-1.0, 1.0).asin())
+        .collect()
+}
+
+/// The nearest rotation `r` that the joint can take: what turns about a locked axis is dropped and
+/// the rest scaled back to length 1, or the identity when nothing is left. It is the rule
+/// [`joint_angles`] applies, so both rotations have the same angles. Limits are not applied.
+///
+/// The result has `w ≥ 0`. When any part of `rotation` is NaN or infinite, it is four NaN.
+#[must_use]
+pub fn reachable_rotation(rotation: [f32; 4], joint: &Joint) -> [f32; 4] {
+    let Some(q) = reachable_in_frame(rotation, joint) else {
+        return [f32::NAN; 4];
+    };
+    let frame = frame_of(joint);
+    upper_half(normalise(multiply(frame, multiply(q, conjugate(frame)))))
+}
+
+/// The nearest rotation the joint can take, seen from its frame and with `w ≥ 0`; `None` when
+/// `rotation` is not finite.
+fn reachable_in_frame(rotation: [f32; 4], joint: &Joint) -> Option<[f32; 4]> {
+    if !rotation.iter().all(|p| p.is_finite()) {
+        return None;
     }
     let frame = frame_of(joint);
     let q = upper_half(normalise(multiply(
@@ -31,12 +58,7 @@ pub fn joint_angles(rotation: [f32; 4], joint: &Joint) -> Vec<f32> {
     for axis in &joint.axes {
         reachable[axis.axis.index()] = q[axis.axis.index()];
     }
-    let reachable = upper_half(normalise(reachable));
-    joint
-        .axes
-        .iter()
-        .map(|axis| 2.0 * reachable[axis.axis.index()].clamp(-1.0, 1.0).asin())
-        .collect()
+    Some(upper_half(normalise(reachable)))
 }
 
 /// The rotation `r` of a joint that has the given angles about its axes. A missing angle counts
