@@ -88,12 +88,12 @@ before P03 is merged.
 
 ### 4.2 The command
 
-`crates/motion-cli`, the binary `motion`, is shared with P02, P03 and P04; P02 puts its shape to
-Jann for all four phases. As proposed: `clap`, one module `src/commands/<name>.rs` and one enum line
-per command, and one shared helper for the command line, commit, `dirty` and machine of a results
-file. The first build session creates it as a small PR of its own, by default P02. P07 adds
-`src/commands/measure.rs`. If P07's build is first, it follows the same agreement: it messages the
-others and creates the skeleton if nobody has claimed it.
+`crates/motion-cli`, the binary `motion`, is shared with P02, P03 and P04. Jann chose its shape in
+the brainstorming of P02: `clap`, one module `src/commands/<name>.rs` and one enum line per command,
+and one shared helper for the command line, commit, `dirty` and machine of a results file. The first
+build session creates it as a small PR of its own, by default P02. P07 adds
+`src/commands/measure.rs`. If P07's build is first, it messages the others and creates the skeleton
+if nobody has claimed it.
 
 ## 5. Definitions
 
@@ -299,14 +299,17 @@ the contracts has no feet. Clip tests use a synthetic clip; no motion data is ne
 **Contracts used:** `episode`, `strikes`, `scene`, `clip`, `body`, `results`, as written.
 **Contract changes needed:** none.
 
-**Agreements with other sessions** (each still subject to Jann's choice in that phase):
+**Agreements with other sessions** (that with P02 is decided by Jann; the others are subject to the
+specs of those phases):
 
 - P02, P03, P04: the shape of `crates/motion-cli` and who creates it (§4.2).
 - P03: owns the clip sampler, forward kinematics as a module of `motion-formats`, and the placing of
   a clip in a scene. Past the end of a clip that is not cyclic, the sampler gives no pose.
 - P04: its recorder interface passes `&Step` and the end, and can feed several recorders. Collecting
   an `Episode` is one of them; the adapter lives with the caller.
-- P02: its loop hands out each `&Step`, which is what P08 needs for simulating in `motion measure`.
+- P02: the caller owns the loop, `step(&controls, &mut episode::Step)`, and a helper in
+  `crates/motion-sim` runs a scene to its end with a callback. P08 builds simulating in
+  `motion measure` on it.
 
 ## 10. Risks
 
@@ -317,7 +320,7 @@ the contracts has no feet. Clip tests use a synthetic clip; no motion data is ne
 | The three strike settings are judgement | They are recorded in every report, and R1 and R4 use attempts |
 | A foot that only skitters has no footstep, so its sliding is not seen | `footsteps` is reported; a walk with few of them is suspect |
 | A foot touches in brief flickers and the count of footsteps is wrong | Gaps of up to 2 steps are bridged |
-| P02 records contact points at another moment of the step than its end | The error is about one step of the foot's motion; P02 is told, and `episode.md` leaves it open |
+| The solver picks another point of the sole from step to step, so the difference of two `contact.point` values is not sliding | §5.5 follows one point of the rigid foot from step `n − 1` to `n` and never compares contact points. P02 records the point at the part's pose at the end of the step |
 
 ## 11. Review Focus
 
