@@ -90,6 +90,26 @@ def test_spaces_and_attributes_follow_the_layout() -> None:
 
 
 # AC: MP-05.1
+def test_the_physics_settings_come_through_as_json() -> None:
+    """With `"physics": true` the stand-in reports fixed synthetic settings, key by key."""
+    env = model.make(2, physics=True)
+    assert env.physics_json is not None
+    assert json.loads(env.physics_json) == {
+        "rapier_version": "0.0.0-synthetic",
+        "features": ["dim3", "f32", "std"],
+        "steps_per_second": 60,
+        "gravity": [0.0, -9.5, 0.0],
+        "joints": "Impulse",
+        "solver_iterations": 8,
+        "internal_pgs_iterations": 1,
+        "stabilization_iterations": 2,
+        "warmstart_joints": True,
+        "max_ccd_substeps": 3,
+    }
+    assert model.make(2, physics=False).physics_json is None
+
+
+# AC: MP-05.1
 def test_arrays_of_earlier_steps_never_change() -> None:
     """What a step returned stays as it was, and no two arrays share memory."""
     env = model.make(4, terminate_after=[1, 2, 3, None])

@@ -27,7 +27,9 @@ pub enum ScaleError {
 /// `low * (1 - t) + high * t` with `t = (x + 1) / 2`, so -1 and 1 give exactly `low` and `high`.
 ///
 /// A NaN stays NaN; the caller checks for it. Both slices must have the length of the layout's
-/// action vector.
+/// action vector. The layout must be valid, as
+/// [`layout::load`](motion_formats::layout::load) checks: a component without a `low` or `high`
+/// is left unwritten.
 ///
 /// # Errors
 /// [`ScaleError`] when `output` or `action` does not have the length of the action vector.

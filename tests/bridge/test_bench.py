@@ -58,3 +58,14 @@ def test_a_value_that_is_not_finite_is_refused(tmp_path: Path) -> None:
         _native.write_bench(str(out), ["bench.py"], str(Path.cwd()), 0, 4, [(1, math.inf)])
     assert not out.exists()
     assert list(tmp_path.iterdir()) == []
+
+
+# AC: MP-05.3
+@pytest.mark.parametrize("option", ["--steps", "--num-envs", "--max-threads"])
+@pytest.mark.parametrize("value", ["0", "-5"])
+def test_a_count_below_one_is_refused(tmp_path: Path, option: str, value: str) -> None:
+    """`--steps`, `--num-envs` and `--max-threads` take whole numbers from 1; no file is written."""
+    out = tmp_path / "bench.json"
+    with pytest.raises(SystemExit):
+        bench.main(["--out", str(out), f"{option}={value}"])
+    assert list(tmp_path.iterdir()) == []

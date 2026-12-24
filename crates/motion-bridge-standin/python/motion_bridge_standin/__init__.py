@@ -20,6 +20,8 @@ def make(
     - `terminate_after`, `truncate_after`: the steps until an episode ends that way; a number for
       all environments, or a list with a number or `null` for each. Both at once is a termination.
     - `work`: iterations of work per step.
+    - `physics`: `true` makes the environments report fixed synthetic physics settings
+      (`physics_json`); `false`, the default, none.
     - `faults`: a list of `{"env", "step", "kind", "reset"}`. `kind` is `error`, `panic`,
       `nan_observation` or `nan_reward`; step 0 is the reset; `reset` counts the resets since the
       environment was built, from 1, and absent means every one.

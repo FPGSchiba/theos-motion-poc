@@ -15,6 +15,8 @@ pub(crate) struct Config {
     truncate_after: Option<PerEnvironment>,
     /// The iterations of work per step.
     pub(crate) work: u64,
+    /// Whether the environments report (synthetic) physics settings.
+    physics: bool,
     /// The faults of all environments.
     faults: Vec<Fault>,
 }
@@ -65,6 +67,7 @@ pub(crate) struct Plan {
     pub(crate) terminate_after: Option<u64>,
     pub(crate) truncate_after: Option<u64>,
     pub(crate) work: u64,
+    pub(crate) physics: bool,
     faults: Vec<Fault>,
 }
 
@@ -89,6 +92,7 @@ impl Config {
             terminate_after: steps(self.terminate_after.as_ref(), "terminate_after", index)?,
             truncate_after: steps(self.truncate_after.as_ref(), "truncate_after", index)?,
             work: self.work,
+            physics: self.physics,
             faults: self
                 .faults
                 .iter()

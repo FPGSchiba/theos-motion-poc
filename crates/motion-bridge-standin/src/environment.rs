@@ -5,7 +5,7 @@ use std::panic::resume_unwind;
 
 use motion_env::{EnvError, Environment, Factory, Outcome};
 use motion_formats::layout::{Action, Layout, Observation, Unit};
-use motion_formats::physics::PhysicsSettings;
+use motion_formats::physics::{JointKind, PhysicsSettings};
 use motion_formats::{FormatName, FormatVersion};
 
 use crate::config::{Config, FaultKind, Plan};
@@ -67,11 +67,28 @@ fn layout() -> Layout {
     }
 }
 
+/// Fixed settings that say they are synthetic: no Rapier world ran.
+fn synthetic_physics() -> PhysicsSettings {
+    PhysicsSettings {
+        rapier_version: "0.0.0-synthetic".to_owned(),
+        features: names(&["dim3", "f32", "std"]),
+        steps_per_second: 60,
+        gravity: [0.0, -9.5, 0.0],
+        joints: JointKind::Impulse,
+        solver_iterations: 8,
+        internal_pgs_iterations: 1,
+        stabilization_iterations: 2,
+        warmstart_joints: true,
+        max_ccd_substeps: 3,
+    }
+}
+
 /// An environment whose every number follows from the seed, the step and the action.
 struct Standin {
     plan: Plan,
     layout: Layout,
     reward_terms: Vec<String>,
+    physics: Option<PhysicsSettings>,
     /// The resets since it was built.
     resets: u64,
     seed: u64,
@@ -81,6 +98,7 @@ struct Standin {
 impl Standin {
     fn new(plan: Plan) -> Self {
         Self {
+            physics: plan.physics.then(synthetic_physics),
             plan,
             layout: layout(),
             reward_terms: names(&["alive", "effort"]),
@@ -154,7 +172,7 @@ impl Environment for Standin {
     }
 
     fn physics(&self) -> Option<&PhysicsSettings> {
-        None
+        self.physics.as_ref()
     }
 
     fn reset(&mut self, seed: u64, observation: &mut [f32]) -> Result<(), EnvError> {

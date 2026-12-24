@@ -38,15 +38,21 @@ pub type Factory = Box<dyn Fn(usize) -> Result<Box<dyn Environment>, EnvError> +
 ///   of randomness, no clock, no thread-local or global state. The environment makes its own
 ///   generator from the seed.
 /// - It is moved between threads, but only one thread uses it at a time.
-/// - `action` is in the units of the layout, already clipped and scaled. It may hold a NaN, which
-///   [`scale_action`](crate::scale_action) passes on: the caller checks for it. The content of
-///   `observation` and `rewards` before a call has no meaning; the environment writes every
-///   element.
+/// - `action` is finite, clipped and in the units of the layout: the batch refuses a non-finite
+///   action before anything steps. The content of `observation` and `rewards` before a call has no
+///   meaning; the environment writes every element.
+/// - Every number written is finite, also in the step that ends the episode and after `reset`. A
+///   simulation state that is not finite ends the episode as [`Outcome::Terminated`], with finite
+///   numbers, and is not an error.
+/// - An `Err`, a panic or a non-finite number fails the whole batch until the next `reset`, which
+///   builds every environment anew.
 /// - [`layout`](Self::layout), [`reward_terms`](Self::reward_terms) and
 ///   [`physics`](Self::physics) never change, and are equal for every environment of a factory.
 /// - The environment decides when an episode ends. [`Outcome::Terminated`] is an end inside the
 ///   task, such as a fall; [`Outcome::Truncated`] is an end from outside, such as the time limit.
 ///   If both hold, it is `Terminated`.
+///
+/// The tests of every task call [`conformance::check`](crate::conformance::check).
 pub trait Environment: Send {
     /// What the environment reads and writes, term by term.
     fn layout(&self) -> &Layout;

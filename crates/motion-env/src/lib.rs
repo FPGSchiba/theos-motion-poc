@@ -1,7 +1,9 @@
-//! The environments the training bridge steps: Rapier worlds behind one interface.
+//! The environments the training bridge steps, and the batch that steps them. The crate does not
+//! know Rapier or Python.
 //!
-//! [`Environment`] is the interface, [`episode_seed`] gives every episode its seed and
-//! [`scale_action`] turns a policy's output into the units of a layout.
+//! [`Environment`] is the interface of one environment, [`Batch`] steps many of them in parallel,
+//! [`episode_seed`] gives every episode its seed, [`scale_action`] turns a policy's output into the
+//! units of a layout and [`conformance`] checks that an environment keeps its promises.
 
 mod action;
 mod batch;

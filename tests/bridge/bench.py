@@ -57,13 +57,30 @@ def steps_per_second(num_envs: int, steps: int, threads: int) -> tuple[int, floa
         env.close()
 
 
+def whole_number_from_one(text: str) -> int:
+    """Return `text` as a whole number from 1; an argparse `type=` function."""
+    try:
+        number = int(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"expected a whole number from 1, got {text!r}") from None
+    if number < 1:
+        raise argparse.ArgumentTypeError(f"expected a whole number from 1, got {number}")
+    return number
+
+
 def parse(argv: list[str] | None) -> argparse.Namespace:
     """Read the command line."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--out", type=Path, required=True, help="the results file to write")
-    parser.add_argument("--num-envs", type=int, default=1024, help="environments in the batch")
-    parser.add_argument("--steps", type=int, default=200, help="timed steps of the batch")
-    parser.add_argument("--max-threads", type=int, default=None, help="default: all of them")
+    parser.add_argument(
+        "--num-envs", type=whole_number_from_one, default=1024, help="environments in the batch"
+    )
+    parser.add_argument(
+        "--steps", type=whole_number_from_one, default=200, help="timed steps of the batch"
+    )
+    parser.add_argument(
+        "--max-threads", type=whole_number_from_one, default=None, help="default: all of them"
+    )
     return parser.parse_args(argv)
 
 

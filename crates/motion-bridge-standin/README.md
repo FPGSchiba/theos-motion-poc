@@ -5,7 +5,10 @@ module (`motion_bridge_standin`) so both load side by side. Depends on `motion-b
 outside tests. It simulates nothing: every number follows from the seed, the step and the action,
 and its config makes episodes end, environments fail and steps take time (`work`).
 
-A new task for the bridge is one line in `TASKS` of `src/lib.rs`, with its factory.
+`TASKS` in `src/lib.rs` lists the tasks of this test module only. A shipped task is one line in
+`crates/motion-bridge/src/tasks.rs`, and the crate of the task becomes a dependency of
+`motion-bridge`. Its config has the key `physics` (default `false`): `true` reports fixed synthetic
+physics settings.
 
 `write_bench` writes the results file of the bench (`motion-provenance` for where it came from,
 `motion-formats` to validate and write it). The bench itself is `tests/bridge/bench.py`:
