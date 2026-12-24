@@ -68,6 +68,16 @@ fn the_same_pose_has_no_error_and_no_drift() {
 
 // AC: MP-07.1, MP-07.3
 #[test]
+fn the_compared_time_follows_a_step_rate_other_than_60() {
+    let mut header = header();
+    header.physics.steps_per_second = 120;
+    let episode = episode_with(header, 120, EndReason::Finished, |_, _| {});
+    let measures = compared(&episode, &constant(120, &rest()));
+    close(value(&measures, "compared_time"), 1.0);
+}
+
+// AC: MP-07.1, MP-07.3
+#[test]
 fn units_of_the_comparison() {
     let measures = compared(&episode(10, |_, _| {}), &constant(10, &rest()));
     let unit = |name: &str| {

@@ -24,6 +24,17 @@ fn an_upward_force_of_half_the_weight_is_50_percent() {
 
 // AC: MP-07.1, MP-07.3
 #[test]
+fn the_weight_is_that_of_the_whole_gravity_vector() {
+    // |(6, -8, 0)| is 10 as well: the walker still weighs 500 N, so 250 N up is 50 %.
+    let mut header = header();
+    header.physics.gravity = [6.0, -8.0, 0.0];
+    let episode = episode_with(header, 20, EndReason::Finished, pushing([0.0, 250.0, 0.0]));
+    let share = share(&episode).expect("written");
+    assert!((share - 50.0).abs() < 1e-6, "{share}");
+}
+
+// AC: MP-07.1, MP-07.3
+#[test]
 fn a_downward_force_counts_as_0_in_the_mean() {
     let episode = episode(20, |n, step| {
         step.helper.force = [0.0, if n < 10 { 250.0 } else { -400.0 }, 0.0];

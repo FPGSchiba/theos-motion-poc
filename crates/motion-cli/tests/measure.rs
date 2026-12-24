@@ -7,6 +7,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
+use motion_formats::conditions::ConditionValue;
 use motion_formats::results::{self, Physics, Results};
 use motion_formats::strike;
 
@@ -107,6 +108,23 @@ fn a_run_over_two_scenes_writes_a_valid_results_file() {
         "{}",
         results.command
     );
+    // The commit and the state of the folder the binary ran in; the episodes are of another commit.
+    let here = motion_provenance::commit(Path::new(env!("CARGO_MANIFEST_DIR")))
+        .expect("the crate lies in a git checkout");
+    assert_eq!(results.commit, here.hash);
+    assert_eq!(results.dirty, here.dirty);
+    assert!(results.values.len() >= 2, "values are written");
+    let episode_commit = ConditionValue::Text(header("flat", 0).commit);
+    assert_ne!(results.commit, header("flat", 0).commit);
+    for measure in &results.values {
+        let conditions = measure.conditions.as_ref().expect("conditions");
+        assert_eq!(
+            conditions.get("episode_commit"),
+            Some(&episode_commit),
+            "{}",
+            measure.name
+        );
+    }
     // A path with a space is quoted.
     let quoted = format!("\"{}\"", inputs.path().display());
     assert!(results.command.contains(&quoted), "{}", results.command);
@@ -201,6 +219,7 @@ fn an_error_of_the_measurement_writes_nothing() {
     let missing = inputs.scene(&header("lost", 0));
     let out = outputs.path().join("measure.json");
     let reports = outputs.path().join("reports");
+    let before = [snapshot(inputs.path()), snapshot(outputs.path())];
     let args = [
         flat.as_path(),
         missing.as_path(),
@@ -212,7 +231,6 @@ fn an_error_of_the_measurement_writes_nothing() {
         &reports,
     ];
     let output = motion(&args);
-    let before = [snapshot(inputs.path()), snapshot(outputs.path())];
     refused(&output, "`lost`", &[inputs.path(), outputs.path()], &before);
 }
 

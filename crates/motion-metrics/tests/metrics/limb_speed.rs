@@ -93,6 +93,25 @@ fn the_peak_and_spread_are_those_of_the_speeds_over_all_episodes() {
 
 // AC: MP-07.1, MP-07.3
 #[test]
+fn the_peak_is_relative_to_the_pelvis() {
+    // The pelvis moves at 2 m/s along +X in every step, the limb with it; the hand reaches 7 m/s
+    // in step 20: relative to the pelvis that is 5 m/s.
+    let (pelvis, hand, arm) = (index("pelvis"), index("hand"), index("arm"));
+    let episode = episode(60, move |n, step| {
+        for part in [pelvis, hand, arm] {
+            step.parts[part].velocity = [2.0, 0.0, 0.0];
+        }
+        if n == 20 {
+            step.parts[hand].velocity = [7.0, 0.0, 0.0];
+        }
+    });
+    let measures = searched(&episode);
+    assert_eq!(of(&measures, "strikes", "hand"), Some(1.0));
+    near(of(&measures, "peak_limb_speed", "hand"), 5.0);
+}
+
+// AC: MP-07.1, MP-07.3
+#[test]
 fn the_order_of_the_episodes_does_not_matter() {
     let first = totals(&episode(60, punches(&[(20, 4.0, 0.0)])), StrikeMode::Search).expect("ok");
     let second = totals(&episode(60, punches(&[(20, 6.0, 1.0)])), StrikeMode::Search).expect("ok");

@@ -5,7 +5,9 @@ use motion_formats::episode::{ContactOther, EndReason, Header, Step};
 use motion_formats::ground::{self, Ground};
 use motion_metrics::{BrokenAt, FallRule, Measured, MetricsError};
 
-use crate::support::{episode, episode_with, fall_in_step, ground_contact, header, index};
+use crate::support::{
+    episode, episode_with, fall_in_step, ground_contact, header, index, measures, value,
+};
 
 fn rule(header: &Header) -> FallRule {
     FallRule::new(&header.body, &header.scene.ground).expect("the ground is valid")
@@ -231,6 +233,22 @@ fn the_measured_time_is_steps_over_steps_per_second() {
     assert!((measured.seconds() - 1.5).abs() < 1e-9);
     assert_eq!(measured.header().physics.steps_per_second, 60);
     assert_eq!(measured.fall(), None);
+}
+
+// AC: MP-07.1
+#[test]
+fn the_measured_time_follows_a_step_rate_other_than_60() {
+    let mut header = header();
+    header.physics.steps_per_second = 120;
+    let episode = episode_with(header, 120, EndReason::Finished, |_, _| {});
+    let measured = Measured::of(&episode).expect("not broken");
+    assert!(
+        (measured.seconds() - 1.0).abs() < 1e-9,
+        "{}",
+        measured.seconds()
+    );
+    let seconds = value(&measures(&episode), "measured_time").expect("written");
+    assert!((seconds - 1.0).abs() < 1e-9, "{seconds}");
 }
 
 // AC: MP-07.1
