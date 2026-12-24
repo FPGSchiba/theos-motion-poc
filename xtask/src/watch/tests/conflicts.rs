@@ -1,6 +1,7 @@
 //! A pull request that conflicts with `main`: which files the watch names, and when.
 
 use super::*;
+use crate::git::fetch_limit::{SHORT, add_silent_origin};
 
 // AC: MP-00.8
 #[test]
@@ -62,5 +63,35 @@ fn a_git_failure_names_the_step_and_status_only() -> TestResult {
         got.lines
     );
     assert!(got.lines.iter().all(|l| !l.contains("secret")));
+    Ok(())
+}
+
+// AC: MP-00.8
+#[test]
+fn a_fetch_that_hangs_does_not_hide_the_conflict() -> TestResult {
+    let dir = init_repo()?;
+    commit(dir.path(), "chore: initial")?;
+    add_silent_origin(dir.path())?;
+    let mut finder = GitConflicts {
+        git: Git::new(dir.path()).with_fetch_limit(SHORT),
+    };
+    let github = FakeGitHub::new().with_polls(vec![conflicting(), ended(PrLifecycle::Closed)]);
+    let options = Options {
+        pr: 7,
+        interval: POLL,
+    };
+    let mut out = Vec::new();
+    watch(
+        &github,
+        &mut finder,
+        &mut CountingSleeper(Vec::new()),
+        &options,
+        &BTreeSet::new(),
+        &mut out,
+    )?;
+    let text = String::from_utf8(out)?;
+    let line =
+        "pr #7 · CONFLICT with main in (files not available: git fetch failed, no status) · ";
+    assert!(text.starts_with(line), "{text}");
     Ok(())
 }

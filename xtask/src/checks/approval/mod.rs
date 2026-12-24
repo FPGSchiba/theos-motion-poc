@@ -183,6 +183,7 @@ mod tests {
 
     use super::decide::{BOT, marker};
     use super::*;
+    use crate::git::fetch_limit::{SHORT, add_silent_origin};
     use crate::git::testing::{TestResult, commit, git, init_repo};
     use crate::github::Comment;
     use crate::github::fake::{Call, FakeGitHub};
@@ -656,6 +657,27 @@ mod tests {
             &gh,
         );
         assert!(matches!(result, Err(Error::Command { .. })), "{result:?}");
+        assert_eq!(gh.calls(), []);
+        Ok(())
+    }
+
+    // AC: MP-00.4
+    #[test]
+    fn a_fetch_of_the_head_that_hangs_is_an_error() -> TestResult {
+        let (dir, base) = main_repo()?;
+        add_silent_origin(dir.path())?;
+        let gh = FakeGitHub::new();
+        let result = check(
+            &Git::new(dir.path()).with_fetch_limit(SHORT),
+            &rules()?,
+            &labels()?,
+            &event("opened", None, &base, &"a".repeat(40)),
+            &gh,
+        );
+        assert!(
+            matches!(&result, Err(Error::Command { status: None, .. })),
+            "{result:?}"
+        );
         assert_eq!(gh.calls(), []);
         Ok(())
     }

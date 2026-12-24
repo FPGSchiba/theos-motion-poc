@@ -4,25 +4,45 @@
 //! with an argument list, never a shell, and returns what git wrote to stdout. A call that does
 //! not start or does not exit 0 is an [`Error::Command`] with git's stderr. Revisions given by
 //! callers may come from flags or event payloads, so one that starts with `-` is refused rather
-//! than read by git as an option.
+//! than read by git as an option. A fetch, the only call that needs a network, has a time limit.
 
 use std::ffi::OsStr;
 use std::path::PathBuf;
-use std::process::{Command, Output};
+use std::process::{Command, Output, Stdio};
+use std::time::Duration;
 
+use crate::process::output_within;
 use crate::{Error, Result};
+
+/// How long one fetch may take. It is longer than the limit of a `gh` call, because a first fetch in
+/// CI can bring many commits, and well under the 15 minutes of the job `approval`.
+const FETCH_LIMIT: Duration = Duration::from_secs(120);
 
 /// A git repository, reached with `git -C <root>`.
 #[derive(Clone, Debug)]
 pub struct Git {
     root: PathBuf,
+    /// How long a call to a remote may take.
+    fetch_limit: Duration,
 }
 
 impl Git {
     /// The repository whose work tree is at `root`.
     #[must_use]
     pub fn new(root: impl Into<PathBuf>) -> Self {
-        Self { root: root.into() }
+        Self {
+            root: root.into(),
+            fetch_limit: FETCH_LIMIT,
+        }
+    }
+
+    /// The same repository with another limit than [`FETCH_LIMIT`].
+    #[cfg(test)]
+    pub(crate) fn with_fetch_limit(self, fetch_limit: Duration) -> Self {
+        Self {
+            fetch_limit,
+            ..self
+        }
     }
 
     /// The object id `rev` names (`git rev-parse --verify`).
@@ -172,22 +192,21 @@ impl Git {
     ///
     /// # Errors
     ///
-    /// Fails when there is no `origin` or it has no such pull request.
+    /// Fails when there is no `origin`, it has no such pull request or it does not answer in time.
     pub fn fetch_pull_head(&self, number: u64) -> Result<()> {
         let refspec = format!("refs/pull/{number}/head");
-        self.run(&["fetch", "--no-tags", "origin", refspec.as_str()])?;
-        Ok(())
+        self.fetch(&refspec)
     }
 
     /// Fetches branch `name` from `origin` (`git fetch --no-tags origin <name>`).
     ///
     /// # Errors
     ///
-    /// Fails when `name` starts with `-`, there is no `origin` or it has no such branch.
+    /// Fails when `name` starts with `-`, there is no `origin`, it has no such branch or it does not
+    /// answer in time.
     pub fn fetch_branch(&self, name: &str) -> Result<()> {
         refuse_option(name)?;
-        self.run(&["fetch", "--no-tags", "origin", name])?;
-        Ok(())
+        self.fetch(name)
     }
 
     /// The files a merge of `head` into `base` would conflict in, in the order git reports them
@@ -284,6 +303,34 @@ impl Git {
         Ok(split_nul(&self.run(&["ls-files", "-z"])?))
     }
 
+    /// Fetches `refspec` from `origin` within the limit. git must not ask for a password: it asks on
+    /// the terminal, where nobody may be, and a git that is stopped there leaves the echo off.
+    fn fetch(&self, refspec: &str) -> Result<()> {
+        let args = ["fetch", "--no-tags", "origin", refspec];
+        let failed = |why: String| Error::Command {
+            program: "git".to_owned(),
+            args: arg_strings(&args),
+            status: None,
+            stderr: why,
+        };
+        let limit = self.fetch_limit;
+        let output = self
+            .command(&args)
+            .env("GIT_TERMINAL_PROMPT", "0")
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .and_then(|child| output_within(child, None, limit))
+            .map_err(|source| failed(source.to_string()))?
+            .ok_or_else(|| {
+                failed(format!(
+                    "it gave no answer within {limit:?} and was stopped"
+                ))
+            })?;
+        Self::stdout_of(&args, &output).map(drop)
+    }
+
     /// Runs git and returns its stdout, or the failure as an [`Error::Command`].
     fn run<S: AsRef<OsStr>>(&self, args: &[S]) -> Result<String> {
         let output = self.output(args)?;
@@ -306,12 +353,7 @@ impl Git {
     /// Runs git and returns its output whatever the exit status; only a git that cannot start
     /// is an error.
     fn output<S: AsRef<OsStr>>(&self, args: &[S]) -> Result<Output> {
-        tracing::debug!(root = %self.root.display(), args = ?arg_strings(args), "git");
-        Command::new("git")
-            .arg("-C")
-            .arg(&self.root)
-            .args(["-c", "core.quotepath=false"])
-            .args(args)
+        self.command(args)
             .output()
             .map_err(|source| Error::Command {
                 program: "git".to_owned(),
@@ -319,6 +361,17 @@ impl Git {
                 status: None,
                 stderr: source.to_string(),
             })
+    }
+
+    fn command<S: AsRef<OsStr>>(&self, args: &[S]) -> Command {
+        tracing::debug!(root = %self.root.display(), args = ?arg_strings(args), "git");
+        let mut command = Command::new("git");
+        command
+            .arg("-C")
+            .arg(&self.root)
+            .args(["-c", "core.quotepath=false"])
+            .args(args);
+        command
     }
 }
 
@@ -348,6 +401,9 @@ fn refuse_option(rev: &str) -> Result<()> {
     }
     Ok(())
 }
+
+#[cfg(test)]
+pub(crate) mod fetch_limit;
 
 /// Real repositories for tests, made with the `git` command line like everything else here.
 #[cfg(test)]
