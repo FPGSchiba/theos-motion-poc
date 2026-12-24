@@ -12,7 +12,7 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
 | P03 | Clip pipeline | 1 | spec-pr | #11 | |
 | P04 | Recorder and viewer | 1 | in-progress | #12 | |
 | P05 | Training bridge | 1 | spec-pr | #15 | |
-| P06 | PPO trainer | 1 | spec-pr | #16 | |
+| P06 | PPO trainer | 1 | pr-open | #16 | #25 |
 | P07 | Metrics | 1 | done | #10 | #24 |
 | P08 | Driven doll | 2 | todo | | |
 | P09 | Standing task | 2 | todo | | |
@@ -28,7 +28,7 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
 | P02 (build) | `.worktrees/P02-doll-and-world` | `phase/P02-doll-and-world`; `fix/human-body` for the body file | `crates/motion-sim/**`, `bodies/**`, `crates/motion-cli/src/commands/bench.rs` | contracts `body`, `scene`, `episode`, `results`; `angles` and `ground` of `motion-formats`; `crates/motion-cli` and `crates/motion-provenance` (P04 builds both) |
 | P03 (refinement) | `.worktrees/P03-clip-pipeline-spec` | `spec/P03-clip-pipeline` | `docs/specs/phases/P03-clip-pipeline.md`, decision 0008; planned for the build: `crates/motion-clips/**`, `crates/motion-import/**`, `crates/motion-cli/src/commands/fetch_clips.rs`, `clips/**`, `data/LICENSES.md`, forward kinematics in `crates/motion-formats` (own PR) | contracts `clip`, `body`, `scene`; `bodies/human.body.ron` (P02) |
 | P04 (build) | `.worktrees/P04-recorder-viewer` | `phase/P04-recorder-viewer` | `crates/motion-record/**`, `crates/motion-viewer/**`, `crates/motion-cli/src/commands/replay.rs` | contracts `episode`, `body`, `scene`; `part_poses` (P03) |
-| P06 (refinement) | `.worktrees/P06-ppo-trainer-spec` | `spec/P06-ppo-trainer` | `python/motion_trainer/`, `tests/trainer/`, `crates/motion-policy/`; shared with P05: root `pyproject.toml`, `uv.lock` | contracts `layout` and `results` (physics settings); the vector environment of P05 |
+| P06 (build) | `.worktrees/P06-ppo-trainer` | `phase/P06-ppo-trainer` | `python/motion_trainer/`, `tests/trainer/`, `crates/motion-policy/`; shared with P05: root `pyproject.toml` (adds `[tool.uv.workspace]`), `uv.lock` | contracts `layout` and `results` (physics settings) |
 
 ## Result questions
 
@@ -65,6 +65,11 @@ pass  github
   changes the wording of MP-00.7, which P05's build session opens first and which waits for Jann.
 - P01: the gate has not run in full on a Windows machine; the `windows` job of `platforms` stands in.
   To run it on `main`: `cargo xtask gate`.
+- P06: a short run on CUDA (GeForce GTX 5080), which no session can test:
+  `uv run --no-group cpu --group cuda pytest tests/trainer/test_gpu.py --needs cuda`. A plain
+  `uv run` afterwards puts the CPU build back.
+- P06: the gate has not run in full on a Windows machine; the `windows` job of `platforms` stands in.
+  To run it: `cargo xtask gate`.
 - P07: the gate and `motion measure` have not run on a Windows machine; the `windows` job of
   `platforms` stands in, whose tests run the command on synthetic episodes. To run it: `cargo xtask gate`.
 - P04: the gate and the viewer have not run on a Windows machine. To check both: `cargo xtask gate`,
