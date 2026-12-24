@@ -669,6 +669,11 @@ dependencies = [
 [[package]]
 name = "motion-env"
 version = "0.1.0"
+dependencies = [
+ "motion-formats",
+ "sha2",
+ "thiserror",
+]
 
 [[package]]
 name = "motion-formats"
