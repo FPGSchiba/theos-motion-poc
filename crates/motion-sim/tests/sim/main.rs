@@ -4,6 +4,7 @@
 
 #![cfg(test)]
 
+mod contacts;
 mod doll;
 mod ground;
 mod human;
