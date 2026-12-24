@@ -6,7 +6,8 @@ use std::path::Path;
 
 use motion_formats::episode::EpisodeReader;
 use motion_formats::{
-    Format, body::Body, clip::Clip, layout::Layout, results::Results, scene::Scene, text,
+    Format, body::Body, clip::Clip, layout::Layout, results::Results, scene::Scene,
+    strike::Strikes, text,
 };
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -71,6 +72,12 @@ const PAGES: &[Row] = &[
         page: "layout.md",
         example: "reach.layout.json",
         value: json_value::<Layout>,
+        opaque: &[],
+    },
+    Row {
+        page: "strikes.md",
+        example: "punch.strikes.json",
+        value: json_value::<Strikes>,
         opaque: &[],
     },
     Row {

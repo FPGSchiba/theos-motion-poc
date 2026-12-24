@@ -18,6 +18,7 @@ pub mod layout;
 pub mod physics;
 pub mod results;
 pub mod scene;
+pub mod strike;
 pub mod text;
 
 mod quaternion;

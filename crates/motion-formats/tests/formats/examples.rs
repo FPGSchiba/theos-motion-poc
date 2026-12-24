@@ -3,7 +3,7 @@
 use std::fmt::Debug;
 
 use motion_formats::episode::{EpisodeReader, EpisodeWriter};
-use motion_formats::{FormatError, body, clip, layout, results, scene};
+use motion_formats::{FormatError, body, clip, layout, results, scene, strike};
 
 use crate::support;
 
@@ -61,6 +61,9 @@ const EXAMPLES: &[(&str, Check)] = &[
     }),
     ("reach.layout.json", |bytes| {
         text(|t| round_trip(t, layout::load, layout::save), bytes)
+    }),
+    ("punch.strikes.json", |bytes| {
+        text(|t| round_trip(t, strike::load, strike::save), bytes)
     }),
     ("fall.episode.msgpack", episode_round_trip),
     ("sweep.results.json", |bytes| {
