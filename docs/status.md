@@ -10,7 +10,7 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
 | P01 | Contracts | 0 | done | #6 | #7 |
 | P02 | Doll and world | 1 | todo | | |
 | P03 | Clip pipeline | 1 | todo | | |
-| P04 | Recorder and viewer | 1 | todo | | |
+| P04 | Recorder and viewer | 1 | spec-pr | | |
 | P05 | Training bridge | 1 | todo | | |
 | P06 | PPO trainer | 1 | todo | | |
 | P07 | Metrics | 1 | todo | | |
@@ -24,6 +24,7 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
 
 | Phase | Worktree | Branch | Owns | Uses |
 |---|---|---|---|---|
+| P04 (refinement) | `.worktrees/P04-recorder-viewer-spec` | `spec/P04-recorder-viewer` | `docs/specs/phases/P04-recorder-and-viewer.md`, decision 0009, the advisory exceptions in `deny.toml` (own PR); planned for the build: `crates/motion-record/**`, `crates/motion-viewer/**`, `crates/motion-cli/src/commands/replay.rs` | contracts `episode`, `body`, `scene`; `part_poses` (P03); the skeleton of `crates/motion-cli` |
 
 ## Result questions
 
