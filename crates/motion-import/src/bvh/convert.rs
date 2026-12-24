@@ -13,6 +13,10 @@ use super::{ImportError, ImportOptions, euler, lines};
 
 /// How far a non-root bone's position channels may be from 0 or its `OFFSET` (file units).
 const STILL: f32 = 1e-4;
+/// The slowest rate a clip may have, in frames/s.
+const MIN_RATE: f32 = 1.0;
+/// The fastest rate a clip may have, in frames/s.
+const MAX_RATE: f32 = 1000.0;
 /// A rate this close (relative) to a whole number is that number.
 const RATE_SNAP: f64 = 1e-3;
 
@@ -242,12 +246,12 @@ fn rate(frames: usize, duration: f64, line: Option<usize>) -> Result<f32, Import
         rate
     };
     let narrow = snapped as f32;
-    if narrow.is_finite() && narrow > 0.0 {
+    if (MIN_RATE..=MAX_RATE).contains(&narrow) {
         Ok(narrow)
     } else {
-        Err(bad(
-            "the frame time gives a rate that is not a usable number",
-        ))
+        Err(bad(&format!(
+            "the frame time (in seconds) gives {narrow} frames/s, a clip needs {MIN_RATE} to {MAX_RATE}"
+        )))
     }
 }
 

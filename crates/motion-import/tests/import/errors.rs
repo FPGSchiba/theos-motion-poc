@@ -102,7 +102,7 @@ fn frame_time_zero_names_the_frame_time_line() {
 // AC: MP-03.1
 #[test]
 fn a_frame_time_that_is_no_usable_rate_names_the_frame_time_line() {
-    for time in ["1e-50", "1e-300", "1e60"] {
+    for time in ["1e-50", "1e-300", "1e60", "33.3333", "1e30", "0.0000001"] {
         assert_eq!(
             text_line(&Spec::new().frame_time(time).text()),
             18,

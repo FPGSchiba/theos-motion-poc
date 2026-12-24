@@ -142,6 +142,15 @@ fn a_bone_whose_position_channels_stay_at_zero_or_at_its_offset_loads() {
 
 // AC: MP-03.1
 #[test]
+fn rates_of_1_and_1000_frames_per_second_load() {
+    for (time, rate) in [("1", 1.0), ("0.001", 1000.0)] {
+        let clip = load(&Spec::new().frame_time(time).text());
+        assert!((clip.rate - rate).abs() < 1e-3, "{time}: {}", clip.rate);
+    }
+}
+
+// AC: MP-03.1
+#[test]
 fn the_same_text_gives_the_same_file_twice() {
     let a = clip::save(&load(&Spec::new().text())).expect("saves");
     let b = clip::save(&load(&Spec::new().text())).expect("saves");

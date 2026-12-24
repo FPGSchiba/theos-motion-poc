@@ -6,7 +6,8 @@
 //!
 //! - `check`: the rules a list must keep, so that no two clips write the same file with different
 //!   content.
-//! - `lines`: finds the line of a clip's key in the text, for the messages.
+//!
+//! The line of a key is found with `crate::lines`.
 
 use serde::Deserialize;
 
