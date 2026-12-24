@@ -187,3 +187,13 @@ pub fn ground_contact(part: &str, point: [f32; 3]) -> Contact {
         impulse: 1.0,
     }
 }
+
+/// A change for [`episode`] that puts `part` on the ground in step `at`.
+pub fn fall_in_step(part: &str, at: u32) -> impl Fn(u32, &mut Step) {
+    let part = part.to_owned();
+    move |n, step| {
+        if n == at {
+            step.contacts.push(ground_contact(&part, [0.0; 3]));
+        }
+    }
+}

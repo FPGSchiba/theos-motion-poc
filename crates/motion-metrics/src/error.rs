@@ -16,4 +16,10 @@ pub enum MetricsError {
         /// Where the first such number is.
         at: BrokenAt,
     },
+    /// The conditions of a point already have a name that a metric needs for itself.
+    #[error("the condition `{name}` is reserved for the part of a value")]
+    ReservedCondition {
+        /// The name that is taken.
+        name: String,
+    },
 }

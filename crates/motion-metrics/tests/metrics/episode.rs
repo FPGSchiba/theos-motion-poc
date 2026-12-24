@@ -116,6 +116,14 @@ fn poisons() -> Vec<(&'static str, Poison)> {
         ("angular_velocity", |s, v| {
             s.parts[3].angular_velocity[0] = v;
         }),
+        ("last part", |s, v| {
+            let last = s.parts.len() - 1;
+            s.parts[last].velocity[2] = v;
+        }),
+        ("second contact", |s, v| {
+            s.contacts.push(ground_contact("hand", [0.0; 3]));
+            s.contacts.push(ground_contact("hand", [0.0, v, 0.0]));
+        }),
         ("force", |s, v| s.helper.force[1] = v),
         ("torque", |s, v| s.helper.torque[2] = v),
         ("point", |s, v| {
