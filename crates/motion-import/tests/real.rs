@@ -13,7 +13,7 @@
 //! | `y` of chest, thighs and shins; `x` of upper arms, forearms and pelvis | the direction to the next bone in the skeleton |
 //! | `y` of the upper arms, `x` of thighs and shins | the axis that elbow and knee bend about |
 //! | `y` of the pelvis, `x` of the chest, both of head and feet | the actor standing upright and facing +Z |
-//! | `y` of the forearms | not checked: see [`bones_point_along_their_parts`] |
+//! | `y` of forearms and hands | the prototype, not checked: see [`elbows_and_knees_bend_about_the_axes_of_their_joints`] |
 
 #![cfg(test)]
 
@@ -156,11 +156,8 @@ fn compare(derived: &[Derived]) {
 
 /// The part's own long axis lies along its bone, that is, toward the next bone.
 ///
-/// This is all that is checked of the forearms: their other axis says how far the forearm is turned
-/// about itself in the T-pose. That turn differs by tens of degrees between the clips and nothing
-/// in the files marks its zero. It does not change where the hand is, because the elbow takes the
-/// bend and drops the turn either way. The hands have only an end site after them, which an import
-/// leaves out, so they have the turn of the forearms.
+/// This is all that is checked of the forearms. The hands have only an end site after them, which an
+/// import leaves out, so they have the axes of the forearms.
 #[test]
 #[ignore = "needs the ACCAD Male 2 files; set ACCAD_MALE2 to their folder"]
 fn bones_point_along_their_parts() {
@@ -221,18 +218,38 @@ fn hinge(clips: &[Clip], below: &str, end: &str) -> (DVec3, DVec3) {
     })
 }
 
+/// Prints a derived `y` beside that of the map, without a limit.
+fn print_roll(part: &str, derived: DVec3) {
+    let map = JointMap::load(MAP).expect("the committed map loads");
+    let entry = map.parts.iter().find(|entry| entry.part == part);
+    let committed = DVec3::from(entry.expect("an entry of the map").y);
+    println!(
+        "{part} Y (not checked): derived {:.3}, map {committed:.3}, {:.1}° apart",
+        derived.normalize(),
+        degrees_between(committed, derived)
+    );
+}
+
 /// Elbows bend about Y and knees about X, as the body's one-axis joints do.
 ///
 /// In our T-pose the left forearm bends forward about -Y, the right one about +Y, and both shins
 /// bend backward about +X.
+///
+/// The `y` of both forearms and both hands is the prototype's and is not checked, only printed
+/// beside the one derived here: the forearm twists about itself, which scatters the derived roll
+/// (in nine of ten files 5 to 31° from the map on the left, 16 to 48° on the right). That `y` decides how much twist the
+/// command reports as dropped and hardly touches the motion: 20° more roll turned no joint of the
+/// two clips of the list by more than 1.6°.
 #[test]
 #[ignore = "needs the ACCAD Male 2 files; set ACCAD_MALE2 to their folder"]
 fn elbows_and_knees_bend_about_the_axes_of_their_joints() {
     let clips = BENDING.map(load);
-    let (left_elbow, _) = hinge(&clips, "LeftForeArm", "LeftHand");
-    let (right_elbow, _) = hinge(&clips, "RightForeArm", "RightHand");
+    let (left_elbow, left_forearm) = hinge(&clips, "LeftForeArm", "LeftHand");
+    let (right_elbow, right_forearm) = hinge(&clips, "RightForeArm", "RightHand");
     let (left_thigh, left_shin) = hinge(&clips, "LeftLeg", "LeftFoot");
     let (right_thigh, right_shin) = hinge(&clips, "RightLeg", "RightFoot");
+    print_roll("left_forearm", -left_forearm);
+    print_roll("right_forearm", right_forearm);
     let is = |part, axis, direction| Derived {
         part,
         axis,

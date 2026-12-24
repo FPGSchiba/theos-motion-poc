@@ -50,7 +50,7 @@ fn explain(error: FetchError, paths: &FetchPaths) -> anyhow::Error {
         if *path == paths.list && source.kind() == ErrorKind::NotFound);
     let error = anyhow::Error::new(error);
     if no_list {
-        error.context("there is no clip list; run the command from the root of the repository")
+        error.context("there is no clip list; check `--list`, or run the command from the root of the repository")
     } else {
         error
     }

@@ -8,7 +8,7 @@
     clips: [
         (
             name: "walk",
-            title: "Male 2, B3 Walk",
+            title: "Open Motion Project, Male 2, B3 Walk",
             author: "ACCAD, The Ohio State University",
             url: "https://accad.osu.edu/sites/accad.osu.edu/files/Male2_bvh.zip",
             licence: "CC-BY-3.0",
@@ -23,7 +23,7 @@
         ),
         (
             name: "cross_right",
-            title: "Male 2, E4 Cross Right",
+            title: "Open Motion Project, Male 2, E4 Cross Right",
             author: "ACCAD, The Ohio State University",
             url: "https://accad.osu.edu/sites/accad.osu.edu/files/Male2_bvh.zip",
             licence: "CC-BY-3.0",

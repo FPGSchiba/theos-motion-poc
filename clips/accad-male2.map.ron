@@ -2,9 +2,15 @@
 // `x` and `y` are the directions of the part's X and Y axes in the T-pose, written in the bone's own
 // axes (section 5.2 of the P03 spec). The values come from bone directions, the axes the elbows and
 // knees bend about, and the standing actor of `Male2_A1_Stand`; the tests in
-// `crates/motion-import/tests/real.rs` derive them again from the files. `ankle_height` is the height
-// of the source's ankle above the ground when standing, in m. The hands use the values of the
-// forearms.
+// `crates/motion-import/tests/real.rs` derive them again from the files.
+//
+// Not so the `y` of both forearms and both hands: it is the prototype's and is not checked, because
+// the twist of the forearm scatters the derived roll (in nine of ten files 5 to 31 degrees from these
+// values on the left, 16 to 48 on the right). It decides how much twist `motion fetch-clips` reports as
+// dropped and hardly touches the motion: 20 degrees more turned no joint of the two clips of the
+// list by more than 1.6 degrees. The hands use the values of the forearms.
+//
+// `ankle_height` is the height of the source's ankle above the ground when standing, in m.
 (
     version: 1,
     ankle_height: 0.073,
