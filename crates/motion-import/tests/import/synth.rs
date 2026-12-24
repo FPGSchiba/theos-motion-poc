@@ -212,10 +212,14 @@ pub fn map(body: &Body) -> JointMap {
 /// The frames of the walk file that the cut keeps: 30 frames, one cycle of 29 intervals.
 pub const WALK_CUT: (Option<usize>, Option<usize>) = (Some(4), Some(33));
 
+/// The walk of [`walk_text_of`] on the stand-in.
+pub fn walk_text() -> String {
+    walk_text_of(&standin())
+}
+
 /// A walk of 40 frames; frames 4 to 33 are one cycle that is nearly closed, going forward and a
 /// little to the side.
-pub fn walk_text() -> String {
-    let body = standin();
+pub fn walk_text_of(body: &Body) -> String {
     let phase = |k: usize| (num(k) - 4.0) / 29.0;
     let root = |k: usize| {
         let (p, kf) = (phase(k), num(k));
@@ -250,7 +254,7 @@ pub fn walk_text() -> String {
         }
     };
     text(
-        &body,
+        body,
         &Motion {
             frames: 40,
             root: &root,
@@ -273,16 +277,20 @@ pub fn walk_text() -> String {
     )
 }
 
+/// The punch of [`punch_text_of`] on the stand-in.
+pub fn punch_text() -> String {
+    punch_text_of(&standin())
+}
+
 /// A punch of 30 frames: the right arm swings 90 degrees about Y out to the front and back, the
 /// rest stands still.
-pub fn punch_text() -> String {
-    let body = standin();
+pub fn punch_text_of(body: &Body) -> String {
     let swing = |k: usize| {
         let s = libm::sin(0.5 * TAU * num(k) / 29.0);
         90.0 * s * s
     };
     text(
-        &body,
+        body,
         &Motion {
             frames: 30,
             root: &|_| ([0.0, 0.97, 0.0], [0.0; 3]),
@@ -299,7 +307,11 @@ pub fn punch_text() -> String {
 
 /// A BVH text through import, cut, retarget and place, on the stand-in.
 pub fn run(text: &str, range: (Option<usize>, Option<usize>), play: &Play) -> Clip {
-    let body = standin();
+    run_on(&standin(), text, range, play)
+}
+
+/// A BVH text of `body` through import, cut, retarget and place, on that body.
+pub fn run_on(body: &Body, text: &str, range: (Option<usize>, Option<usize>), play: &Play) -> Clip {
     let raw = import(
         text.as_bytes(),
         &ImportOptions {
@@ -309,6 +321,6 @@ pub fn run(text: &str, range: (Option<usize>, Option<usize>), play: &Play) -> Cl
     )
     .expect("imports");
     let cut = cut(&raw, range.0, range.1).expect("cuts");
-    let retargeted = retarget(&cut, &map(&body), &body).expect("retargets");
-    place(&retargeted.clip, &body, play).expect("places")
+    let retargeted = retarget(&cut, &map(body), body).expect("retargets");
+    place(&retargeted.clip, body, play).expect("places")
 }

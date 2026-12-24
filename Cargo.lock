@@ -826,6 +826,8 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "clap",
+ "motion-import",
+ "tempfile",
  "tracing-subscriber",
 ]
 

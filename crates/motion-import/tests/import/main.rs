@@ -5,6 +5,7 @@
 mod bvh;
 mod cut;
 mod errors;
+mod human;
 mod map;
 mod play;
 mod retarget;
