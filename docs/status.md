@@ -66,3 +66,8 @@ pass  github
   changes the wording of MP-00.7, which P05's build session opens first and which waits for Jann.
 - P01: the gate has not run in full on a Windows machine; the `windows` job of `platforms` stands in.
   To run it on `main`: `cargo xtask gate`.
+- P06: a short run on CUDA (GeForce GTX 5080), which no session can test:
+  `uv run --no-group cpu --group cuda pytest tests/trainer/test_gpu.py --needs cuda`. A plain
+  `uv run` afterwards puts the CPU build back.
+- P06: the gate has not run in full on a Windows machine; the `windows` job of `platforms` stands in.
+  To run it: `cargo xtask gate`.

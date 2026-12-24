@@ -237,10 +237,13 @@ def parse(text: str) -> Config:
 
 
 def read(path: Path) -> tuple[bytes, Config]:
-    """Read the file at `path` once; return its bytes and the config in them (UTF-8)."""
+    """Read the file at `path` once; return its bytes and the config in them.
+
+    The text is UTF-8, with or without a byte order mark; the bytes are returned as they are.
+    """
     try:
         content = path.read_bytes()
-        text = content.decode("utf-8")
+        text = content.decode("utf-8-sig")
     except (OSError, UnicodeDecodeError) as error:
         raise ConfigError(f"cannot read config {path}: {error}") from error
     return content, parse(text)

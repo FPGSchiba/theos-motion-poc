@@ -32,6 +32,15 @@ uv run --no-group cpu --group cuda motion-train <config.toml>
 `uv run --locked …` gets the CPU build on Linux and Windows, and the normal build on macOS, which
 includes MPS.
 
+To resume a CUDA run, give the same flags, or the CPU build of PyTorch comes back:
+
+```text
+uv run --no-group cpu --group cuda motion-train --resume runs/<name>
+```
+
+While a CUDA run trains, run no plain `uv run` in that checkout: it puts the CPU build back (on
+Windows it can leave PyTorch half replaced). Use `uv run --no-sync …` or another worktree.
+
 ## Config
 
 A TOML file. An unknown key, a missing key, or a value of the wrong type or range is an error that
@@ -82,6 +91,10 @@ uv run motion-train tests/trainer/support/pendulum.toml
 `factory` must be importable: from an installed package or from a folder on `PYTHONPATH`.
 `motion-train` does not add the working folder.
 
+`reset(seed=…)` must bring every environment to a state that depends only on the seed and the
+factory's arguments. What is kept across resets, such as the difficulty of a curriculum, is not in
+a checkpoint and is lost on resume.
+
 - A `gymnasium.vector.VectorEnv` whose observation space is a `Box` of one dimension per
   environment and whose action space is `Box(-1, 1)`. Mapping -1..1 to units is the
   environment's job.
@@ -129,10 +142,11 @@ first iteration, and **all environments are reset**. So a checkpoint holds no ra
 state of the environments.
 
 - On the CPU, a resumed run equals the uninterrupted one bit for bit, on the same machine with the
-  same `torch_threads`.
+  same `torch_threads`, if the environment resets as described above.
 - On CUDA and MPS, the run goes on from the same state with the same seeds, but equal bits are not
   promised.
 - Log lines after the checkpoint are removed on resume.
+- Do not resume a run that is still training: both would write the same files.
 - Refused: an environment with another layout or other physics settings, and `--iterations` that
   is not a multiple of `checkpoint_every`. Another commit or other versions of PyTorch or rsl_rl
   are a warning.

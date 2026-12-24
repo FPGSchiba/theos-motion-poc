@@ -8,7 +8,7 @@ import typing
 from pathlib import Path
 
 import pytest
-from motion_trainer.config import RULES, Config, ConfigError, check_iterations, load, parse
+from motion_trainer.config import RULES, Config, ConfigError, check_iterations, load, parse, read
 
 # The settings of the smoke test (spec §8). Every key name is unique in the text, and tables are
 # separated by a blank line: the helpers below rely on both.
@@ -120,6 +120,17 @@ def test_a_device_can_be_given() -> None:
 def test_load_reads_a_file(tmp_path: Path) -> None:
     path = tmp_path / "config.toml"
     path.write_text(VALID, encoding="utf-8", newline="")
+    assert load(path) == parse(VALID)
+
+
+def test_a_byte_order_mark_is_ignored_and_kept(tmp_path: Path) -> None:
+    # Windows PowerShell 5 writes UTF-8 files with a byte order mark.
+    path = tmp_path / "config.toml"
+    raw = b"\xef\xbb\xbf" + VALID.encode("utf-8")
+    path.write_bytes(raw)
+    content, config = read(path)
+    assert content == raw
+    assert config == parse(VALID)
     assert load(path) == parse(VALID)
 
 
