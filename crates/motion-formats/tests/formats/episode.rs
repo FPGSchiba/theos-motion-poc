@@ -117,6 +117,14 @@ pub(crate) fn set(value: &mut Value, pointer: &str, new: Value) {
         .unwrap_or_else(|| panic!("nothing at {pointer}")) = new;
 }
 
+/// Adds the key `extra` to the object at the pointer.
+pub(crate) fn add_extra_key(value: &mut Value, pointer: &str) {
+    let object = value.pointer_mut(pointer).and_then(Value::as_object_mut);
+    object
+        .expect("an object")
+        .insert("extra".to_owned(), json!(1));
+}
+
 pub(crate) fn pop(value: &mut Value, pointer: &str) {
     let list = value.pointer_mut(pointer).and_then(Value::as_array_mut);
     assert!(list.expect("a list").pop().is_some(), "{pointer} is empty");
@@ -131,7 +139,8 @@ pub(crate) fn push_copy(value: &mut Value, pointer: &str) {
     items.push(copy);
 }
 
-/// The same stream, typed: what [`Opening`] and its kin write is what the writer writes.
+/// Typed records for tests that need a header or step the writer would refuse (NaN in the header):
+/// each is a map with one key, which is what the writer writes for a record.
 #[derive(Serialize)]
 struct Opening<'a> {
     header: &'a Header,

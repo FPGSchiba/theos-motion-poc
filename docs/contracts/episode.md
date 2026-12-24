@@ -69,7 +69,7 @@ A `step`:
 | `parts` | the state of every part, in body order, at the **end** of the step |
 | `targets` | one for each axis of the body, in the order of its axis list, as used **during** the step |
 | `helper` | the force and torque the helper applied to the pelvis during the step; zeros without a helper |
-| `contacts` | the contacts with an impulse above 0 |
+| `contacts` | the contacts with an impulse above 0; a contact between two parts appears once, with the lower index as `part` |
 | `rewards` | one number for each name of the header, as added to the return |
 
 A target (the angle and velocity of one axis), the helper and a contact:
@@ -99,6 +99,12 @@ The `end`:
 |---|---|
 | `steps` | how many steps the stream holds |
 | `reason` | `Finished` (the scene's duration was over), `Fell` or `Stopped` |
+
+## Contacts and the seed
+
+Rapier merges contacts by default, and the impulses then sit in `solver_manifolds()`, not in
+`manifolds()`: reading the wrong one gives impulses of 0 and so no contacts at all. The seed of the
+episode is the scene's (`scene.seed`).
 
 ## What a step stands for
 
@@ -130,14 +136,18 @@ A length in a damaged file that is far larger than the file allocates nothing of
 - `EpisodeWriter::new(write, &header)` checks and writes the header; `step(&step)` checks and writes
   a step; `finish(reason)` writes `end`, flushes and gives the writer back. A step the writer refuses
   is not written at all and the writer stays usable. The writer takes any `std::io::Write` and
-  flushes only in `finish`: **pass a buffered writer** (`BufWriter<File>`) for a file.
+  flushes only in `finish`: **pass a buffered writer** (`BufWriter<File>`) for a file. When writing
+  or flushing fails, a record may be half written: the writer is then failed for good, and `step` and
+  `finish` return `Io` from then on, so a stream that cannot be read is never reported as written.
 - `EpisodeReader::new(read)` reads and checks the header; the reader is an iterator of
   `Result<Step, FormatError>`, and `header()` and `end()` give the rest. It takes any
-  `std::io::Read` and reads no byte more than the records it returns, and one byte after `end` to see that nothing follows. It reads the first record
-  twice, once for `format` and `version` alone, so that a header of version 2 with keys of its own
+  `std::io::Read` and reads no byte more than the records it returns, and one byte after `end` to
+  see that nothing follows. It reads the first record twice, once for `format` and `version` alone, so that a header of version 2 with keys of its own
   says "version 2 is not supported" and not "unknown key".
-- The writer and the reader check by the same rules. Both write and read **maps with the names of the
-  fields**, never arrays, so that an unknown key can be refused.
+- The writer and the reader check by the same rules. The writer writes **maps with the names of the
+  fields** and never arrays, so that a reader can refuse an unknown key; a reader also accepts
+  positional arrays. Nesting deeper than 64 levels is refused, so a hostile file cannot exhaust the
+  stack.
 
 ## Paths of problems
 

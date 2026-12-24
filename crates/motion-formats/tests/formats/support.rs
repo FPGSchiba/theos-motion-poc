@@ -177,3 +177,72 @@ pub fn episode_bytes() -> Vec<u8> {
     let header = episode_header();
     write_episode(&header, &episode_steps(&header), EndReason::Fell)
 }
+
+/// A header of the smallest valid episode: two parts, one axis, one reward, no clips. Built in
+/// code, so the damage tests that read it many times stay fast.
+pub fn small_header() -> Header {
+    let body = body::load(
+        r#"(format: "body", version: 1, name: "pair",
+        parts: [
+            (name: "pelvis", shape: Ball(radius: 0.1), mass: 1.0, position: (0.0, 0.1, 0.0),
+             friction: 0.5, roles: [Pelvis]),
+            (name: "chest", shape: Ball(radius: 0.1), mass: 1.0, position: (0.0, 0.4, 0.0),
+             friction: 0.5),
+        ],
+        joints: [
+            (name: "spine", parent: "pelvis", child: "chest", anchor: (0.0, 0.25, 0.0),
+             axes: [(axis: X, limits: (min: -0.5, max: 0.5),
+                     motor: (stiffness: 10.0, damping: 1.0, max_torque: 5.0))]),
+        ])"#,
+    )
+    .expect("the small body loads");
+    let scene = scene::load(
+        r#"(format: "scene", version: 1, name: "flat", body: "a/b.body.ron",
+        ground: Flat(friction: 0.8), start: (position: (0.0, 0.0), yaw: 0.0, pose: Rest),
+        seed: 0, steps: 2)"#,
+    )
+    .expect("the small scene loads");
+    Header {
+        body,
+        scene,
+        clips: Vec::new(),
+        rewards: vec!["upright".to_owned()],
+        start: (0..2).map(|i| part_state(i, 0)).collect(),
+        ..episode_header()
+    }
+}
+
+/// Two steps for [`small_header`]: a contact with the ground and one between the two parts.
+pub fn small_steps(header: &Header) -> Vec<Step> {
+    let step = |n: u32, other: ContactOther| Step {
+        step: n,
+        parts: (0..2).map(|i| part_state(i, n + 1)).collect(),
+        targets: vec![Target {
+            angle: 0.125,
+            velocity: 0.0,
+        }],
+        helper: HelperWrench {
+            force: [0.0, 5.0, 0.0],
+            torque: [0.0; 3],
+        },
+        contacts: vec![Contact {
+            part: 0,
+            other,
+            point: [0.0, 0.0, 0.5],
+            normal: [0.0, 1.0, 0.0],
+            impulse: 0.75,
+        }],
+        rewards: vec![1.0],
+    };
+    assert_eq!(header.body.parts.len(), 2, "steps for the small header");
+    vec![
+        step(0, ContactOther::Ground),
+        step(1, ContactOther::Part(1)),
+    ]
+}
+
+/// The bytes of the small episode.
+pub fn small_episode_bytes() -> Vec<u8> {
+    let header = small_header();
+    write_episode(&header, &small_steps(&header), EndReason::Finished)
+}

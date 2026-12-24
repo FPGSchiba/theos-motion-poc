@@ -6,7 +6,7 @@ use motion_formats::episode::{EpisodeWriter, Header, Step};
 use serde_json::{Value, json};
 
 use crate::episode::{
-    check, end_value, header_value, pop, push_copy, set, step_values, stream, typed,
+    add_extra_key, check, end_value, header_value, pop, push_copy, set, step_values, stream, typed,
 };
 use crate::support::{episode_header, parse_path, paths};
 
@@ -217,4 +217,38 @@ fn an_unknown_key_in_the_header_or_the_end_is_refused() {
     end["extra"] = json!(1);
     let bytes = stream(&header_value(), step_values(), Some(end));
     assert_eq!(parse_path(check(&bytes)), "end.extra");
+}
+
+/// Each type of a step or the header that refuses a key of its own: the path and the edit.
+const UNKNOWN_KEYS: &[(&str, usize, Edit)] = &[
+    ("step[1].parts[0].extra", 1, |s| {
+        add_extra_key(s, "/parts/0");
+    }),
+    ("step[1].targets[0].extra", 1, |s| {
+        add_extra_key(s, "/targets/0");
+    }),
+    ("step[1].helper.extra", 1, |s| {
+        add_extra_key(s, "/helper");
+    }),
+    ("step[1].contacts[0].extra", 1, |s| {
+        add_extra_key(s, "/contacts/0");
+    }),
+];
+
+// AC: MP-01.4, MP-01.8
+#[test]
+fn an_unknown_key_in_a_part_state_target_helper_contact_or_clip_hash_is_refused() {
+    for (path, index, edit) in UNKNOWN_KEYS {
+        let steps = steps_with(*index, *edit);
+        let bytes = stream(&header_value(), steps, Some(end_value(3)));
+        assert_eq!(parse_path(check(&bytes)), *path);
+    }
+    let mut header = header_value();
+    add_extra_key(&mut header, "/clips/0");
+    let bytes = stream(&header, step_values(), Some(end_value(3)));
+    assert_eq!(parse_path(check(&bytes)), "header.clips[0].extra");
+    let mut header = header_value();
+    add_extra_key(&mut header, "/start/0");
+    let bytes = stream(&header, step_values(), Some(end_value(3)));
+    assert_eq!(parse_path(check(&bytes)), "header.start[0].extra");
 }

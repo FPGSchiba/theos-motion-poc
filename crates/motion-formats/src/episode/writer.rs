@@ -15,11 +15,16 @@ use crate::error::FormatError;
 /// refused step leaves the stream as it was and the writer usable. The writer writes each record
 /// with one call and flushes only in [`finish`](Self::finish): hand it a buffered writer (for
 /// example `BufWriter<File>`) when the target is a file.
+///
+/// When writing or flushing fails, a record may be half written. The writer is then failed for
+/// good: [`step`](Self::step) and [`finish`](Self::finish) return [`FormatError::Io`], so a stream
+/// that cannot be read is never reported as written.
 #[derive(Debug)]
 pub struct EpisodeWriter<W: Write> {
     write: W,
     shape: Shape,
     steps: u32,
+    failed: bool,
 }
 
 impl<W: Write> EpisodeWriter<W> {
@@ -35,6 +40,7 @@ impl<W: Write> EpisodeWriter<W> {
             write,
             shape: Shape::of(header),
             steps: 0,
+            failed: false,
         })
     }
 
@@ -44,9 +50,11 @@ impl<W: Write> EpisodeWriter<W> {
     /// [`FormatError::Invalid`] when the step does not fit the header, with paths such as
     /// `step[3].parts`; nothing was written then. [`FormatError::Io`] when writing fails.
     pub fn step(&mut self, step: &Step) -> Result<(), FormatError> {
+        self.ensure_usable()?;
         check_step(self.shape, step, self.steps)?;
         let next = self.steps.checked_add(1).ok_or_else(too_many_steps)?;
-        self.write.write_all(&encode(&Record::Step(step))?)?;
+        let bytes = encode(&Record::Step(step))?;
+        self.put(&bytes)?;
         self.steps = next;
         Ok(())
     }
@@ -56,13 +64,33 @@ impl<W: Write> EpisodeWriter<W> {
     /// # Errors
     /// [`FormatError::Io`] when writing or flushing fails.
     pub fn finish(mut self, reason: EndReason) -> Result<W, FormatError> {
+        self.ensure_usable()?;
         let end = End {
             steps: self.steps,
             reason,
         };
-        self.write.write_all(&encode(&Record::End(&end))?)?;
+        let bytes = encode(&Record::End(&end))?;
+        self.put(&bytes)?;
         self.write.flush()?;
         Ok(self.write)
+    }
+
+    /// Writes one record; a failure leaves the writer failed.
+    fn put(&mut self, bytes: &[u8]) -> Result<(), FormatError> {
+        self.write.write_all(bytes).map_err(|e| {
+            self.failed = true;
+            FormatError::Io(e)
+        })
+    }
+
+    fn ensure_usable(&self) -> Result<(), FormatError> {
+        if self.failed {
+            Err(FormatError::Io(std::io::Error::other(
+                "an earlier write failed, so the stream cannot be read",
+            )))
+        } else {
+            Ok(())
+        }
     }
 }
 

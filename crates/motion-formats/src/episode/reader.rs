@@ -148,11 +148,16 @@ impl<R: Read> Read for Keeping<R> {
     }
 }
 
+/// How deeply a record may nest; real records nest below 10. The parser's own default of 1024
+/// overflows the stack of a thread in a debug build.
+const MAX_DEPTH: usize = 64;
+
 type RecordError = serde_path_to_error::Error<DecodeError>;
 
 /// Reads one record from the stream: exactly its bytes, and the path of the key that failed.
 fn read_record<T: DeserializeOwned>(read: impl Read) -> Result<T, RecordError> {
     let mut de = rmp_serde::Deserializer::new(read);
+    de.set_max_depth(MAX_DEPTH);
     serde_path_to_error::deserialize(&mut de)
 }
 

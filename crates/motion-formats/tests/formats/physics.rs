@@ -132,7 +132,6 @@ fn several_changed_keys_are_listed_in_file_order() {
 /// One test per key: changing only that key makes `differences` name exactly that key.
 macro_rules! differs_in {
     ($test:ident, $key:literal, $edit:expr) => {
-        // AC: MP-01.7
         #[test]
         fn $test() {
             let mut other = example_settings();
