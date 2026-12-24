@@ -307,7 +307,6 @@ step, one `end`. Steps are appended while the episode runs.
   step.
 - `helper`: `force` and `torque` in the world, applied to the part with the role `Pelvis` during the
   step; zeros without a helper.
-
 - `contacts[]`: `part`, `other` (`Ground` or `Part(index)`), `point`, `normal` (from `other` to
   `part`), `impulse` (N·s, along the normal, over the step). Only contacts with an impulse above 0;
   a contact between two parts appears once, with the lower index as `part`. Rapier merges contacts
