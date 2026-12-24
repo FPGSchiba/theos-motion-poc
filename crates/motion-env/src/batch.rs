@@ -37,7 +37,6 @@ pub struct Batch {
     pool: rayon::ThreadPool,
     shape: Shape,
     slots: Vec<Slot>,
-    threads: usize,
     base_seed: Option<u64>,
     started: bool,
     failed: Option<String>,
@@ -152,7 +151,6 @@ impl Batch {
             pool,
             shape,
             slots,
-            threads,
             base_seed: None,
             started: false,
             failed: None,
@@ -341,10 +339,11 @@ impl Batch {
         self.slots.len()
     }
 
-    /// The number of threads of the pool.
+    /// The number of threads of the pool, as the pool reports it: the size it was built with,
+    /// which can differ from the number asked for.
     #[must_use]
     pub fn threads(&self) -> usize {
-        self.threads
+        self.pool.current_num_threads()
     }
 
     /// The base seed in use, once one is given; it stays readable after a failed reset.

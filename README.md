@@ -30,6 +30,7 @@ On a fresh clone, with [rustup](https://rustup.rs) installed:
 | `cargo xtask pr-watch <n>` | watches a pull request until it is merged or closed |
 | `cargo nextest run --workspace` | the Rust tests |
 | `uv run pytest` | the Python tests |
+| `uv run python tests/bridge/bench.py --out <file>.json` | the bench of the training bridge: steps per second of stand-in environments for 1 up to all threads, as a results file |
 
 `xtask/README.md` lists every subcommand.
 

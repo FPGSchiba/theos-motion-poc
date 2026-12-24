@@ -684,6 +684,7 @@ dependencies = [
  "motion-bridge",
  "motion-env",
  "motion-formats",
+ "motion-provenance",
  "pyo3",
  "pyo3-build-config",
  "serde",

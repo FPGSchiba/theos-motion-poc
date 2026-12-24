@@ -1,0 +1,60 @@
+"""The bench of steps per second by threads writes a valid results file."""
+
+from __future__ import annotations
+
+import json
+import math
+from pathlib import Path
+
+import bench
+import motion_bridge_standin
+import pytest
+from motion_bridge_standin import _native
+
+
+# AC: MP-05.3
+def test_the_bench_writes_a_valid_results_file(tmp_path: Path) -> None:
+    """Four environments, 5 steps, 1 and 2 threads: the keys and two values come out."""
+    out = tmp_path / "nested" / "bench.json"
+    bench.main(["--out", str(out), "--num-envs", "4", "--steps", "5", "--max-threads", "2"])
+    text = out.read_text(encoding="utf-8")
+    assert text.endswith("}\n")
+    assert not text.endswith("\n\n")
+    results = json.loads(text)
+    assert results["format"] == "results"
+    assert results["version"] == 1
+    assert "question" not in results
+    assert "bench.py" in results["command"]
+    assert len(results["commit"]) == 40
+    assert results["physics"] == {
+        "not_used": {"reason": "a stand-in environment was stepped, no Rapier world"}
+    }
+    assert results["seeds"] == [0]
+    values = results["values"]
+    assert [value["name"] for value in values] == ["steps_per_second"] * 2
+    assert [value["unit"] for value in values] == ["1/s"] * 2
+    assert [value["conditions"] for value in values] == [
+        {"num_envs": 4, "threads": 1},
+        {"num_envs": 4, "threads": 2},
+    ]
+    assert all(math.isfinite(value["value"]) and value["value"] > 0 for value in values)
+
+
+# AC: MP-05.3
+def test_the_bench_covers_one_to_all_threads() -> None:
+    """Without a limit the thread counts are 1 up to those of a default batch."""
+    env = motion_bridge_standin.make("standin", 1)
+    threads = env.threads
+    env.close()
+    assert bench.thread_counts(None) == list(range(1, threads + 1))
+    assert bench.thread_counts(3) == [1, 2, 3]
+
+
+# AC: MP-05.3
+def test_a_value_that_is_not_finite_is_refused(tmp_path: Path) -> None:
+    """`write_bench` validates first: an infinite value raises `ValueError` and writes nothing."""
+    out = tmp_path / "bench.json"
+    with pytest.raises(ValueError, match="finite"):
+        _native.write_bench(str(out), ["bench.py"], str(Path.cwd()), 0, 4, [(1, math.inf)])
+    assert not out.exists()
+    assert list(tmp_path.iterdir()) == []

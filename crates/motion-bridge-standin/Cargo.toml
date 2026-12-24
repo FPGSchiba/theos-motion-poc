@@ -17,6 +17,7 @@ doctest = false
 motion-bridge.workspace = true
 motion-env.workspace = true
 motion-formats.workspace = true
+motion-provenance.workspace = true
 pyo3.workspace = true
 serde.workspace = true
 serde_json.workspace = true
