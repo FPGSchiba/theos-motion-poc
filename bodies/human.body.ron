@@ -1,0 +1,276 @@
+// The human body of the motion proof of concept, 15 parts and 14 joints, about 1.75 m tall and
+// 69.9 kg, in the T-pose: arms out to the sides, feet flat, the lowest point on y = 0. The character
+// faces +Z with Y up, so left is +X.
+//
+// Where the numbers come from: docs/specs/phases/P02-doll-and-world.md section 5. The masses follow
+// the usual shares of a man's segments, from memory of de Leva (1996), and are not checked against
+// the paper. Limits are written in rad (the table of the spec has degrees); on the right side the
+// limits about Y and Z change sign and ends, those about X stay. Damping is stiffness / 10.
+//
+// Every clip, layout and policy depends on this rest pose and on these names, joints and axes. Do
+// not change them without telling the sessions of P03 and P08.
+(
+    format: "body",
+    version: 1,
+    name: "human",
+    parts: [
+        (
+            name: "pelvis",
+            shape: Box(half_extents: (0.14, 0.09, 0.09)),
+            mass: 7.8,
+            position: (0.0, 0.97, 0.0),
+            friction: 0.8,
+            roles: [Pelvis],
+        ),
+        (
+            name: "chest",
+            shape: Capsule(axis: Y, half_length: 0.12, radius: 0.13),
+            mass: 22.6,
+            position: (0.0, 1.27, 0.0),
+            friction: 0.8,
+            roles: [Chest],
+        ),
+        (
+            name: "head",
+            shape: Ball(radius: 0.11),
+            mass: 4.9,
+            position: (0.0, 1.64, 0.02),
+            friction: 0.8,
+            roles: [Head],
+        ),
+        (
+            name: "left_upper_arm",
+            shape: Capsule(axis: X, half_length: 0.095, radius: 0.045),
+            mass: 1.9,
+            position: (0.33, 1.42, 0.0),
+            friction: 0.8,
+        ),
+        (
+            name: "left_forearm",
+            shape: Capsule(axis: X, half_length: 0.09, radius: 0.038),
+            mass: 1.13,
+            position: (0.603, 1.42, 0.0),
+            friction: 0.8,
+        ),
+        (
+            name: "left_hand",
+            shape: Ball(radius: 0.045),
+            mass: 0.43,
+            position: (0.788, 1.42, 0.0),
+            friction: 0.8,
+            roles: [Striker],
+        ),
+        (
+            name: "left_thigh",
+            shape: Capsule(axis: Y, half_length: 0.15, radius: 0.065),
+            mass: 9.9,
+            position: (0.09, 0.72, 0.0),
+            friction: 0.8,
+        ),
+        (
+            name: "left_shin",
+            shape: Capsule(axis: Y, half_length: 0.155, radius: 0.05),
+            mass: 3.0,
+            position: (0.09, 0.295, 0.0),
+            friction: 0.8,
+        ),
+        (
+            name: "left_foot",
+            shape: Box(half_extents: (0.045, 0.035, 0.125)),
+            mass: 0.96,
+            position: (0.09, 0.035, 0.055),
+            friction: 0.8,
+            roles: [Foot],
+        ),
+        (
+            name: "right_upper_arm",
+            shape: Capsule(axis: X, half_length: 0.095, radius: 0.045),
+            mass: 1.9,
+            position: (-0.33, 1.42, 0.0),
+            friction: 0.8,
+        ),
+        (
+            name: "right_forearm",
+            shape: Capsule(axis: X, half_length: 0.09, radius: 0.038),
+            mass: 1.13,
+            position: (-0.603, 1.42, 0.0),
+            friction: 0.8,
+        ),
+        (
+            name: "right_hand",
+            shape: Ball(radius: 0.045),
+            mass: 0.43,
+            position: (-0.788, 1.42, 0.0),
+            friction: 0.8,
+            roles: [Striker],
+        ),
+        (
+            name: "right_thigh",
+            shape: Capsule(axis: Y, half_length: 0.15, radius: 0.065),
+            mass: 9.9,
+            position: (-0.09, 0.72, 0.0),
+            friction: 0.8,
+        ),
+        (
+            name: "right_shin",
+            shape: Capsule(axis: Y, half_length: 0.155, radius: 0.05),
+            mass: 3.0,
+            position: (-0.09, 0.295, 0.0),
+            friction: 0.8,
+        ),
+        (
+            name: "right_foot",
+            shape: Box(half_extents: (0.045, 0.035, 0.125)),
+            mass: 0.96,
+            position: (-0.09, 0.035, 0.055),
+            friction: 0.8,
+            roles: [Foot],
+        ),
+    ],
+    joints: [
+        (
+            name: "spine",
+            parent: "pelvis",
+            child: "chest",
+            anchor: (0.0, 1.07, 0.0),
+            axes: [
+                (axis: X, limits: (min: -0.7853982, max: 1.3089969), motor: (stiffness: 1000.0, damping: 100.0, max_torque: 200.0)),
+                (axis: Y, limits: (min: -0.8726646, max: 0.8726646), motor: (stiffness: 1000.0, damping: 100.0, max_torque: 200.0)),
+                (axis: Z, limits: (min: -0.6981317, max: 0.6981317), motor: (stiffness: 1000.0, damping: 100.0, max_torque: 200.0)),
+            ],
+        ),
+        (
+            name: "neck",
+            parent: "chest",
+            child: "head",
+            anchor: (0.0, 1.51, 0.0),
+            axes: [
+                (axis: X, limits: (min: -0.8726646, max: 0.8726646), motor: (stiffness: 100.0, damping: 10.0, max_torque: 50.0)),
+                (axis: Y, limits: (min: -1.2217305, max: 1.2217305), motor: (stiffness: 100.0, damping: 10.0, max_torque: 50.0)),
+                (axis: Z, limits: (min: -0.6981317, max: 0.6981317), motor: (stiffness: 100.0, damping: 10.0, max_torque: 50.0)),
+            ],
+        ),
+        (
+            name: "left_shoulder",
+            parent: "chest",
+            child: "left_upper_arm",
+            anchor: (0.19, 1.42, 0.0),
+            axes: [
+                (axis: X, limits: (min: -2.9670597, max: 1.3962634), motor: (stiffness: 400.0, damping: 40.0, max_torque: 100.0)),
+                (axis: Y, limits: (min: -2.9670597, max: 1.3962634), motor: (stiffness: 400.0, damping: 40.0, max_torque: 100.0)),
+                (axis: Z, limits: (min: -2.268928, max: 1.7453293), motor: (stiffness: 400.0, damping: 40.0, max_torque: 100.0)),
+            ],
+        ),
+        (
+            name: "left_elbow",
+            parent: "left_upper_arm",
+            child: "left_forearm",
+            anchor: (0.473, 1.42, 0.0),
+            axes: [
+                (axis: Y, limits: (min: -2.6179939, max: 0.0), motor: (stiffness: 300.0, damping: 30.0, max_torque: 70.0)),
+            ],
+        ),
+        (
+            name: "left_wrist",
+            parent: "left_forearm",
+            child: "left_hand",
+            anchor: (0.743, 1.42, 0.0),
+            axes: [
+                (axis: Y, limits: (min: -1.0471976, max: 1.0471976), motor: (stiffness: 50.0, damping: 5.0, max_torque: 20.0)),
+                (axis: Z, limits: (min: -1.0471976, max: 1.0471976), motor: (stiffness: 50.0, damping: 5.0, max_torque: 20.0)),
+            ],
+        ),
+        (
+            name: "left_hip",
+            parent: "pelvis",
+            child: "left_thigh",
+            anchor: (0.09, 0.93, 0.0),
+            axes: [
+                (axis: X, limits: (min: -2.0943951, max: 0.5235988), motor: (stiffness: 500.0, damping: 50.0, max_torque: 200.0)),
+                (axis: Y, limits: (min: -0.7853982, max: 0.7853982), motor: (stiffness: 500.0, damping: 50.0, max_torque: 200.0)),
+                (axis: Z, limits: (min: -0.7853982, max: 0.7853982), motor: (stiffness: 500.0, damping: 50.0, max_torque: 200.0)),
+            ],
+        ),
+        (
+            name: "left_knee",
+            parent: "left_thigh",
+            child: "left_shin",
+            anchor: (0.09, 0.51, 0.0),
+            axes: [
+                (axis: X, limits: (min: 0.0, max: 2.6179939), motor: (stiffness: 500.0, damping: 50.0, max_torque: 150.0)),
+            ],
+        ),
+        (
+            name: "left_ankle",
+            parent: "left_shin",
+            child: "left_foot",
+            anchor: (0.09, 0.08, 0.0),
+            axes: [
+                (axis: X, limits: (min: -0.5235988, max: 0.8726646), motor: (stiffness: 400.0, damping: 40.0, max_torque: 90.0)),
+                (axis: Y, limits: (min: -0.5235988, max: 0.5235988), motor: (stiffness: 400.0, damping: 40.0, max_torque: 90.0)),
+                (axis: Z, limits: (min: -0.5235988, max: 0.5235988), motor: (stiffness: 400.0, damping: 40.0, max_torque: 90.0)),
+            ],
+        ),
+        (
+            name: "right_shoulder",
+            parent: "chest",
+            child: "right_upper_arm",
+            anchor: (-0.19, 1.42, 0.0),
+            axes: [
+                (axis: X, limits: (min: -2.9670597, max: 1.3962634), motor: (stiffness: 400.0, damping: 40.0, max_torque: 100.0)),
+                (axis: Y, limits: (min: -1.3962634, max: 2.9670597), motor: (stiffness: 400.0, damping: 40.0, max_torque: 100.0)),
+                (axis: Z, limits: (min: -1.7453293, max: 2.268928), motor: (stiffness: 400.0, damping: 40.0, max_torque: 100.0)),
+            ],
+        ),
+        (
+            name: "right_elbow",
+            parent: "right_upper_arm",
+            child: "right_forearm",
+            anchor: (-0.473, 1.42, 0.0),
+            axes: [
+                (axis: Y, limits: (min: 0.0, max: 2.6179939), motor: (stiffness: 300.0, damping: 30.0, max_torque: 70.0)),
+            ],
+        ),
+        (
+            name: "right_wrist",
+            parent: "right_forearm",
+            child: "right_hand",
+            anchor: (-0.743, 1.42, 0.0),
+            axes: [
+                (axis: Y, limits: (min: -1.0471976, max: 1.0471976), motor: (stiffness: 50.0, damping: 5.0, max_torque: 20.0)),
+                (axis: Z, limits: (min: -1.0471976, max: 1.0471976), motor: (stiffness: 50.0, damping: 5.0, max_torque: 20.0)),
+            ],
+        ),
+        (
+            name: "right_hip",
+            parent: "pelvis",
+            child: "right_thigh",
+            anchor: (-0.09, 0.93, 0.0),
+            axes: [
+                (axis: X, limits: (min: -2.0943951, max: 0.5235988), motor: (stiffness: 500.0, damping: 50.0, max_torque: 200.0)),
+                (axis: Y, limits: (min: -0.7853982, max: 0.7853982), motor: (stiffness: 500.0, damping: 50.0, max_torque: 200.0)),
+                (axis: Z, limits: (min: -0.7853982, max: 0.7853982), motor: (stiffness: 500.0, damping: 50.0, max_torque: 200.0)),
+            ],
+        ),
+        (
+            name: "right_knee",
+            parent: "right_thigh",
+            child: "right_shin",
+            anchor: (-0.09, 0.51, 0.0),
+            axes: [
+                (axis: X, limits: (min: 0.0, max: 2.6179939), motor: (stiffness: 500.0, damping: 50.0, max_torque: 150.0)),
+            ],
+        ),
+        (
+            name: "right_ankle",
+            parent: "right_shin",
+            child: "right_foot",
+            anchor: (-0.09, 0.08, 0.0),
+            axes: [
+                (axis: X, limits: (min: -0.5235988, max: 0.8726646), motor: (stiffness: 400.0, damping: 40.0, max_torque: 90.0)),
+                (axis: Y, limits: (min: -0.5235988, max: 0.5235988), motor: (stiffness: 400.0, damping: 40.0, max_torque: 90.0)),
+                (axis: Z, limits: (min: -0.5235988, max: 0.5235988), motor: (stiffness: 400.0, damping: 40.0, max_torque: 90.0)),
+            ],
+        ),
+    ],
+)

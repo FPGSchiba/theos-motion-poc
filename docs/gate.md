@@ -44,8 +44,8 @@ always run.
 | Only non-code paths, without the gate documents of the next row: `docs/**`, `reference/**`, `README.md`, `.claude/**` | `commit-msg`, `data-licences`, `results` |
 | Those and gate documents: `docs/specs/00-umbrella.md`, `docs/gate.md`, `CLAUDE.md`, `.claude/skills/motion-phase/SKILL.md` | `tools`, `commit-msg`, `data-licences`, `results`, `lints`, `ac-trace`, and `test` for xtask only |
 | Anything else; any `phase/` branch; a push to `main`; a manual or weekly run | every check |
-| No Python path: `**/*.py`, `**/*.pyi`, `**/pyproject.toml`, `uv.lock`, `.python-version`, `**/ruff.toml`, `**/.ruff.toml` | what the rows above say, without `python`, on a `phase/` branch too, but not on a push, a manual or a weekly run |
 
+`python` runs whenever `clippy` does: its tests also cover Rust that Python loads as an extension.
 Python files and the configuration files of the tools count as code in every folder but
 `reference/`, where nothing is checked except that it holds no motion data. `docs/contracts/**`
 counts as code too: tests read the pages and the examples.
