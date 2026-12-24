@@ -92,11 +92,12 @@ From the umbrella spec, verbatim.
 
 ## Decisions of this plan
 
-1. **`glam` in `f64`, with only the features Rapier already uses** (`f64`, `nostd-libm`), and `libm`
-   called directly. Cargo joins features across the workspace: Rapier 0.36.1 builds `glam` without
-   `std`, so its maths uses `libm`; `std` or `libm` of ours would change what Rapier computes. A test
-   in `motion-clips` checks with `cargo_metadata` that no crate of ours asks for `std`, `libm`,
-   `fast-math` or the default features of `glam`. `f64` types have no SIMD that differs per processor.
+1. **`glam` in `f64`, asking only for features Rapier already has on** (`f64`, `nostd-libm`), and
+   `libm` called directly. Cargo joins features across the workspace, so a maths feature of ours
+   (`libm`, `fast-math`) would change what Rapier computes. `std` is on through Rapier itself, so
+   `glam`'s own functions with sines use the system's: ours never call them. A test in `motion-clips`
+   checks with `cargo_metadata` that no crate of ours asks for `std`, `libm`, `fast-math` or the
+   default features of `glam`. `f64` types have no SIMD that differs per processor.
 2. **Root position channels replace `OFFSET`.** ACCAD's root has the place in both; adding them would
    put the pelvis at 1.87 m. The BVH crate adds them, so the import takes the offset off again. A
    bone that is not the root may have position channels only if they stay at 0 or at its `OFFSET`.
