@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 
-use motion_formats::{Format, body::Body, clip::Clip, text};
+use motion_formats::{Format, body::Body, clip::Clip, scene::Scene, text};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
@@ -41,6 +41,12 @@ const PAGES: &[Row] = &[
         page: "clip.md",
         example: "step.clip.json",
         value: json_value::<Clip>,
+        opaque: &[],
+    },
+    Row {
+        page: "scene.md",
+        example: "bumps.scene.ron",
+        value: ron_value::<Scene>,
         opaque: &[],
     },
 ];

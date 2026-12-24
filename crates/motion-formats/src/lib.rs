@@ -10,6 +10,8 @@ pub mod checks;
 pub mod clip;
 pub mod envelope;
 pub mod error;
+pub mod ground;
+pub mod scene;
 pub mod text;
 
 mod quaternion;

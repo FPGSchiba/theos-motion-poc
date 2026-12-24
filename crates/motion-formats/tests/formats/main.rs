@@ -11,4 +11,5 @@ mod clip;
 mod clip_body;
 mod examples;
 mod pages;
+mod scene;
 mod support;

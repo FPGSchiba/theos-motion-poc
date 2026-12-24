@@ -2,7 +2,7 @@
 
 use std::fmt::Debug;
 
-use motion_formats::{FormatError, body, clip};
+use motion_formats::{FormatError, body, clip, scene};
 
 use crate::support;
 
@@ -31,6 +31,9 @@ const EXAMPLES: &[(&str, Check)] = &[
     }),
     ("step.clip.json", |text| {
         round_trip(text, clip::load, clip::save)
+    }),
+    ("bumps.scene.ron", |text| {
+        round_trip(text, scene::load, scene::save)
     }),
 ];
 
