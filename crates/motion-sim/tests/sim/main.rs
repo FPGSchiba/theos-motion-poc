@@ -5,4 +5,5 @@
 #![cfg(test)]
 
 mod human;
+mod settings;
 mod support;
