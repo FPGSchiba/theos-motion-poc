@@ -1,14 +1,19 @@
 //! The physics of the motion proof of concept: dolls built from a body file, in a world with
 //! Rapier (contract `body`, phase P02).
 //!
-//! The crate holds the errors, the physics settings, the ground, the doll and its contacts so far;
-//! the world follows in the same phase.
+//! [`World`] holds one body in one scene; its caller steps it with [`Controls`] and gets every step
+//! as a record of the episode contract. The modules below it are its parts.
 
 pub mod contacts;
+pub mod controls;
 pub(crate) mod convert;
 pub mod doll;
 pub mod error;
 pub mod ground;
 pub mod settings;
+mod start;
+pub mod world;
 
+pub use controls::{Controls, Push};
 pub use error::SimError;
+pub use world::World;

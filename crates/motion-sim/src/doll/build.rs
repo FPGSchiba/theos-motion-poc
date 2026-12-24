@@ -4,13 +4,12 @@ use std::f32::consts::PI;
 
 use motion_formats::body::{self, Axis, Body, Joint, Limits, Part, Shape};
 use motion_formats::episode::PartState;
-use motion_formats::{FormatError, Problem};
 use rapier3d::prelude::{
     ActiveHooks, ColliderBuilder, ColliderHandle, GenericJoint, GenericJointBuilder, JointAxesMask,
     JointAxis, MotorModel, PhysicsWorld, Pose, RigidBodyBuilder, RigidBodyHandle, Rotation,
 };
 
-use super::{Doll, PairFilter};
+use super::{Doll, PairFilter, invalid, pelvis_index};
 use crate::convert::{rotation, vector};
 use crate::error::SimError;
 
@@ -34,6 +33,7 @@ pub(super) fn insert(
     // All names are looked up before the world changes.
     let joined = joined_parts(body)?;
     let no_contact = no_contact_parts(body)?;
+    let pelvis = pelvis_index(body)?;
 
     let (parts, colliders) = insert_parts(world, body, states, &no_contact);
     filter.extend(
@@ -50,6 +50,7 @@ pub(super) fn insert(
         axes.extend(joint.axes.iter().map(|a| (handle, joint_axis(a.axis))));
     }
     Ok(Doll {
+        pelvis: parts[pelvis],
         parts,
         colliders,
         joints,
@@ -81,12 +82,8 @@ fn no_contact_parts(body: &Body) -> Result<Vec<PartPair>, SimError> {
 }
 
 fn find_part(body: &Body, name: &str, path: impl Fn() -> String) -> Result<usize, SimError> {
-    body.part_index(name).ok_or_else(|| {
-        SimError::Format(FormatError::Invalid(vec![Problem {
-            path: path(),
-            message: "must name a part".to_owned(),
-        }]))
-    })
+    body.part_index(name)
+        .ok_or_else(|| invalid(path(), "must name a part"))
 }
 
 /// Adds a rigid body and a collider for every part, in body order.

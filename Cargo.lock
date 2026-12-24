@@ -683,6 +683,8 @@ dependencies = [
  "motion-formats",
  "rapier3d",
  "thiserror",
+ "tracing",
+ "tracing-subscriber",
 ]
 
 [[package]]

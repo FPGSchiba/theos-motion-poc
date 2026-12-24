@@ -2,10 +2,13 @@
 
 use std::path::PathBuf;
 
-use motion_formats::body::{self, Body};
+use motion_formats::body::{self, Body, Shape};
+use motion_formats::envelope::{FormatName, FormatVersion};
 use motion_formats::episode::PartState;
+use motion_formats::ground::Ground;
+use motion_formats::scene::{Pose, Scene, SceneClip, Start};
 use motion_sim::doll::{Doll, PairFilter};
-use motion_sim::settings;
+use motion_sim::{SimError, World, settings};
 use rapier3d::prelude::{PhysicsWorld, Rotation, Vector};
 
 /// The human body, `bodies/human.body.ron`, loaded and validated.
@@ -109,4 +112,76 @@ impl Directions {
             }
         }
     }
+}
+
+/// The mass of [`one_part`], in kg.
+pub const MASS: f32 = 2.0;
+
+/// A body of one part, the pelvis.
+pub fn one_part(shape: Shape, friction: f32) -> Body {
+    let mut body = doll();
+    body.parts.truncate(1);
+    body.parts[0].shape = shape;
+    body.parts[0].mass = MASS;
+    body.parts[0].friction = friction;
+    body.joints.clear();
+    body.no_contact = None;
+    body
+}
+
+/// A flat ground.
+pub const FLAT: Ground = Ground::Flat { friction: 0.9 };
+
+/// A ground with bumps of ±5 cm.
+pub const BUMPY: Ground = Ground::Bumpy {
+    friction: 0.9,
+    height: 0.05,
+    cell: 0.25,
+    size: 10.0,
+    seed: 7,
+};
+
+/// A scene that starts in the rest pose above the origin, without clips, shoves or helper.
+pub fn scene(ground: Ground) -> Scene {
+    Scene {
+        format: FormatName::default(),
+        version: FormatVersion::default(),
+        name: "test".to_owned(),
+        body: "bodies/test.body.ron".to_owned(),
+        ground,
+        start: Start {
+            position: [0.0, 0.0],
+            yaw: 0.0,
+            pose: Pose::Rest,
+        },
+        clips: None,
+        shoves: None,
+        helper: None,
+        seed: 1,
+        steps: 600,
+    }
+}
+
+/// A scene on flat ground that starts in the pose of a clip. The clip does not exist.
+pub fn clip_scene() -> Scene {
+    let mut scene = scene(FLAT);
+    scene.start.pose = Pose::Clip;
+    scene.clips = Some(vec![SceneClip {
+        file: "walk.clip.json".to_owned(),
+        start_step: 0,
+        from: None,
+    }]);
+    scene
+}
+
+/// The body in a scene that starts in the rest pose, with the standard settings.
+pub fn world(body: &Body, scene: &Scene) -> World {
+    World::new(body, scene, &settings::standard(), None).expect("a valid body and scene")
+}
+
+/// The error of a world that cannot be made with the standard settings.
+pub fn refused(body: &Body, scene: &Scene, start: Option<&[PartState]>) -> SimError {
+    World::new(body, scene, &settings::standard(), start)
+        .err()
+        .expect("the world is refused")
 }

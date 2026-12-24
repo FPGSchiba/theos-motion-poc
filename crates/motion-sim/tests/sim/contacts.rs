@@ -9,20 +9,11 @@ use rapier3d::prelude::{
     ColliderBuilder, ColliderHandle, PhysicsWorld, Pose, RigidBodyBuilder, Rotation, Vector,
 };
 
-use crate::support::{self, human, insert, part_index, weightless};
+use crate::support::{self, BUMPY, FLAT, MASS, human, insert, one_part, part_index, weightless};
 
-const MASS: f32 = 2.0;
 const RADIUS: f32 = 0.1;
 /// What gravity gives a body of 1 kg in one step, in N·s.
 const WEIGHT_PER_STEP: f32 = 9.81 / 60.0;
-const FLAT: Ground = Ground::Flat { friction: 0.9 };
-const BUMPY: Ground = Ground::Bumpy {
-    friction: 0.9,
-    height: 0.05,
-    cell: 0.25,
-    size: 10.0,
-    seed: 7,
-};
 
 /// A doll on a ground.
 struct Scene {
@@ -59,18 +50,6 @@ impl Scene {
     fn states(&self) -> Vec<PartState> {
         support::states(&self.doll, &self.world)
     }
-}
-
-/// A body of one part.
-fn one_part(shape: Shape, friction: f32) -> Body {
-    let mut body = support::doll();
-    body.parts.truncate(1);
-    body.parts[0].shape = shape;
-    body.parts[0].mass = MASS;
-    body.parts[0].friction = friction;
-    body.joints.clear();
-    body.no_contact = None;
-    body
 }
 
 /// One part at `height`, turned about Y and moving along x.

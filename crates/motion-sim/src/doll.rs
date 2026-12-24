@@ -9,6 +9,7 @@ mod filter;
 
 use motion_formats::body::Body;
 use motion_formats::episode::{PartState, Target};
+use motion_formats::{FormatError, Problem};
 use rapier3d::prelude::{
     ColliderHandle, ImpulseJointHandle, JointAxis, PhysicsWorld, RigidBody, RigidBodyHandle,
 };
@@ -30,6 +31,7 @@ const FAILED: PartState = PartState {
 #[derive(Debug, Clone)]
 pub struct Doll {
     parts: Vec<RigidBodyHandle>,
+    pelvis: RigidBodyHandle,
     colliders: Vec<ColliderHandle>,
     joints: Vec<ImpulseJointHandle>,
     /// Every motor axis, in the order of the axis list of the body.
@@ -60,6 +62,12 @@ impl Doll {
         &self.parts
     }
 
+    /// The rigid body of the part with the role `Pelvis`.
+    #[must_use]
+    pub fn pelvis(&self) -> RigidBodyHandle {
+        self.pelvis
+    }
+
     /// The colliders of the parts, in body order.
     #[must_use]
     pub fn colliders(&self) -> &[ColliderHandle] {
@@ -73,7 +81,8 @@ impl Doll {
     }
 
     /// Sets the targets of the motors, one per axis in the order of the axis list. They hold until
-    /// they are set again. An axis without a target keeps its old one.
+    /// they are set again. An axis without a target keeps its old one, and targets beyond the last
+    /// axis are ignored.
     pub fn set_targets(&self, world: &mut PhysicsWorld, targets: &[Target]) {
         for (&(joint, axis), target) in self.axes.iter().zip(targets) {
             // Parts never sleep, so there is nothing to wake up.
@@ -123,6 +132,23 @@ pub fn rest_states(body: &Body) -> Vec<PartState> {
             angular_velocity: [0.0; 3],
         })
         .collect()
+}
+
+/// The place of the pelvis in the list of parts.
+///
+/// # Errors
+/// [`SimError::Format`] when no part has the role `Pelvis`; a valid body has one.
+pub(crate) fn pelvis_index(body: &Body) -> Result<usize, SimError> {
+    body.pelvis()
+        .ok_or_else(|| invalid("parts".to_owned(), "must have a part with the role Pelvis"))
+}
+
+/// The error for one broken rule of a body.
+fn invalid(path: String, message: &str) -> SimError {
+    SimError::Format(FormatError::Invalid(vec![Problem {
+        path,
+        message: message.to_owned(),
+    }]))
 }
 
 /// The rigid body of a part, or `None` when the part has failed. We never disable a body or a
