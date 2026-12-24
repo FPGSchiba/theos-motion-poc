@@ -5,6 +5,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
+use motion_formats::episode::EpisodeReader;
 use tempfile::TempDir;
 
 /// The first bytes of every `.rrd` (`RRD_FOURCC` of `re_log_encoding`).
@@ -32,6 +33,14 @@ fn run(command: &mut Command) -> std::io::Result<Output> {
 
 fn stderr(output: &Output) -> String {
     String::from_utf8_lossy(&output.stderr).into_owned()
+}
+
+/// The number of whole steps in an episode file that is cut off.
+fn whole_steps(cut: &Path) -> Result<usize, Box<dyn std::error::Error>> {
+    let mut reader = EpisodeReader::new(fs::File::open(cut)?)?;
+    let steps = reader.by_ref().take_while(Result::is_ok).count();
+    assert!(reader.end().is_none(), "the file is not cut off");
+    Ok(steps)
 }
 
 fn assert_recording(rrd: &Path) -> TestResult {
@@ -85,14 +94,17 @@ fn a_cut_episode_is_shown_with_a_warning_that_counts_its_steps() -> TestResult {
     let folder = folder()?;
     let bytes = fs::read(example())?;
     let cut = folder.path().join("cut.msgpack");
-    // Without its last bytes the end record is missing.
-    fs::write(&cut, &bytes[..bytes.len() - 8])?;
+    // The cut is inside the last step, so that step does not count.
+    fs::write(&cut, &bytes[..bytes.len() - 100])?;
+    let steps = whole_steps(&cut)?;
+    assert!(steps > 0);
     let out = folder.path().join("cut.rrd");
     let output = run(&mut motion(&[&cut, Path::new("--save"), &out]))?;
     assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
     let text = stderr(&output);
     assert!(text.contains("cut.msgpack"), "{text}");
-    assert!(text.contains("cut off after"), "{text}");
+    let count = format!("cut off after {steps} steps");
+    assert!(text.contains(&count), "{count}: {text}");
     assert_recording(&out)?;
     Ok(())
 }

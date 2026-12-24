@@ -28,5 +28,4 @@ motion replay <EPISODE> [SECOND] [--save <FILE.rrd>]
 
 Shows one or two recorded episodes next to each other in the rerun viewer (it needs
 [uv](https://docs.astral.sh/uv/)), or, with `--save`, writes the recording to an `.rrd` file and
-opens no viewer. An episode that is cut off is shown as far as it
-goes, with a warning.
+opens no viewer. An episode that is cut off is shown as far as it goes, with a warning.

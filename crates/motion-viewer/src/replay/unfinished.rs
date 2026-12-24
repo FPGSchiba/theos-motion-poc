@@ -119,12 +119,15 @@ fn check_footer(rrd: &Path) -> io::Result<()> {
 mod tests {
     use std::io::ErrorKind;
     use std::sync::atomic::{AtomicUsize, Ordering};
-    use std::time::Duration;
+    use std::time::{Duration, Instant};
 
     use rerun::RecordingStreamBuilder;
     use rerun::sink::FileSink;
 
     use super::*;
+
+    /// How long a flush may take.
+    const FLUSH_TIMEOUT: Duration = Duration::from_secs(30);
 
     /// A disk with room for some bytes. The room is shared, so a test can empty it later.
     struct Disk {
@@ -168,9 +171,13 @@ mod tests {
                 .log("text", &rerun::TextLog::new("a line"))
                 .expect("queued");
         }
-        // A flush that waits in the queue when the writer fails is what hangs rerun. Its own
-        // result is not the point: after an error it is an error.
-        let _ = stream.flush_with_timeout(Duration::from_secs(30));
+        // A flush that waits in the queue when the writer fails is what hangs rerun.
+        let start = Instant::now();
+        let flushed = stream.flush_with_timeout(FLUSH_TIMEOUT);
+        let took = start.elapsed();
+        assert!(took < FLUSH_TIMEOUT / 2, "the flush took {took:?}");
+        // The writer hides its error from rerun, so the flush succeeds on a full disk as well.
+        assert!(flushed.is_ok(), "{flushed:?}");
         if let Some(left) = room_after_flush {
             room.store(left, Ordering::SeqCst);
         }
