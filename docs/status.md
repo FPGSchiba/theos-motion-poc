@@ -9,11 +9,11 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
 | P00 | Foundation and gate | 0 | done | #2 | #3 |
 | P01 | Contracts | 0 | done | #6 | #7 |
 | P02 | Doll and world | 1 | todo | | |
-| P03 | Clip pipeline | 1 | todo | | |
-| P04 | Recorder and viewer | 1 | todo | | |
+| P03 | Clip pipeline | 1 | spec-pr | #11 | |
+| P04 | Recorder and viewer | 1 | spec-pr | #12 | |
 | P05 | Training bridge | 1 | todo | | |
 | P06 | PPO trainer | 1 | spec-pr | #PR | |
-| P07 | Metrics | 1 | todo | | |
+| P07 | Metrics | 1 | spec-pr | #10 | |
 | P08 | Driven doll | 2 | todo | | |
 | P09 | Standing task | 2 | todo | | |
 | P10 | Imitation | 3 | todo | | |
@@ -24,7 +24,10 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
 
 | Phase | Worktree | Branch | Owns | Uses |
 |---|---|---|---|---|
-| P06 | `.worktrees/P06-ppo-trainer-spec` | `spec/P06-ppo-trainer` | `python/motion_trainer/`, `tests/trainer/`, `crates/motion-policy/`; shared with P05: root `pyproject.toml`, `uv.lock` | contracts `layout` and `results` (physics settings); the vector environment of P05 |
+| P07 (refinement) | `.worktrees/P07-metrics-spec` | `spec/P07-metrics` | `docs/specs/phases/P07-metrics.md`, `docs/decisions/0012-metric-definitions.md` | contracts `episode`, `strikes`, `scene`, `clip`, `body`, `results`; `crates/motion-formats` |
+| P03 (refinement) | `.worktrees/P03-clip-pipeline-spec` | `spec/P03-clip-pipeline` | `docs/specs/phases/P03-clip-pipeline.md`, decision 0008; planned for the build: `crates/motion-clips/**`, `crates/motion-import/**`, `crates/motion-cli/src/commands/fetch_clips.rs`, `clips/**`, `data/LICENSES.md`, forward kinematics in `crates/motion-formats` (own PR) | contracts `clip`, `body`, `scene`; `bodies/human.body.ron` (P02) |
+| P04 (refinement) | `.worktrees/P04-recorder-viewer-spec` | `spec/P04-recorder-viewer` | `docs/specs/phases/P04-recorder-and-viewer.md`, decision 0009, the advisory exceptions in `deny.toml` (own PR); planned for the build: `crates/motion-record/**`, `crates/motion-viewer/**`, `crates/motion-cli/src/commands/replay.rs` | contracts `episode`, `body`, `scene`; `part_poses` (P03); the skeleton of `crates/motion-cli` |
+| P06 (refinement) | `.worktrees/P06-ppo-trainer-spec` | `spec/P06-ppo-trainer` | `python/motion_trainer/`, `tests/trainer/`, `crates/motion-policy/`; shared with P05: root `pyproject.toml`, `uv.lock` | contracts `layout` and `results` (physics settings); the vector environment of P05 |
 
 ## Result questions
 
@@ -50,8 +53,6 @@ pass  github
 
 ## Needs Jann
 
-- Which walk and punch clips to use first (P03): 100STYLE has walks; punches may need Quaternius or
-  an own recording.
 - P00: whether a push that changes only unprotected files should keep `approved`. Built as in
   theos-editor: every push that changes the pull request's diff removes it. Recommendation: keep.
 - P00: the gate has not run in full on a Windows machine; the `windows` job of `platforms` stands in
