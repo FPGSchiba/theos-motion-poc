@@ -1,0 +1,11 @@
+# Nextest profiles for the gate. `gate/nextest.toml` is the original and `.config/nextest.toml`
+# its copy, which is where nextest looks; `cargo xtask lints` keeps the two identical.
+# `default` is for local runs and `ci` for GitHub Actions.
+
+[profile.default]
+retries = 0
+fail-fast = false
+
+[profile.ci]
+retries = 0
+fail-fast = false

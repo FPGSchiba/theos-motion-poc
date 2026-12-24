@@ -1,0 +1,36 @@
+[project]
+name = "theos-motion-poc"
+version = "0.1.0"
+description = "Learned, physically simulated character motion with Rapier and PPO"
+requires-python = ">=3.14,<3.15"
+dependencies = []
+
+[tool.uv]
+package = false
+
+[dependency-groups]
+dev = [
+    "ruff==0.17.8",
+    "pytest==9.2.0",
+]
+
+[tool.ruff]
+line-length = 100
+# No notebooks: ruff reads them by default, but a pull request that changes only a notebook does not
+# run the `python` check (`python` in gate/code-paths.toml), and the check for reasons skips them.
+extend-exclude = ["reference", "xtask/tests/fixtures", "*.ipynb"]
+
+[tool.ruff.format]
+# ruff also formats the Python blocks in Markdown files, but a pull request that changes only docs
+# does not run the `python` check.
+exclude = ["*.md"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "PGH004"]
+
+[tool.pytest.ini_options]
+# Test files in different folders may have the same name. The `python` check ignores `addopts` and
+# passes the same option itself.
+addopts = ["--import-mode=importlib"]
+testpaths = ["tests"]
+norecursedirs = ["fixtures"]

@@ -1,0 +1,67 @@
+# The approval of a pull request that touches a protected path (docs/gate.md section 5).
+#
+# The job runs the gate of the base commit, not the one the pull request brings: it checks out that
+# commit and runs its xtask, with its list of protected paths, over the changes of the pull request,
+# which it reads only as git objects.
+#
+# The one exception is a base without a gate, that is without xtask/Cargo.toml: then the job checks
+# out the head and runs the gate found there. That is the pull request that adds the gate (P00).
+# It is acceptable because the condition looks at the files of the base, which a pull request cannot
+# change: once `main` has a gate, no pull request to `main` can take that way. Jann reads and merges
+# the pull request that adds the gate by hand. All this holds for pull requests to `main`: one to
+# another branch is judged by the gate of that branch.
+#
+# GitHub takes this file itself from the pull request, as for every `pull_request` event. A change to
+# it is a change to a protected path, which the working rules leave to Jann (CLAUDE.md, hard rules).
+#
+# The token labels and comments on the pull request, so this is the one job that may write. What the
+# token changes starts no new run.
+name: approval
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened, labeled, unlabeled]
+
+env:
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+  CARGO_PROFILE_TEST_DEBUG: line-tables-only
+
+permissions:
+  contents: read
+
+# A run is never cancelled halfway through its changes to the labels. A run that still waits can be
+# replaced by the run of a newer event. That fails closed: when it was the run of the label
+# `approved`, no approval is recorded, the check stays red and Jann adds the label again.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  approval:
+    name: approval
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: write # labels and comments
+      issues: write # creates a label that is missing
+    steps:
+      # The credentials stay: xtask fetches the head of the pull request from `origin`.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          fetch-depth: 0
+          persist-credentials: true
+      # Only for a base without a gate: see above.
+      - if: hashFiles('xtask/Cargo.toml') == ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: true
+      # `./` is the checkout above, so the action and the source it builds are those of the base.
+      # `$/` would be the commit of this workflow file, which the pull request brings.
+      - uses: ./.github/actions/xtask
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: target/xtask-bin/debug/xtask --root . approval

@@ -1,0 +1,87 @@
+# The checks of docs/gate.md section 1 that need no pull request, in three jobs side by side. Each
+# job runs `cargo xtask gate` with the checks it owns, and xtask decides every verdict, also that a
+# check is not needed: a required job always runs and reports. The name of a job is the required
+# status check of `main` (gate/ruleset-main.json).
+#
+# Every run restores the caches; only a run of `main` saves them (the actions carry the condition),
+# so a pull request never writes a cache that another run reads.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# The same in every workflow: the build cache is keyed on these.
+env:
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+  CARGO_PROFILE_TEST_DEBUG: line-tables-only
+
+permissions:
+  contents: read
+
+# A newer push to a pull request cancels its older run. Every other run has a group of its own.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+# Every job fetches the history: the changed paths since the merge base decide which checks are
+# needed, and `commit-msg` reads the commits.
+jobs:
+  gate:
+    name: gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          cache-key: gate
+          checks: deny
+          save-xtask: true
+      - run: cargo xtask gate --skip test,python
+
+  test:
+    name: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          cache-key: test
+          checks: test
+      - run: cargo xtask gate --only test
+
+  # Needs no Rust toolchain, so it takes the cached xtask. uv is installed only when the change
+  # touches Python; the check always runs and says itself when it is not needed.
+  python:
+    name: python
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/xtask
+      - id: needs
+        run: target/xtask-bin/debug/xtask --root . needs python
+      - id: uv
+        if: steps.needs.outputs.needed == 'true'
+        run: |
+          version="$(target/xtask-bin/debug/xtask --root . tools --print-pin uv)"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+      - if: steps.needs.outputs.needed == 'true'
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: ${{ steps.uv.outputs.version }}
+          enable-cache: false
+      - run: target/xtask-bin/debug/xtask --root . gate --only python

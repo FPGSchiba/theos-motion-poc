@@ -1,0 +1,77 @@
+# The checks that can differ from Linux, on Windows and on macOS (Apple silicon): for every pull
+# request that touches code, weekly and on demand. They are not required, because a runner may queue
+# for long (docs/gate.md section 1).
+name: platforms
+
+on:
+  pull_request:
+  schedule:
+    - cron: "0 4 * * 1"
+  workflow_dispatch:
+
+env:
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+  CARGO_PROFILE_TEST_DEBUG: line-tables-only
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  # Asks once, on Linux, whether the change needs any of the checks, so a change without code starts
+  # no Windows or macOS runner. The weekly and the manual run need all of them.
+  select:
+    name: select
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      needed: ${{ steps.needs.outputs.needed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/xtask
+      - id: needs
+        run: target/xtask-bin/debug/xtask --root . needs clippy,test,python
+
+  # The two jobs call `cargo xtask`, because the binary is `xtask.exe` on Windows, and use bash,
+  # because PowerShell splits the list of checks at its commas.
+  windows:
+    name: windows
+    needs: select
+    if: needs.select.outputs.needed == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          cache-key: windows
+          checks: clippy,test,python
+      - shell: bash
+        run: cargo xtask gate --only clippy,test,python
+
+  macos:
+    name: macos
+    needs: select
+    if: needs.select.outputs.needed == 'true'
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          cache-key: macos
+          checks: clippy,test,python
+      - shell: bash
+        run: cargo xtask gate --only clippy,test,python
