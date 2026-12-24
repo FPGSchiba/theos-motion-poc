@@ -6,9 +6,7 @@ use std::fmt;
 use motion_formats::episode::{PartState, Step};
 
 use crate::episode::Episode;
-
-/// How far the length of a rotation may be from 1.
-const ROTATION_TOLERANCE: f64 = 1e-2;
+use crate::geometry::is_rotation;
 
 /// Where the first number that cannot be measured is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -59,18 +57,6 @@ fn part_is_broken(state: &PartState) -> bool {
         || !all_finite(&state.velocity)
         || !all_finite(&state.angular_velocity)
         || !is_rotation(&state.rotation)
-}
-
-fn is_rotation(rotation: &[f32; 4]) -> bool {
-    if !all_finite(rotation) {
-        return false;
-    }
-    let length = rotation
-        .iter()
-        .map(|&v| f64::from(v) * f64::from(v))
-        .sum::<f64>()
-        .sqrt();
-    (length - 1.0).abs() <= ROTATION_TOLERANCE
 }
 
 fn all_finite(values: &[f32]) -> bool {

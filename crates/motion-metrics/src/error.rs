@@ -31,4 +31,24 @@ pub enum MetricsError {
         /// The step of the pose.
         step: u32,
     },
+    /// A striker is the chest or the pelvis itself, so it has no limb and no shoulder.
+    #[error("the striker `{part}` is the chest or the pelvis, so it has no limb")]
+    StrikerWithoutLimb {
+        /// The name of the part.
+        part: String,
+    },
+    /// An attempt names a part that the body does not have or that is no striker.
+    #[error("attempts[{attempt}].part: the body has no striker `{part}`")]
+    AttemptPart {
+        /// The index of the attempt.
+        attempt: usize,
+        /// The name it gives.
+        part: String,
+    },
+    /// An attempt ends before it starts.
+    #[error("attempts[{attempt}].last_step: must not be before first_step")]
+    AttemptSteps {
+        /// The index of the attempt.
+        attempt: usize,
+    },
 }

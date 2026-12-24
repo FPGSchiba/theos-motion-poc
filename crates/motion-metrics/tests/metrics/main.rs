@@ -8,5 +8,7 @@ mod fall;
 mod helper;
 mod joint_error;
 mod sliding;
+mod strike_oracle;
+mod strikes;
 mod support;
 mod totals;

@@ -14,8 +14,7 @@ use crate::counts::Counts;
 use crate::episode::Episode;
 use crate::error::MetricsError;
 use crate::helper::Helper;
-use crate::joint_error::JointError;
-use crate::joint_error::Reference;
+use crate::joint_error::{JointError, Reference};
 use crate::measured::Measured;
 use crate::sliding::Sliding;
 

@@ -1,16 +1,13 @@
 //! The joint position error against a clip, and the pelvis drift (spec §5.6).
 
 use glam::DVec3;
-use motion_formats::body::Body;
 
 use crate::error::MetricsError;
-use crate::geometry::{carried_by, vec3};
+use crate::geometry::{Anchor, carried_by, is_rotation, vec3};
 use crate::measured::Measured;
 use crate::number::as_f64;
 use crate::totals::{Input, Metric, Value};
 
-/// How far a rotation's length may differ from 1.
-const UNIT_TOLERANCE: f64 = 1e-2;
 /// Centimetres in a metre.
 const CM: f64 = 100.0;
 
@@ -66,7 +63,11 @@ impl Metric for JointError {
         let Some(pelvis) = body.pelvis() else {
             return Ok(Self::default());
         };
-        let joints = joint_points(body);
+        let joints: Vec<Anchor> = body
+            .joints
+            .iter()
+            .filter_map(|joint| Anchor::of(body, joint))
+            .collect();
         let mut sum = Self::default();
         for (n, step) in measured.steps().iter().enumerate() {
             let Some(pose) = reference.pose(n) else {
@@ -113,13 +114,13 @@ impl Metric for JointError {
 
 impl JointError {
     /// The sums of one compared step: the body in `own` against the clip in `pose`.
-    fn compare(own: &[PartPose], pose: &[PartPose], pelvis: usize, joints: &[Joint]) -> Self {
+    fn compare(own: &[PartPose], pose: &[PartPose], pelvis: usize, joints: &[Anchor]) -> Self {
         let (own_pelvis, clip_pelvis) = (vec3(&own[pelvis].position), vec3(&pose[pelvis].position));
         let errors = joints
             .iter()
             .map(|joint| {
-                let mine = joint.at(own) - own_pelvis;
-                let theirs = joint.at(pose) - clip_pelvis;
+                let mine = place(joint, own) - own_pelvis;
+                let theirs = place(joint, pose) - clip_pelvis;
                 (mine - theirs).length()
             })
             .sum();
@@ -134,49 +135,18 @@ impl JointError {
     }
 }
 
-/// A joint's anchor: carried by its child part, at `local` in the child's frame.
-struct Joint {
-    child: usize,
-    local: DVec3,
-}
-
-impl Joint {
-    /// Where the anchor is when the parts are in `pose`.
-    fn at(&self, pose: &[PartPose]) -> DVec3 {
-        let part = &pose[self.child];
-        carried_by(&part.position, &part.rotation, self.local)
-    }
-}
-
-/// The joints of `body`: the anchor of each in the frame of its child (`anchor − position`).
-fn joint_points(body: &Body) -> Vec<Joint> {
-    body.joints
-        .iter()
-        .filter_map(|joint| {
-            let child = body.part_index(&joint.child)?;
-            let local = vec3(&joint.anchor) - vec3(&body.parts[child].position);
-            Some(Joint { child, local })
-        })
-        .collect()
+/// Where the anchor of a joint is when the parts are in `pose`.
+fn place(anchor: &Anchor, pose: &[PartPose]) -> DVec3 {
+    let part = &pose[anchor.child];
+    carried_by(&part.position, &part.rotation, anchor.local)
 }
 
 /// A pose of `parts` parts that are finite and have rotations of length about 1.
 fn check(pose: &[PartPose], parts: usize, n: usize) -> Result<(), MetricsError> {
     let fits = pose.len() == parts
-        && pose.iter().all(|part| {
-            let finite = part
-                .position
-                .iter()
-                .chain(&part.rotation)
-                .all(|v| v.is_finite());
-            let length = part
-                .rotation
-                .iter()
-                .map(|&v| f64::from(v).powi(2))
-                .sum::<f64>()
-                .sqrt();
-            finite && (length - 1.0).abs() <= UNIT_TOLERANCE
-        });
+        && pose
+            .iter()
+            .all(|part| part.position.iter().all(|v| v.is_finite()) && is_rotation(&part.rotation));
     if fits {
         Ok(())
     } else {

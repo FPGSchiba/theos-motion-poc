@@ -293,7 +293,8 @@ fn a_body_without_joints_has_a_drift_but_no_error() {
     close(value(&measures, "compared_time"), 10.0 / 60.0);
 }
 
-/// The error of comparing the walker with `steps` when step `at` of the reference is `bad`.
+/// The step that is named when the walker at rest is compared with a reference of `steps`; none
+/// when the reference is accepted.
 fn refused(steps: Vec<Option<Vec<PartPose>>>) -> Option<u32> {
     let episode = episode(10, |_, _| {});
     let reference = Reference::new(steps);

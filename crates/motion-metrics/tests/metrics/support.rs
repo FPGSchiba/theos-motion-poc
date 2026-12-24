@@ -119,6 +119,32 @@ pub fn header() -> Header {
     }
 }
 
+/// [`header`] for a walker that also strikes with `back_hand` on its other side: a limb of one
+/// part of 4 kg, with its shoulder at (-0.25, 1.5, 0). It is the last part of the body.
+pub fn two_handed() -> Header {
+    let mut header = header();
+    let body = &mut header.body;
+    let hand = &body.parts[index("hand")];
+    let back_hand = Part {
+        name: "back_hand".to_owned(),
+        mass: 4.0,
+        position: [-1.0, 1.5, 0.0],
+        ..hand.clone()
+    };
+    let shoulder = Joint {
+        name: "back_shoulder".to_owned(),
+        parent: "chest".to_owned(),
+        child: "back_hand".to_owned(),
+        anchor: [-0.25, 1.5, 0.0],
+        ..body.joints[0].clone()
+    };
+    header.start.push(at_rest(back_hand.position));
+    body.parts.push(back_hand);
+    body.joints.push(shoulder);
+    assert!(body::validate(body).is_ok(), "the body is valid");
+    header
+}
+
 fn at_rest(position: [f32; 3]) -> PartState {
     PartState {
         position,
