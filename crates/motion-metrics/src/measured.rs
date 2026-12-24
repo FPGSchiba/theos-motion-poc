@@ -6,6 +6,7 @@ use crate::broken::first_broken;
 use crate::episode::Episode;
 use crate::error::MetricsError;
 use crate::fall::FallRule;
+use crate::totals::as_f64;
 
 /// An episode that is not broken, cut at its fall: every metric reads only these steps.
 #[derive(Debug, Clone, Copy)]
@@ -63,10 +64,6 @@ impl<'a> Measured<'a> {
     /// The measured time in seconds: the number of steps over the steps per second.
     #[must_use]
     pub fn seconds(&self) -> f64 {
-        steps_as_f64(self.count) / f64::from(self.header().physics.steps_per_second)
+        as_f64(self.count) / f64::from(self.header().physics.steps_per_second)
     }
-}
-
-fn steps_as_f64(count: usize) -> f64 {
-    u32::try_from(count).map_or(f64::from(u32::MAX), f64::from)
 }

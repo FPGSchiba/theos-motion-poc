@@ -13,7 +13,9 @@ use motion_formats::strike::Attempt;
 use crate::counts::Counts;
 use crate::episode::Episode;
 use crate::error::MetricsError;
+use crate::helper::Helper;
 use crate::measured::Measured;
+use crate::sliding::Sliding;
 
 /// What is asked of the strikes of an episode.
 #[derive(Debug, Clone, Copy)]
@@ -122,6 +124,8 @@ macro_rules! metrics {
 
 metrics! {
     counts: Counts,
+    helper: Helper,
+    sliding: Sliding,
 }
 
 impl Totals {
@@ -161,4 +165,9 @@ fn measure(value: Value, given: &BTreeMap<String, ConditionValue>) -> Measure {
         unit: value.unit.to_owned(),
         conditions: (!map.is_empty()).then(|| Conditions::new(map)),
     }
+}
+
+/// A count as a number; a count beyond 2^32 is not reached by any sweep.
+pub(crate) fn as_f64<T: TryInto<u32>>(n: T) -> f64 {
+    n.try_into().map_or(f64::from(u32::MAX), f64::from)
 }

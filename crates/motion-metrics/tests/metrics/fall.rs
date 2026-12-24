@@ -1,5 +1,5 @@
-//! Tests of the fall rule, the measured steps and the totals of a point (task 2). Every episode
-//! is synthetic: the walker at rest, with the contacts or heights each test needs.
+//! Tests of the fall rule and the measured steps (task 2). Every episode is synthetic: the walker
+//! at rest, with the contacts or heights each test needs.
 
 use motion_formats::episode::{ContactOther, EndReason, Header, Step};
 use motion_formats::ground::{self, Ground};
@@ -11,7 +11,7 @@ fn rule(header: &Header) -> FallRule {
     FallRule::new(&header.body, &header.scene.ground).expect("the ground is valid")
 }
 
-/// The first step of an episode of `count` steps in which `change` touches the pelvis.
+/// A change that puts the pelvis at `[x, y, z]` in step 0.
 fn pelvis_at(y: f32, x: f32, z: f32) -> impl Fn(u32, &mut Step) {
     move |n, step| {
         if n == 0 {

@@ -2,7 +2,7 @@
 
 use crate::error::MetricsError;
 use crate::measured::Measured;
-use crate::totals::{Input, Metric, Value};
+use crate::totals::{Input, Metric, Value, as_f64};
 
 /// How many episodes there were, how many were broken, how many fell, and for how long steps
 /// were measured.
@@ -43,20 +43,15 @@ impl Metric for Counts {
 
     fn values(&self) -> Vec<Value> {
         let mut values = vec![
-            Value::new("episodes", count(self.episodes), "count"),
-            Value::new("broken_episodes", count(self.broken), "count"),
-            Value::new("falls", count(self.falls), "count"),
+            Value::new("episodes", as_f64(self.episodes), "count"),
+            Value::new("broken_episodes", as_f64(self.broken), "count"),
+            Value::new("falls", as_f64(self.falls), "count"),
             Value::new("measured_time", self.seconds, "s"),
         ];
         if self.seconds > 0.0 {
-            let per_minute = count(self.falls) / (self.seconds / 60.0);
+            let per_minute = as_f64(self.falls) / (self.seconds / 60.0);
             values.push(Value::new("falls_per_minute", per_minute, "1/min"));
         }
         values
     }
-}
-
-/// A count as a number; a count beyond 2^32 is not reached by any sweep.
-fn count(n: u64) -> f64 {
-    u32::try_from(n).map_or(f64::from(u32::MAX), f64::from)
 }

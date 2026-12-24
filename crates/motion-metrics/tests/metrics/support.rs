@@ -4,15 +4,17 @@
 use std::f32::consts::PI;
 
 use motion_formats::body::{self, Axis, Body, Joint, JointAxis, Limits, Motor, Part, Role, Shape};
+use motion_formats::conditions::Conditions;
 use motion_formats::episode::{
     Contact, ContactOther, EndReason, Header, HelperWrench, PartState, Step, Target,
 };
 use motion_formats::ground::Ground;
 use motion_formats::physics::{JointKind, PhysicsSettings};
+use motion_formats::results::Measure;
 use motion_formats::scene::{self, Pose, Scene, Start};
 use motion_formats::{FormatName, FormatVersion};
 
-use motion_metrics::Episode;
+use motion_metrics::{Episode, Input, StrikeMode, Totals};
 
 /// The walker: 50 kg, balls of radius 0.0625, friction 0.8, one axis per joint. With gravity
 /// `[0, -10, 0]` it weighs 500 N.
@@ -196,4 +198,21 @@ pub fn fall_in_step(part: &str, at: u32) -> impl Fn(u32, &mut Step) {
             step.contacts.push(ground_contact(&part, [0.0; 3]));
         }
     }
+}
+
+/// Every value the totals of `episode` give, with the walker's striker skipped.
+pub fn measures(episode: &Episode) -> Vec<Measure> {
+    let totals = Totals::of(&Input {
+        episode,
+        strikes: StrikeMode::Skip,
+    })
+    .expect("the episode can be measured");
+    totals
+        .measures(&Conditions::default())
+        .expect("no condition is reserved")
+}
+
+/// The value called `name`, when it is written.
+pub fn value(measures: &[Measure], name: &str) -> Option<f64> {
+    measures.iter().find(|m| m.name == name).map(|m| m.value)
 }

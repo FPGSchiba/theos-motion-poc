@@ -22,4 +22,7 @@ pub enum MetricsError {
         /// The name that is taken.
         name: String,
     },
+    /// The body has no weight, so a force cannot be a share of it.
+    #[error("the body has no weight: the gravity of the world is 0")]
+    NoWeight,
 }

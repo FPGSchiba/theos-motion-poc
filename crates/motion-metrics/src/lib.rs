@@ -11,7 +11,10 @@ mod counts;
 mod episode;
 mod error;
 mod fall;
+mod geometry;
+mod helper;
 mod measured;
+mod sliding;
 mod totals;
 
 pub use broken::{BrokenAt, first_broken};

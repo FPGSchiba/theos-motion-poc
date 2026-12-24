@@ -137,7 +137,11 @@ fn every_measure_carries_the_given_conditions() {
     let measures = totals(&episode(60, |_, _| {}))
         .measures(&given)
         .expect("no condition is reserved");
-    assert_eq!(measures.len(), 5, "four counts and the ratio");
+    assert_eq!(
+        measures.len(),
+        7,
+        "four counts, the ratio, the helper share and the footsteps"
+    );
     for measure in &measures {
         assert_eq!(
             measure.conditions.as_ref(),

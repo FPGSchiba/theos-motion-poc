@@ -5,5 +5,7 @@
 
 mod episode;
 mod fall;
+mod helper;
+mod sliding;
 mod support;
 mod totals;
