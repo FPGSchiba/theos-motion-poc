@@ -163,27 +163,36 @@ fn an_episode_of_the_world_is_accepted_by_the_contract() {
 }
 
 #[test]
-fn a_push_lasts_one_step() {
+fn a_push_lasts_one_step_and_acts_on_the_centre() {
     let body = one_part(BALL, 0.8);
-    let whole = [push(0, [60.0, 0.0, 0.0])];
-    let split = [push(0, [40.0, 0.0, 0.0]), push(0, [20.0, 0.0, 0.0])];
+    // Along every axis, so that a push beside the centre would turn the ball wherever it acts.
+    let whole = [push(0, [60.0, -30.0, 45.0])];
+    let split = [push(0, [40.0, 0.0, 45.0]), push(0, [20.0, -30.0, 0.0])];
     for pushes in [whole.as_slice(), split.as_slice()] {
         let mut world = in_the_air(&body, false);
-        let pushed = step(&mut world, &pushing(&body, pushes)).parts[0].velocity;
-        let wanted = 60.0 / 60.0 / MASS;
+        let pushed = step(&mut world, &pushing(&body, pushes)).parts[0];
+        let wanted = Vector::from_array(whole[0].force) / 60.0 / MASS;
+        let tolerance = 0.01 * wanted.length();
         assert!(
-            is_near(pushed, [wanted, 0.0, 0.0], 0.01 * wanted),
+            is_near(pushed.velocity, wanted.to_array(), tolerance),
+            "{pushed:?}"
+        );
+        assert!(
+            is_near(pushed.angular_velocity, [0.0; 3], 1e-4),
             "{pushed:?}"
         );
         for _ in 0..10 {
-            let later = step(&mut world, &Controls::rest(&body)).parts[0].velocity;
-            assert!(is_near(later, pushed, 1e-6), "{later:?} after {pushed:?}");
+            let later = step(&mut world, &Controls::rest(&body)).parts[0];
+            assert!(
+                is_near(later.velocity, pushed.velocity, 1e-6),
+                "{later:?} after {pushed:?}"
+            );
         }
     }
 }
 
 #[test]
-fn a_push_acts_on_the_centre_of_its_part() {
+fn a_push_moves_its_part_and_the_whole_body() {
     let body = doll();
     let hand = part_index(&body, "hand");
     let mut world = in_the_air(&body, false);

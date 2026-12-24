@@ -32,9 +32,15 @@ impl World {
     /// Puts the body into the scene.
     ///
     /// With the pose `Rest` the start follows from the scene, and `start` must be `None`. With
-    /// `Clip` it holds the state of every part in body order, already placed in the scene. Shoves
-    /// and the helper of the scene are not applied, and a warning is logged for each of the two:
-    /// the caller turns them into [`Controls`].
+    /// `Clip` it holds the state of every part in body order, already placed in the scene: turned by
+    /// the yaw, moved so that the pelvis is above the position, and raised by `height` on bumpy
+    /// ground. That is the caller's job; the world moves nothing.
+    ///
+    /// Shoves and the helper of the scene are not applied, and a warning is logged for each of the
+    /// two: the caller turns them into [`Controls`].
+    ///
+    /// To replay an episode, pass `None` for a scene with `Rest` and the `start` of its header for
+    /// one with `Clip`. In both cases [`World::start`] can then be compared with that header.
     ///
     /// # Errors
     /// [`SimError::Format`] when settings, body or scene are invalid or do not fit together,
@@ -104,8 +110,10 @@ impl World {
     /// own. The buffers of `step` are used again, so pass the same one every time (see
     /// [`empty_step`]).
     ///
-    /// A simulation that breaks is no error: `step` holds what came out, NaN for a part that went
-    /// non-finite, and the caller ends the episode.
+    /// A simulation that breaks is no error: `step` holds what came out, and the caller ends the
+    /// episode. When one part goes non-finite, usually all parts of the doll are NaN at once. But a
+    /// part can also take absurd values that are finite, without any NaN, so the caller needs
+    /// limits of its own as well.
     ///
     /// # Errors
     /// [`SimError::TargetCount`], [`SimError::PushPart`] and [`SimError::ControlNotFinite`] for
