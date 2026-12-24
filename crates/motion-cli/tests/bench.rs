@@ -2,8 +2,8 @@
 
 use std::error::Error;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
-use std::time::Instant;
+use std::process::{Command, Output, Stdio};
+use std::time::{Duration, Instant};
 
 use motion_formats::conditions::ConditionValue;
 use motion_formats::results::{self, Physics};
@@ -11,24 +11,50 @@ use tempfile::TempDir;
 
 type TestResult = Result<(), Box<dyn Error>>;
 
+/// So many steps that measuring them would take many minutes: a refusal must come first.
+const ENDLESS: &str = "4000000000";
+/// The longest a refusal may take; it is slack for a loaded runner.
+const REFUSAL_LIMIT: Duration = Duration::from_secs(60);
+
 /// The root of the repository, where the paths of the contracts start.
 fn repo_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
-/// Runs `motion bench` in `dir`; git may not look for a repository above `ceiling`.
-fn bench_in(dir: &Path, ceiling: &Path, args: &[&str]) -> std::io::Result<Output> {
-    Command::new(env!("CARGO_BIN_EXE_motion"))
+/// `motion bench` in `dir`; git may not look for a repository above `ceiling`.
+fn command(dir: &Path, ceiling: &Path, args: &[&str]) -> Command {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_motion"));
+    command
         .arg("bench")
         .args(args)
         .current_dir(dir)
-        .env("GIT_CEILING_DIRECTORIES", ceiling)
-        .output()
+        .env("GIT_CEILING_DIRECTORIES", ceiling);
+    command
 }
 
 fn bench(args: &[&str]) -> std::io::Result<Output> {
     let root = repo_root();
-    bench_in(&root, &root, args)
+    command(&root, &root, args).output()
+}
+
+/// Runs a bench that must refuse its arguments. One that measures instead is stopped at the limit
+/// and is an error.
+fn refused_bench(args: &[&str]) -> Result<Output, Box<dyn Error>> {
+    let root = repo_root();
+    let started = Instant::now();
+    let mut child = command(&root, &root, args)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()?;
+    while child.try_wait()?.is_none() {
+        if started.elapsed() > REFUSAL_LIMIT {
+            child.kill()?;
+            child.wait()?;
+            return Err(format!("{args:?} measured").into());
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    Ok(child.wait_with_output()?)
 }
 
 fn stderr(output: &Output) -> String {
@@ -84,15 +110,15 @@ fn bench_writes_a_results_file() -> TestResult {
 }
 
 #[test]
-fn an_existing_file_is_not_overwritten() -> TestResult {
+fn an_existing_file_is_refused_before_measuring() -> TestResult {
     let dir = TempDir::new()?;
     let out = dir.path().join("b.json");
     std::fs::write(&out, "keep me")?;
-    let output = bench(&[
+    let output = refused_bench(&[
         "--out",
         &out.to_string_lossy(),
         "--steps",
-        "3",
+        ENDLESS,
         "--dolls",
         "1",
     ])?;
@@ -101,11 +127,6 @@ fn an_existing_file_is_not_overwritten() -> TestResult {
     assert_eq!(std::fs::read(&out)?, b"keep me");
     Ok(())
 }
-
-/// So many steps that measuring them would take many minutes: a refusal must come first.
-const ENDLESS: &str = "4000000000";
-/// The longest a refusal may take, in s; it is slack for a loaded runner.
-const REFUSAL_LIMIT_S: u64 = 60;
 
 #[test]
 fn nonsense_is_refused_before_measuring() -> TestResult {
@@ -121,10 +142,9 @@ fn nonsense_is_refused_before_measuring() -> TestResult {
         (&["--steps", "0"], "0 steps to time"),
     ];
     for (extra, reason) in cases {
-        let started = Instant::now();
         let mut args = vec!["--out", out_arg.as_str()];
         args.extend_from_slice(extra);
-        let output = bench(&args)?;
+        let output = refused_bench(&args)?;
         assert_eq!(
             output.status.code(),
             Some(1),
@@ -137,10 +157,6 @@ fn nonsense_is_refused_before_measuring() -> TestResult {
             stderr(&output)
         );
         assert!(!out.exists(), "{extra:?}");
-        assert!(
-            started.elapsed().as_secs() < REFUSAL_LIMIT_S,
-            "{extra:?} measured"
-        );
     }
     Ok(())
 }
@@ -149,15 +165,13 @@ fn nonsense_is_refused_before_measuring() -> TestResult {
 fn a_missing_folder_of_the_file_is_an_error_before_measuring() -> TestResult {
     let dir = TempDir::new()?;
     let out = dir.path().join("no-such-folder").join("b.json");
-    let started = Instant::now();
-    let output = bench(&["--out", &out.to_string_lossy()])?;
+    let output = refused_bench(&["--out", &out.to_string_lossy(), "--steps", ENDLESS])?;
     assert_ne!(output.status.code(), Some(0));
     assert!(
         stderr(&output).contains("no-such-folder"),
         "{}",
         stderr(&output)
     );
-    assert!(started.elapsed().as_secs() < REFUSAL_LIMIT_S, "measured");
     Ok(())
 }
 
@@ -173,11 +187,8 @@ fn outside_a_checkout_there_is_an_error() -> TestResult {
     let out = dir.path().join("b.json");
     // The ceiling is the parent of the temporary folder, so a repository above it is not found.
     let ceiling = dir.path().parent().unwrap_or(dir.path());
-    let output = bench_in(
-        dir.path(),
-        ceiling,
-        &["--out", &out.to_string_lossy(), "--steps", "3"],
-    )?;
+    let args = ["--out", &out.to_string_lossy(), "--steps", "3"];
+    let output = command(dir.path(), ceiling, &args).output()?;
     assert_ne!(output.status.code(), Some(0));
     let message = stderr(&output);
     assert!(message.contains("not a git repository"), "{message}");

@@ -2,9 +2,10 @@
 //!
 //! A command is one file `commands/<name>.rs` with its `Args` struct and
 //! `pub fn run(args: Args) -> anyhow::Result<()>`, one line in [`Command`] and one match arm in
-//! [`Command::run`].
+//! [`Command::run`]. What commands share about the files they write is in `commands/files.rs`.
 
 mod bench;
+mod files;
 mod measure;
 
 use clap::Subcommand;

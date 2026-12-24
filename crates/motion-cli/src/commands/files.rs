@@ -1,4 +1,4 @@
-//! Writing a set of new files so that either all of them are there or none.
+//! The files a command writes: nothing is overwritten, and either all of them are there or none.
 
 use std::fs::{self, OpenOptions};
 use std::io::Write;
@@ -13,6 +13,33 @@ pub struct NewFile {
     pub text: String,
 }
 
+/// Fails before a long run for what would fail after it: an `out` that exists, and a folder for it
+/// that is missing, unless `created`, a folder that the command creates, holds it.
+///
+/// # Errors
+/// An `out` that exists or has no folder.
+pub fn check_out(out: &Path, created: Option<&Path>) -> anyhow::Result<()> {
+    refuse_existing(out)?;
+    let in_created = created.is_some_and(|folder| out.starts_with(folder));
+    let parent = out.parent().filter(|p| !p.as_os_str().is_empty());
+    if let Some(parent) = parent.filter(|p| !p.is_dir() && !in_created) {
+        bail!(
+            "cannot write {}: the folder {} does not exist",
+            out.display(),
+            parent.display()
+        );
+    }
+    Ok(())
+}
+
+/// Refuses a path where something is, also a link that leads nowhere.
+fn refuse_existing(path: &Path) -> anyhow::Result<()> {
+    if path.symlink_metadata().is_ok() {
+        bail!("{} exists already: it is not overwritten", path.display());
+    }
+    Ok(())
+}
+
 /// Writes `files` in order, each with `create_new`, after creating the folders in `folders`.
 ///
 /// Before anything is created, every file is checked: if one exists, nothing is written.
@@ -25,12 +52,7 @@ pub struct NewFile {
 /// A folder that cannot be created, a file that exists or cannot be written.
 pub fn write_all(folders: &[&Path], files: &[NewFile]) -> anyhow::Result<()> {
     for file in files {
-        if file.path.symlink_metadata().is_ok() {
-            bail!(
-                "{} exists already: it is not overwritten",
-                file.path.display()
-            );
-        }
+        refuse_existing(&file.path)?;
     }
     let mut made = Made::default();
     let result = write_into(&mut made, folders, files);
