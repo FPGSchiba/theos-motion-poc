@@ -120,8 +120,8 @@ sharing Rapier.
   1e-3 of an integer from 1 to 4096. The limit keeps a small file from asking for terabytes.
 - **Point order.** `z` runs from `-size/2` upwards in the outer loop and `x` likewise in the inner
   one: point `(x, z)` is `heights[z·(cells + 1) + x]`, and `HeightGrid::at(x, z)` reads it.
-- **Generator.** Point `k` takes the `k`-th output `u` of SplitMix64 started at the ground's
-  `seed`: `state += 0x9E3779B97F4A7C15`, then `z = state`, `z = (z ^ (z >> 30)) · 0xBF58476D1CE4E5B9`,
+- **Generator.** Point `k` takes the `k`-th output `u` of SplitMix64 started at the ground's `seed`:
+  `state += 0x9E3779B97F4A7C15`, then `z = state`, `z = (z ^ (z >> 30)) · 0xBF58476D1CE4E5B9`,
   `z = (z ^ (z >> 27)) · 0x94D049BB133111EB`, `u = z ^ (z >> 31)`, all in 64 bits with wrap-around.
   With seed 0 the first outputs are `0xE220A8397B1DCDAF`, `0x6E789E6AA1B965F4` and
   `0x06C45D188009454F`.

@@ -38,8 +38,8 @@ The physics settings are no file of their own; results and episodes hold them, a
   the file does not matter. In an episode they are in the header. The loader reads these two before
   the rest, so a file of another version is refused as such and not for a key it does not know.
 - A wrong format or an unknown version is refused. There is no migration. **Results are the
-  exception to one version per format:** their validator goes on accepting every version it ever had,
-  because results are committed and may come from long runs.
+  exception to one version per format:** their validator goes on accepting every version it ever
+  had, because results are committed and may come from long runs.
 - Unknown keys are refused at every level, inside enum variants too. So is text after the value.
 - Loading always validates, and so does saving. `validate` is for values built in code.
 - `FormatError` says what was wrong. A broken rule is a `Problem` with a path such as
@@ -52,8 +52,8 @@ The physics settings are no file of their own; results and episodes hold them, a
 
 ## Joint rotations and angles
 
-`motion_formats::angles` has `joint_angles` and the way back, `rotation_from_angles`. Every phase uses
-these two and no version of its own; [`body.md`](body.md) has the formulas.
+`motion_formats::angles` has `joint_angles` and the way back, `rotation_from_angles`. Every phase
+uses these two and no version of its own; [`body.md`](body.md) has the formulas.
 
 - **Rest pose:** every part's axes are the world's axes, so no format has a rest rotation. The rest
   pose is also the zero of every motor.
@@ -66,15 +66,15 @@ these two and no version of its own; [`body.md`](body.md) has the formulas.
   become 0 and the rest is scaled back to length 1; if nothing is left, it is the identity.
 - **Range:** a ball joint's motors work well while its total rotation from the rest pose stays well
   below 180°, so a rest pose sits near the middle of each ball joint's range.
-- **Limits** are measured by Rapier as `2·atan2(q_i, w)`. Both measures agree for one axis and differ
-  when several axes are bent.
+- **Limits** are measured by Rapier as `2·atan2(q_i, w)`. Both measures agree for one axis and
+  differ when several axes are bent.
 - **Target angular velocities** are the components of the child's angular velocity relative to the
   parent, in the joint frame on the parent's side, in rad/s.
 
 ## Changing a contract
 
-A change raises the `version` of the format and changes page, code and example in one pull request of
-its own. That pull request waits for Jann: this folder and `crates/motion-formats/**` are protected
-paths (`docs/gate.md` §5). The sessions that use the contract are told when it opens and when it
-merges (`CLAUDE.md`, "Parallel sessions"). A new version of the results format keeps the old type,
-physics settings included, as it was.
+A change raises the `version` of the format and changes page, code and example in one pull request
+of its own. That pull request waits for Jann: this folder and `crates/motion-formats/**` are
+protected paths (`docs/gate.md` §5). The sessions that use the contract are told when it opens and
+when it merges (`CLAUDE.md`, "Parallel sessions"). A new version of the results format keeps the old
+type, physics settings included, as it was.

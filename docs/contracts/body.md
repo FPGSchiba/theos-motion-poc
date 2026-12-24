@@ -151,7 +151,8 @@ A file is refused, and the problem names the key, when it has:
 - a `frame` whose length is not 1 within 1e-3;
 - a joint without axes, or with one axis twice;
 - a part with two parent joints;
-- a `no_contact` pair with a missing part, with the same part twice, or listed twice in either order;
+- a `no_contact` pair with a missing part, with the same part twice, or listed twice in either
+  order;
 - parts that do not form one tree, whether by a cycle or by two trees;
 - not exactly one `Pelvis`, or a `Pelvis` that is not the root of the tree;
 - a duplicate or an empty name.

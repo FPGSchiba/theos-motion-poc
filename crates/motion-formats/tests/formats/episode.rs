@@ -488,3 +488,41 @@ fn the_writer_stays_usable_after_a_refused_step_and_wrote_nothing_of_it() {
         "the refused step left bytes in the stream"
     );
 }
+
+// --- records written as arrays ----------------------------------------------------------------
+
+/// A record under its tag, with the content written by `content`: `{"<tag>": content}`.
+fn tagged(tag: &str, content: &[u8]) -> Vec<u8> {
+    let mut bytes = vec![0x81, 0xa0 | u8::try_from(tag.len()).expect("a short tag")];
+    bytes.extend(tag.as_bytes());
+    bytes.extend(content);
+    bytes
+}
+
+// AC: MP-01.4, MP-01.8
+#[test]
+fn a_header_written_as_an_array_is_refused() {
+    let header = rmp_serde::to_vec(&episode_header()).expect("array header");
+    let mut bytes = tagged("header", &header);
+    bytes.extend(encode(&[json!({"end": end_value(0)})]));
+    assert!(matches!(check(&bytes), Err(FormatError::Parse { .. })));
+}
+
+/// Documents what the reader does not refuse: the content of a step as an array is read in the
+/// order the writer writes the fields (the page `episode.md` says so).
+// AC: MP-01.4
+#[test]
+fn a_step_written_as_an_array_is_still_read() {
+    let header = episode_header();
+    let steps = episode_steps(&header);
+    let mut bytes = encode(&[json!({"header": header_value()})]);
+    for step in &steps {
+        bytes.extend(tagged(
+            "step",
+            &rmp_serde::to_vec(step).expect("array step"),
+        ));
+    }
+    bytes.extend(encode(&[json!({"end": end_value(3)})]));
+    let done = run(&bytes).expect("a step as an array is read");
+    assert_eq!(done.steps, steps);
+}

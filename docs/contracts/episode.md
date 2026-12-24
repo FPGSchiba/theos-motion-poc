@@ -108,10 +108,10 @@ episode is the scene's (`scene.seed`).
 
 ## What a step stands for
 
-Everything measured in step `n` belongs to its **end**, the time `(n+1)·dt`: the states in `parts`, a
-contact's impulse (summed over the step) and the clip pose they are compared with. A motor target that
-follows a clip is the clip at that same time, the pose the step should reach. `start` is the state
-before step 0, at time 0. The first step is 0.
+Everything measured in step `n` belongs to its **end**, the time `(n+1)·dt`: the states in `parts`,
+a contact's impulse (summed over the step) and the clip pose they are compared with. A motor target
+that follows a clip is the clip at that same time, the pose the step should reach. `start` is the
+state before step 0, at time 0. The first step is 0.
 
 ## Without loss
 
@@ -134,11 +134,12 @@ A length in a damaged file that is far larger than the file allocates nothing of
 ## Writing and reading
 
 - `EpisodeWriter::new(write, &header)` checks and writes the header; `step(&step)` checks and writes
-  a step; `finish(reason)` writes `end`, flushes and gives the writer back. A step the writer refuses
-  is not written at all and the writer stays usable. The writer takes any `std::io::Write` and
-  flushes only in `finish`: **pass a buffered writer** (`BufWriter<File>`) for a file. When writing
-  or flushing fails, a record may be half written: the writer is then failed for good, and `step` and
-  `finish` return `Io` from then on, so a stream that cannot be read is never reported as written.
+  a step; `finish(reason)` writes `end`, flushes and gives the writer back. A step the writer
+  refuses is not written at all and the writer stays usable. The writer takes any `std::io::Write`
+  and flushes only in `finish`: **pass a buffered writer** (`BufWriter<File>`) for a file. When
+  writing or flushing fails, a record may be half written: the writer is then failed for good, and
+  `step` and `finish` return `Io` from then on, so a stream that cannot be read is never reported as
+  written.
 - `EpisodeReader::new(read)` reads and checks the header; the reader is an iterator of
   `Result<Step, FormatError>`, and `header()` and `end()` give the rest. It takes any
   `std::io::Read` and reads no byte more than the records it returns, and one byte after `end` to
@@ -147,9 +148,11 @@ A length in a damaged file that is far larger than the file allocates nothing of
   "unknown key". **Pass a `BufReader<File>`**: a plain `File` is about 30 times slower, because the
   reader asks for few bytes at a time.
 - The writer and the reader check by the same rules. The writer writes **maps with the names of the
-  fields** and never arrays, so that a reader can refuse an unknown key; the reader accepts maps only and refuses a record
-  written as an array (probed for the header and for a step). Nesting deeper than 64 levels is refused, so a hostile file cannot exhaust the
-  stack.
+  fields** and never arrays, so that a reader can refuse an unknown key; every other writer must do
+  the same. The reader refuses a `header` whose content is an array, but not arrays elsewhere (the
+  header's parts, a step, the `end`): there the fields are read in the order the writer writes them,
+  so swapped fields go unnoticed. Nesting deeper than 64 levels is refused, so a hostile file cannot
+  exhaust the stack.
 
 ## Paths of problems
 

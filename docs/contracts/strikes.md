@@ -73,7 +73,8 @@ it is not a strike report of this format.
   out the way back, which can be faster than the punch.
 - **Without attempts**, a strike is an extending step whose speed is at least `min_speed` and the
   highest of all extending steps within `min_gap` steps on both sides (those exactly `min_gap`
-  away included, so two strikes found are at least `min_gap + 1` steps apart). This is a search: a fast arm
+  away included, and of the same part only, so two strikes of one part found are at least
+  `min_gap + 1` steps apart). This is a search: a fast arm
   swing can be found too.
 - **With attempts**, each has at most one strike: the extending step of highest speed from
   `first_step` to `last_step`, whatever its speed. An attempt without one stays without; it counts
@@ -96,9 +97,9 @@ it is not a strike report of this format.
   chose the steps.
 - An empty `attempts` list is a report with attempts, and so it has no strikes with an index.
 - Without `attempts`, the strikes are in the order of their steps (two strikes may share a step),
-  have no `attempt`, are not closer than `min_gap` steps to the previous strike of the same part, wherever
-  that is in the list (the validator refuses only a smaller distance; a search gives at least
-  `min_gap + 1`), and have a speed of at least `min_speed`. A speed within 1e-4 m/s below
+  have no `attempt`, are not closer than `min_gap` steps to the previous strike of the same part,
+  wherever that is in the list (the validator refuses only a smaller distance; a search gives at
+  least `min_gap + 1`), and have a speed of at least `min_speed`. A speed within 1e-4 m/s below
   `min_speed` is accepted, which absorbs the rounding of `f32` files.
 - `validate` cannot see the episode, so it does not check that a strike is the highest one of its
   range. It checks what the file itself shows.

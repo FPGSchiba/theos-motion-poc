@@ -64,14 +64,15 @@ The root's track and one joint's track:
 - Frame `k` is at `k / rate` seconds. A clip lasts `(frames - 1) / rate` seconds, and has at least 2
   frames. The number of frames is the number of `positions`; the `rotations` of the root and of
   every track have as many entries.
-- A skeleton joint without a track keeps the identity. The root's rotation is in `root`, so it has no
-  track.
+- A skeleton joint without a track keeps the identity. The root's rotation is in `root`, so it has
+  no track.
 - **A cyclic clip ends with a closing frame:** its last frame is the first frame of the next cycle,
   with the same joint rotations, root height and tilt, but moved on and turned by one cycle. So the
   way covered per cycle is in the file. Two rotations are the same when the vector part of
   `inverse(a) · b`, both scaled to length 1, is at most 1e-3 long, so `q` and `-q` are the same. The
-  height is the same within 1 mm. The tilt is right when the x and z parts of `last · inverse(first)`
-  of the root are at most 1e-3 long together; a turn about Y and a move on are free.
+  height is the same within 1 mm. The tilt is right when the x and z parts of
+  `last · inverse(first)` of the root are at most 1e-3 long together; a turn about Y and a move on
+  are free.
 - A clip with `cyclic` set to false has no closing rule.
 
 ## A retargeted clip

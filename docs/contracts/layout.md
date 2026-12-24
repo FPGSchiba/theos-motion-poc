@@ -8,8 +8,8 @@ that changes needs a new version: a test fails until it has one.
   `layouts/<name>.v<layout_version>.json`, below.
 - **Example:** [`examples/reach.layout.json`](examples/reach.layout.json), two observations and one
   action. Its descriptions say it is synthetic.
-- **Code:** `motion_formats::layout` has `load`, `save` (indented JSON), `validate`, `check_exported`
-  and `export`. `Layout` has `file_name`, `observation_offsets`, `action_offsets`,
+- **Code:** `motion_formats::layout` has `load`, `save` (indented JSON), `validate`,
+  `check_exported` and `export`. `Layout` has `file_name`, `observation_offsets`, `action_offsets`,
   `observation_size` and `action_size`.
 - **Version:** 1. A file of another version is refused; there is no migration. `version` is that of
   the file format; `layout_version` is that of the layout.
@@ -44,18 +44,19 @@ A term of `actions` has the same keys and two more:
 | `low` | for each component, the value the policy's output -1 maps to |
 | `high` | for each component, the value the output 1 maps to; `low` is below `high`, both finite |
 
-The units are `m`, `rad`, `m/s`, `rad/s`, `N`, `N·m`, `kg`, `s` and `1` (no unit). Any other text, an
-angle in degrees included, is refused.
+The units are `m`, `rad`, `m/s`, `rad/s`, `N`, `N·m`, `kg`, `s` and `1` (no unit). Any other text,
+an angle in degrees included, is refused.
 
 ## Meaning
 
 - Terms follow each other without gaps, in file order. The offset of a term is the sum of the sizes
-  before it. The crate computes it (`observation_offsets`, `action_offsets`); the file does not store
-  it. Sizes come from a file, so sums saturate and a size never decides how much memory is used.
+  before it. The crate computes it (`observation_offsets`, `action_offsets`); the file does not
+  store it. Sizes come from a file, so sums saturate and a size never decides how much memory is
+  used.
 - Observations are listed as they are before normalisation, which belongs to the trainer.
-- Actions are in their unit, after scaling: the policy's bounded output from -1 to 1 maps linearly to
-  `low` to `high`. The `description` of an action says what the number is relative to, for example an
-  offset from the clip's angle or an angle from the rest pose.
+- Actions are in their unit, after scaling: the policy's bounded output from -1 to 1 maps linearly
+  to `low` to `high`. The `description` of an action says what the number is relative to, for
+  example an offset from the clip's angle or an angle from the rest pose.
 
 ## Rejected
 
@@ -78,8 +79,9 @@ Each task keeps its exported layouts in `layouts/` at the repo root, as
 path: layouts belong to the phases that own the tasks. P01 ships no real layout.
 
 - `check_exported(layout, folder)` fails when the file of the layout's name and version is missing
-  (`Missing`) or differs in any key (`Differs`). Its message says to raise `layout_version` and export
-  again. A file that does not load is a `Format` error. Every layout has a test that calls it.
+  (`Missing`) or differs in any key (`Differs`). Its message says to raise `layout_version` and
+  export again. A file that does not load is a `Format` error. Every layout has a test that calls
+  it.
 - `export(layout, folder)` creates the folder and writes the file. A file with the same content is
   left alone and is not an error. A file with other content is never overwritten: `export` returns
   `Differs`. If writing fails, the new file is removed again.
