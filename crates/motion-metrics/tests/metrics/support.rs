@@ -6,14 +6,15 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use motion_formats::body::{self, Axis, Body, Joint, JointAxis, Limits, Motor, Part, Role, Shape};
-use motion_formats::conditions::Conditions;
+use motion_formats::conditions::{ConditionValue, Conditions};
 use motion_formats::episode::{
-    Contact, ContactOther, EndReason, EpisodeWriter, Header, HelperWrench, PartState, Step, Target,
+    ClipHash, Contact, ContactOther, EndReason, EpisodeWriter, Header, HelperWrench, PartState,
+    Step, Target,
 };
 use motion_formats::ground::Ground;
 use motion_formats::physics::{JointKind, PhysicsSettings};
 use motion_formats::results::Measure;
-use motion_formats::scene::{self, Pose, Scene, Start};
+use motion_formats::scene::{self, HelperSettings, Pose, Scene, SceneClip, Start};
 use motion_formats::{FormatName, FormatVersion};
 
 use motion_metrics::{Episode, Input, StrikeMode, Totals};
@@ -297,4 +298,75 @@ impl Folder {
     pub fn episode(&self, name: &str, episode: &Episode) {
         self.write(&format!("{name}.episode.msgpack"), bytes(episode));
     }
+}
+
+/// Number conditions from `(name, value)` pairs.
+pub fn numbers(list: &[(&str, f64)]) -> Conditions {
+    let pairs = list
+        .iter()
+        .map(|(name, n)| ((*name).to_owned(), ConditionValue::Number(*n)));
+    Conditions::new(pairs.collect())
+}
+
+/// The header of an episode of the scene `scene` with `seed`.
+pub fn header_of(scene: &str, seed: u64) -> Header {
+    let mut header = header();
+    scene.clone_into(&mut header.scene.name);
+    header.scene.seed = seed;
+    header
+}
+
+/// `header` with the conditions `conditions`.
+pub fn with_conditions(header: Header, conditions: Conditions) -> Header {
+    Header {
+        conditions: Some(conditions),
+        ..header
+    }
+}
+
+/// An episode of `count` steps in which the helper lifts with `force` newtons.
+pub fn lifted(header: Header, count: u32, force: f32) -> Episode {
+    episode_with(header, count, EndReason::Finished, |_, step| {
+        step.helper.force = [0.0, force, 0.0];
+    })
+}
+
+/// An episode of 30 steps without any help.
+pub fn still(header: Header) -> Episode {
+    lifted(header, 30, 0.0)
+}
+
+/// The settings of a helper that lifts with at most `max_up_force` newtons.
+pub fn helper(max_up_force: f32) -> HelperSettings {
+    HelperSettings {
+        hip_height: 1.0,
+        stiffness: 100.0,
+        damping: 10.0,
+        upright_stiffness: 100.0,
+        upright_damping: 10.0,
+        max_up_force,
+        max_side_force: 100.0,
+        max_upright_torque: 100.0,
+    }
+}
+
+/// `header`, whose chest strikes as well: a striker without a limb.
+pub fn chest_strikes(header: Header) -> Header {
+    let mut header = header;
+    header.body.parts[index("chest")].roles = Some(vec![Role::Chest, Role::Striker]);
+    header
+}
+
+/// `header`, whose scene plays one clip with the hash `digit` 64 times.
+pub fn with_clip(header: Header, digit: &str) -> Header {
+    let mut header = header;
+    header.scene.clips = Some(vec![SceneClip {
+        file: "clips/synthetic.clip.json".to_owned(),
+        start_step: 0,
+        from: None,
+    }]);
+    header.clips = vec![ClipHash {
+        sha256: digit.repeat(64),
+    }];
+    header
 }

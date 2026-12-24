@@ -64,7 +64,8 @@ pub enum Note {
         /// The name of its scene.
         scene: String,
     },
-    /// The strikes of a scene were not searched, since a striker of its body has no limb.
+    /// The strikes of the episodes of a scene were not searched, since a striker of their body has
+    /// no limb.
     StrikesSkipped {
         /// The name of the scene.
         scene: String,
@@ -84,8 +85,8 @@ impl fmt::Display for Note {
             ),
             Self::StrikesSkipped { scene, part } => write!(
                 f,
-                "the scene `{scene}` has no strike values: the striker `{part}` is the chest or \
-                 the pelvis, so it has no limb"
+                "episodes of the scene `{scene}` have no strike values: the striker `{part}` is \
+                 the chest or the pelvis, so it has no limb"
             ),
             Self::NoReference => f.write_str(
                 "`joint_error` and `pelvis_drift` are left out: the clips of the scenes are not \

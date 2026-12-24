@@ -4,49 +4,17 @@
 
 use std::path::PathBuf;
 
-use motion_formats::body::Role;
 use motion_formats::conditions::{ConditionValue, Conditions};
-use motion_formats::episode::{ClipHash, EndReason, Header, Step};
+use motion_formats::episode::{EndReason, Step};
 use motion_formats::results::{self, Machine, Measure, Physics, Results};
-use motion_formats::scene::{HelperSettings, SceneClip};
 use motion_formats::{FormatName, FormatVersion, strike};
+use motion_metrics::DETECTION;
 use motion_metrics::measure::{Measurement, Note, Request, run};
-use motion_metrics::{DETECTION, Episode};
 
-use crate::support::{Folder, bytes, episode_with, fall_in_step, header, index};
-
-pub fn numbers(list: &[(&str, f64)]) -> Conditions {
-    let pairs = list
-        .iter()
-        .map(|(name, n)| ((*name).to_owned(), ConditionValue::Number(*n)));
-    Conditions::new(pairs.collect())
-}
-
-/// The header of an episode of the scene `scene` with `seed`.
-pub fn header_of(scene: &str, seed: u64) -> Header {
-    let mut header = header();
-    scene.clone_into(&mut header.scene.name);
-    header.scene.seed = seed;
-    header
-}
-
-pub fn with_conditions(header: Header, conditions: Conditions) -> Header {
-    Header {
-        conditions: Some(conditions),
-        ..header
-    }
-}
-
-/// An episode of `count` steps in which the helper lifts with `force` newtons.
-fn lifted(header: Header, count: u32, force: f32) -> Episode {
-    episode_with(header, count, EndReason::Finished, |_, step| {
-        step.helper.force = [0.0, force, 0.0];
-    })
-}
-
-pub fn still(header: Header) -> Episode {
-    lifted(header, 30, 0.0)
-}
+use crate::support::{
+    Folder, bytes, chest_strikes, episode_with, fall_in_step, header, header_of, helper, index,
+    lifted, numbers, still, with_clip, with_conditions,
+};
 
 /// A change that lets the hand strike with 5 m/s in step 20.
 fn punch(n: u32, step: &mut Step) {
@@ -249,6 +217,20 @@ fn missing_and_empty_conditions_are_one_point() {
 
 // AC: MP-07.4
 #[test]
+fn episodes_with_equal_seeds_and_different_starts_are_two_runs() {
+    let folder = Folder::new();
+    let scene = folder.scene("flat.scene.ron", &header().scene);
+    let mut moved = header_of("flat", 1);
+    moved.start[0].position[0] = 0.1;
+    folder.episode("a", &still(header_of("flat", 1)));
+    folder.episode("b", &still(moved));
+    let measurement = measure(&folder, &[scene], false);
+    assert_eq!(value_of(&measurement, 0, "episodes"), Some(2.0));
+    assert_eq!(measurement.seeds, [1]);
+}
+
+// AC: MP-07.4
+#[test]
 fn an_episode_may_have_another_seed_and_helper_than_its_scene_file() {
     let folder = Folder::new();
     let scene = folder.scene("flat.scene.ron", &header().scene);
@@ -260,20 +242,6 @@ fn an_episode_may_have_another_seed_and_helper_than_its_scene_file() {
     let measurement = measure(&folder, &[scene], false);
     assert_eq!(value_of(&measurement, 0, "episodes"), Some(1.0));
     assert_eq!(measurement.seeds, [9]);
-}
-
-/// The settings of a helper that lifts with at most `max_up_force` newtons.
-pub fn helper(max_up_force: f32) -> HelperSettings {
-    HelperSettings {
-        hip_height: 1.0,
-        stiffness: 100.0,
-        damping: 10.0,
-        upright_stiffness: 100.0,
-        upright_damping: 10.0,
-        max_up_force,
-        max_side_force: 100.0,
-        max_upright_torque: 100.0,
-    }
 }
 
 // AC: MP-07.4
@@ -382,13 +350,6 @@ fn a_report_is_valid_and_names_its_episode() {
     near(value_of(&measurement, 0, "peak_limb_speed"), 5.0);
 }
 
-/// `header`, whose chest strikes as well: a striker without a limb.
-pub fn chest_strikes(header: Header) -> Header {
-    let mut header = header;
-    header.body.parts[index("chest")].roles = Some(vec![Role::Chest, Role::Striker]);
-    header
-}
-
 // AC: MP-07.4
 #[test]
 fn a_striker_without_a_limb_gives_one_note_per_scene_and_no_strike_values() {
@@ -410,28 +371,15 @@ fn a_striker_without_a_limb_gives_one_note_per_scene_and_no_strike_values() {
     assert_eq!(measurement.notes, [expected]);
     let message = measurement.notes[0].to_string();
     assert!(
-        message.contains("`flat`") && message.contains("`chest`"),
+        message.starts_with("episodes of the scene `flat` have no strike values: "),
         "{message}"
     );
+    assert!(message.contains("`chest`"), "{message}");
     near(value_of(&measurement, 0, "helper_share"), 25.0);
     for place in [0, 1] {
         assert_eq!(value_of(&measurement, place, "strikes"), None);
     }
     assert_eq!(value_of(&measurement, 2, "strikes"), Some(0.0));
-}
-
-/// `header`, whose scene plays one clip with the hash `digit` 64 times.
-pub fn with_clip(header: Header, digit: &str) -> Header {
-    let mut header = header;
-    header.scene.clips = Some(vec![SceneClip {
-        file: "clips/synthetic.clip.json".to_owned(),
-        start_step: 0,
-        from: None,
-    }]);
-    header.clips = vec![ClipHash {
-        sha256: digit.repeat(64),
-    }];
-    header
 }
 
 // AC: MP-07.4

@@ -8,10 +8,10 @@ use motion_formats::ground::Ground;
 use motion_formats::scene::Shove;
 use motion_metrics::measure::{MeasureError, Request, run};
 
-use crate::measure::{
-    chest_strikes, header_of, helper, numbers, still, with_clip, with_conditions,
+use crate::support::{
+    Folder, bytes, chest_strikes, header, header_of, helper, index, numbers, still, with_clip,
+    with_conditions,
 };
-use crate::support::{Folder, bytes, header, index};
 
 /// The error of measuring `episodes` against `scenes`.
 fn failure(scenes: &[PathBuf], episodes: &Path, reports: bool) -> MeasureError {
@@ -265,6 +265,21 @@ fn a_run_counted_twice_is_refused() {
         assert!(matches!(error, MeasureError::SameRun { .. }), "{error:?}");
         says(&error, &[A, B]);
     }
+}
+
+// AC: MP-07.4
+#[test]
+fn a_copy_of_the_second_episode_is_named_with_it() {
+    let (folder, scenes) = flat();
+    let second = still(header_of("flat", 2));
+    folder.episode("a", &still(header_of("flat", 1)));
+    folder.episode("b", &second);
+    folder.episode("c", &second);
+    let error = failure(&scenes, folder.path(), false);
+    assert!(
+        matches!(&error, MeasureError::SameRun { first, second } if first == B && second == "c.episode.msgpack"),
+        "{error:?}"
+    );
 }
 
 // AC: MP-07.4
