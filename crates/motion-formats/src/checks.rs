@@ -158,7 +158,8 @@ impl Checks {
     }
 }
 
-fn is_unit(parts: &[f32]) -> bool {
+/// Whether the numbers form a vector of length 1 within [`UNIT_TOLERANCE`].
+pub(crate) fn is_unit(parts: &[f32]) -> bool {
     let squares: f64 = parts.iter().map(|&p| f64::from(p) * f64::from(p)).sum();
     squares.is_finite() && (squares.sqrt() - 1.0).abs() <= UNIT_TOLERANCE
 }

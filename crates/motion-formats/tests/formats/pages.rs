@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 
-use motion_formats::{Format, body::Body, text};
+use motion_formats::{Format, body::Body, clip::Clip, text};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
@@ -25,12 +25,25 @@ fn ron_value<T: Format + DeserializeOwned + Serialize>(text: &str) -> Value {
     serde_json::to_value(loaded).expect("the example is a JSON value")
 }
 
-const PAGES: &[Row] = &[Row {
-    page: "body.md",
-    example: "doll.body.ron",
-    value: ron_value::<Body>,
-    opaque: &[],
-}];
+fn json_value<T: Format + DeserializeOwned + Serialize>(text: &str) -> Value {
+    let loaded = text::load_json::<T>(text).expect("the example loads");
+    serde_json::to_value(loaded).expect("the example is a JSON value")
+}
+
+const PAGES: &[Row] = &[
+    Row {
+        page: "body.md",
+        example: "doll.body.ron",
+        value: ron_value::<Body>,
+        opaque: &[],
+    },
+    Row {
+        page: "clip.md",
+        example: "step.clip.json",
+        value: json_value::<Clip>,
+        opaque: &[],
+    },
+];
 
 /// Every key of every object in `value`, at any depth, without what is below an `opaque` key.
 fn keys_of(value: &Value, opaque: &[&str], into: &mut BTreeSet<String>) {

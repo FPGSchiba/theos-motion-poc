@@ -2,7 +2,7 @@
 
 use std::fmt::Debug;
 
-use motion_formats::{FormatError, body};
+use motion_formats::{FormatError, body, clip};
 
 use crate::support;
 
@@ -25,9 +25,14 @@ fn round_trip<T: PartialEq + Debug>(
 type Check = fn(&str) -> Result<(), String>;
 
 /// One row per example file: its name and what to check.
-const EXAMPLES: &[(&str, Check)] = &[("doll.body.ron", |text| {
-    round_trip(text, body::load, body::save)
-})];
+const EXAMPLES: &[(&str, Check)] = &[
+    ("doll.body.ron", |text| {
+        round_trip(text, body::load, body::save)
+    }),
+    ("step.clip.json", |text| {
+        round_trip(text, clip::load, clip::save)
+    }),
+];
 
 // AC: MP-01.8
 #[test]

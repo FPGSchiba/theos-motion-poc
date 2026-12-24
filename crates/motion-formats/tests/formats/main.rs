@@ -7,6 +7,8 @@
 #![cfg(test)]
 
 mod body;
+mod clip;
+mod clip_body;
 mod examples;
 mod pages;
 mod support;

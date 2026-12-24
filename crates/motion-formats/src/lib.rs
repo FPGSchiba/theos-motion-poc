@@ -7,6 +7,7 @@
 pub mod angles;
 pub mod body;
 pub mod checks;
+pub mod clip;
 pub mod envelope;
 pub mod error;
 pub mod text;
