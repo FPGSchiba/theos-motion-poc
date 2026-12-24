@@ -647,6 +647,11 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "clap",
+ "motion-formats",
+ "motion-metrics",
+ "motion-provenance",
+ "tempfile",
+ "tracing",
  "tracing-subscriber",
 ]
 
@@ -660,6 +665,16 @@ dependencies = [
  "serde",
  "serde_json",
  "serde_path_to_error",
+ "tempfile",
+ "thiserror",
+]
+
+[[package]]
+name = "motion-metrics"
+version = "0.1.0"
+dependencies = [
+ "glam 0.33.12",
+ "motion-formats",
  "tempfile",
  "thiserror",
 ]
