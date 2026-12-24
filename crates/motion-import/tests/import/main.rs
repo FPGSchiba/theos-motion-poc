@@ -5,6 +5,10 @@
 mod bvh;
 mod errors;
 mod map;
+mod play;
 mod retarget;
 mod rig;
+mod same_everywhere;
+mod shape;
 mod support;
+mod synth;

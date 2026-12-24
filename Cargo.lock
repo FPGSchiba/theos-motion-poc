@@ -744,6 +744,7 @@ dependencies = [
  "ron",
  "serde",
  "serde_path_to_error",
+ "sha2",
  "thiserror",
 ]
 
