@@ -5,6 +5,7 @@
 //! [`Command::run`].
 
 mod bench;
+mod measure;
 
 use clap::Subcommand;
 
@@ -13,6 +14,8 @@ use clap::Subcommand;
 pub enum Command {
     /// Time a step of the simulation with several dolls and write a results file.
     Bench(bench::Args),
+    /// Measure recorded episodes and write a results file.
+    Measure(measure::Args),
 }
 
 impl Command {
@@ -23,6 +26,7 @@ impl Command {
     pub fn run(self) -> anyhow::Result<()> {
         match self {
             Self::Bench(args) => bench::run(args),
+            Self::Measure(args) => measure::run(args),
         }
     }
 }
