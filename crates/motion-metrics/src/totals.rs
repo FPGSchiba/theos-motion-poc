@@ -15,13 +15,15 @@ use crate::episode::Episode;
 use crate::error::MetricsError;
 use crate::helper::Helper;
 use crate::joint_error::{JointError, Reference};
+use crate::limb_speed::LimbSpeed;
 use crate::measured::Measured;
 use crate::sliding::Sliding;
 
 /// What is asked of the strikes of an episode.
 #[derive(Debug, Clone, Copy)]
 pub enum StrikeMode<'a> {
-    /// Leave strikes out, for a body without a striker.
+    /// Leave strikes out. This is for a body whose striker has no limb (a `Striker` that is also
+    /// `Chest` or `Pelvis`), which strikes refuses, so that the other metrics still work.
     Skip,
     /// Search the strikes in the episode.
     Search,
@@ -130,6 +132,7 @@ metrics! {
     helper: Helper,
     sliding: Sliding,
     joint_error: JointError,
+    limb_speed: LimbSpeed,
 }
 
 impl Totals {

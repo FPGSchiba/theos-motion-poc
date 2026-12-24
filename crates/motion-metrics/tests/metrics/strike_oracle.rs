@@ -224,10 +224,12 @@ fn random_detection(random: &mut Random) -> Detection {
     }
 }
 
-fn random_attempts(random: &mut Random) -> Vec<Attempt> {
+/// Attempts that start inside the episode of `count` steps, so that most of them overlap steps
+/// that could count.
+fn random_attempts(random: &mut Random, count: u32) -> Vec<Attempt> {
     (0..random.below(6))
         .map(|_| {
-            let first_step = random.below(130);
+            let first_step = random.below(count.max(1));
             let last_step = random.pick(&[0, 1, 5, 20, u32::MAX]);
             Attempt {
                 part: random.pick(&["hand", "back_hand"]).to_owned(),
@@ -247,6 +249,7 @@ struct Seen {
     ties: u32,
     misses: u32,
     shared_steps: u32,
+    attempt_ties: u32,
 }
 
 /// Whether a strike in `strikes` won only because it is earlier than an equal step.
@@ -265,6 +268,25 @@ fn has_tie(episode: &Episode, detection: &Detection, strikes: &[Found]) -> bool 
     })
 }
 
+/// Whether an attempt found a step that an equal one later in its range could have been.
+fn has_attempt_tie(
+    episode: &Episode,
+    detection: &Detection,
+    attempts: &[Attempt],
+    strikes: &[Found],
+) -> bool {
+    strikes.iter().any(|(number, tip, n)| {
+        let Some(attempt) = number.and_then(|i| attempts.get(usize::try_from(i).ok()?)) else {
+            return false;
+        };
+        let steps = counting(episode, tip, detection.window);
+        let square = steps.iter().find(|(m, _)| m == n).map(|(_, s)| s.to_bits());
+        steps
+            .iter()
+            .any(|&(m, speed)| m > *n && m <= attempt.last_step && Some(speed.to_bits()) == square)
+    })
+}
+
 // AC: MP-07.2
 #[test]
 fn random_episodes_give_what_a_plain_search_finds() {
@@ -273,7 +295,8 @@ fn random_episodes_give_what_a_plain_search_finds() {
     for round in 0..200 {
         let episode = random_episode(&mut random);
         let detection = random_detection(&mut random);
-        let attempts = (round % 2 == 1).then(|| random_attempts(&mut random));
+        let count = u32::try_from(episode.steps().len()).expect("few steps");
+        let attempts = (round % 2 == 1).then(|| random_attempts(&mut random, count));
         let expected = match &attempts {
             Some(attempts) => attempted(&episode, &detection, attempts),
             None => searched(&episode, &detection),
@@ -288,6 +311,8 @@ fn random_episodes_give_what_a_plain_search_finds() {
         seen.several += u32::from(expected.len() > 1);
         if let Some(attempts) = &attempts {
             seen.misses += u32::from(expected.len() < attempts.len());
+            seen.attempt_ties +=
+                u32::from(has_attempt_tie(&episode, &detection, attempts, &expected));
         } else {
             seen.ties += u32::from(has_tie(&episode, &detection, &expected));
             let shared = expected.windows(2).any(|pair| pair[0].2 == pair[1].2);
@@ -300,7 +325,8 @@ fn random_episodes_give_what_a_plain_search_finds() {
             && seen.several >= 50
             && seen.ties >= 20
             && seen.misses >= 20
-            && seen.shared_steps >= 5,
+            && seen.shared_steps >= 5
+            && seen.attempt_ties >= 10,
         "the random episodes are too tame: {seen:?}"
     );
 }

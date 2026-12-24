@@ -103,10 +103,34 @@ pub(crate) fn find(
         .filter(|(_, part)| is_striker(part))
         .filter_map(|(tip, _)| Track::of(measured, detection, weight, tip))
         .collect();
-    Ok(match attempts {
+    let strikes = match attempts {
         Some(attempts) => attempted(&tracks, attempts),
         None => searched(&tracks, detection),
-    })
+    };
+    check_finite(&strikes)?;
+    Ok(strikes)
+}
+
+/// Checks that the numbers of every strike fit single precision.
+fn check_finite(strikes: &[Strike]) -> Result<(), MetricsError> {
+    let finite = |strike: &Strike| {
+        [
+            &strike.velocity,
+            &strike.relative_velocity,
+            &strike.momentum_change,
+            &strike.direction,
+        ]
+        .iter()
+        .all(|v| v.iter().all(|x| x.is_finite()))
+            && strike.helper_share.is_finite()
+    };
+    match strikes.iter().find(|strike| !finite(strike)) {
+        Some(strike) => Err(MetricsError::StrikeNotFinite {
+            part: strike.part.clone(),
+            step: strike.step,
+        }),
+        None => Ok(()),
+    }
 }
 
 /// The strikes a search finds, by step and then in the order of `tracks`.
@@ -199,7 +223,8 @@ impl<'a> Track<'a> {
     }
 }
 
-fn is_striker(part: &Part) -> bool {
+/// Whether `part` is a striker.
+pub(crate) fn is_striker(part: &Part) -> bool {
     has_role(part, Role::Striker)
 }
 

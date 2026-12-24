@@ -14,6 +14,7 @@ mod fall;
 mod geometry;
 mod helper;
 mod joint_error;
+mod limb_speed;
 mod measured;
 mod number;
 mod sliding;

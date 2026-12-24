@@ -51,4 +51,13 @@ pub enum MetricsError {
         /// The index of the attempt.
         attempt: usize,
     },
+    /// A number of a strike does not fit single precision, such as a momentum change of a limb
+    /// that moves at about 1e38 m/s.
+    #[error("a number of the strike of `{part}` in step {step} is not finite")]
+    StrikeNotFinite {
+        /// The name of the striker.
+        part: String,
+        /// The step of the strike.
+        step: u32,
+    },
 }

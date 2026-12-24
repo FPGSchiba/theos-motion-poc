@@ -7,6 +7,7 @@ mod episode;
 mod fall;
 mod helper;
 mod joint_error;
+mod limb_speed;
 mod sliding;
 mod strike_oracle;
 mod strikes;
