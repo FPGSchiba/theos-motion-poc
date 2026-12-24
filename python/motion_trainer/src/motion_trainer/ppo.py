@@ -6,6 +6,7 @@ numbers come from PyTorch's global generator, which the caller seeds.
 
 from __future__ import annotations
 
+import copy
 from dataclasses import dataclass
 from typing import Any
 
@@ -62,7 +63,11 @@ def resolve_device(name: str) -> torch.device:
 
 @dataclass(frozen=True)
 class UpdateStats:
-    """Means over the minibatches of one update, and learning rate and spread after it."""
+    """The losses are means over the minibatches of one update.
+
+    `learning_rate` is the one after the update. `policy_std` is the policy's mean spread in the
+    last minibatch, before the last optimiser step.
+    """
 
     value_loss: float
     surrogate_loss: float
@@ -151,8 +156,14 @@ class Learner:
     def update(self, observations: np.ndarray) -> UpdateStats:
         """Compute the returns of the full rollout, then learn from it.
 
-        `observations` are the ones after the last recorded step.
+        `observations` are the ones after the last recorded step. A rollout that is not full is a
+        `RuntimeError`: rsl_rl would learn from the rows of an earlier one.
         """
+        storage = self.algorithm.storage
+        if storage.step != storage.num_transitions_per_env:
+            raise RuntimeError(
+                f"the rollout has {storage.step} of {storage.num_transitions_per_env} steps"
+            )
         with torch.inference_mode():
             self.algorithm.compute_returns(self._observations(observations))
         losses, stats = self.algorithm.update()
@@ -172,8 +183,10 @@ class Learner:
         return self.algorithm.save()
 
     def load(self, state: dict[str, Any]) -> None:
-        """Restore what `state` returned, from any device."""
-        self.algorithm.load(state, None, strict=True)
+        """Restore what `state` returned, from any device; `state` is not used afterwards."""
+        # The networks copy their tensors, the optimiser would go on with the given ones.
+        optimizer = copy.deepcopy(state["optimizer_state_dict"])
+        self.algorithm.load({**state, "optimizer_state_dict": optimizer}, None, strict=True)
 
     def policy(self) -> torch.nn.Module:
         """A copy on the CPU in eval mode: raw observations `[N, obs]` to mean actions."""

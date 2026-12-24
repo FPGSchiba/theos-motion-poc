@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import copy
 import io
 import itertools
 from pathlib import Path
@@ -29,7 +30,7 @@ from motion_trainer.ppo import resolve_device
 
 # AC: MP-06.1
 def test_advantages_match_values_worked_out_by_hand() -> None:
-    learner = make(num_envs=2, steps=3, gamma=0.5, lam=0.5)
+    learner = make(num_envs=2, steps=3, gamma=0.5, lam=0.25)
     # V(s) is the first observation, so every value below can be read off `first`.
     learner.algorithm.critic.forward = lambda obs, **_: obs["policy"][:, :1]
 
@@ -53,17 +54,17 @@ def test_advantages_match_values_worked_out_by_hand() -> None:
     learner.record(step_of(rows(8, 10), [3, 2]), 1.0)
     learner.update(rows(8, 10))
 
-    # delta = r + 0.5 * V(next) - V(s);  A = delta + 0.25 * A(next);  return = A + V(s)
+    # delta = r + 0.5 * V(next) - V(s);  A = delta + 0.5 * 0.25 * A(next);  return = A + V(s)
     #
     # Environment 0, values 1, 2 | 4, 8, terminates in step 1 (no value after it):
     #   step 2: delta = 3 + 0.5 * 8 - 4 = 3    A = 3                      return 7
     #   step 1: delta = 3 - 2 = 1              A = 1                      return 3
-    #   step 0: delta = 1 + 0.5 * 2 - 1 = 1    A = 1 + 0.25 * 1 = 1.25    return 2.25
+    #   step 0: delta = 1 + 0.5 * 2 - 1 = 1    A = 1 + 0.125 * 1 = 1.125  return 2.125
     # Environment 1, values 2, 4 | 6, 10, cut off in step 1 where V(final_obs) = 20:
     #   step 2: delta = 2 + 0.5 * 10 - 6 = 1   A = 1                      return 7
     #   step 1: delta = 1 + 0.5 * 20 - 4 = 7   A = 7                      return 11
-    #   step 0: delta = 1 + 0.5 * 4 - 2 = 1    A = 1 + 0.25 * 7 = 2.75    return 4.75
-    expected = torch.tensor([[2.25, 4.75], [3.0, 11.0], [7.0, 7.0]])
+    #   step 0: delta = 1 + 0.5 * 4 - 2 = 1    A = 1 + 0.125 * 7 = 1.875  return 3.875
+    expected = torch.tensor([[2.125, 3.875], [3.0, 11.0], [7.0, 7.0]])
     torch.testing.assert_close(learner.algorithm.storage.returns.squeeze(-1), expected)
 
 
@@ -214,6 +215,29 @@ def test_state_survives_a_round_trip() -> None:
         results.append(random_rollout(each, random_observations(6, 4, 9), 9))
     assert results[0] == results[1]
     assert_same(restored.state(), learner.state())
+
+
+def test_loading_shares_nothing_with_the_given_state() -> None:
+    learner = make(seed=1)
+    random_rollout(learner, random_observations(6, 4))
+    state = copy.deepcopy(learner.state())
+    before = copy.deepcopy(state)
+    restored = make(seed=2)
+    restored.load(state)
+    random_rollout(restored, random_observations(6, 4, 1), 1)
+    assert_same(state, before)
+
+
+@pytest.mark.parametrize("played", [0, 5])
+def test_an_update_needs_a_full_rollout(played: int) -> None:
+    learner = make(steps=6)
+    observations = random_observations(6, 4)
+    random_rollout(learner, observations)  # leaves rows that rsl_rl would learn from again
+    for now, following in itertools.pairwise(observations[: played + 1]):
+        learner.act(now)
+        learner.record(step_of(following, np.zeros(4)), 1.0)
+    with pytest.raises(RuntimeError, match=f"{played} of 6 steps"):
+        learner.update(observations[-1])
 
 
 def test_the_policy_is_a_copy_that_gives_the_mean_action() -> None:

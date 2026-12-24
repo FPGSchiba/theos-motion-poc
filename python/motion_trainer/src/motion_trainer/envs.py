@@ -128,17 +128,21 @@ def _read_layout(text: str) -> tuple[tuple[str, ...], int]:
 def reset(env: VectorEnv, info: EnvInfo, seed: int, iteration: int) -> np.ndarray:
     """Reset every environment and return the observations as finite float32 `[N, obs]`."""
     observations, _ = env.reset(seed=seed)
-    return _observations(observations, info, iteration, "observation")
+    return _observations(observations, info, env.num_envs, iteration)
 
 
 def step(env: VectorEnv, info: EnvInfo, actions: np.ndarray, iteration: int) -> Step:
     """Step every environment and check what comes back."""
     observations, rewards, terminated, truncated, infos = env.step(actions)
-    observations = _observations(observations, info, iteration, "observation")
+    n = env.num_envs
+    observations = _observations(observations, info, n, iteration)
     rewards = np.asarray(rewards, dtype=np.float64)
+    _check_shape(rewards, (n,), iteration, "rewards")
     _check_rewards(rewards, iteration)
     terminated = np.asarray(terminated, dtype=bool)
+    _check_shape(terminated, (n,), iteration, "terminations")
     truncated = np.asarray(truncated, dtype=bool)
+    _check_shape(truncated, (n,), iteration, "truncations")
     done = terminated | truncated
     return Step(
         observations=observations,
@@ -146,8 +150,15 @@ def step(env: VectorEnv, info: EnvInfo, actions: np.ndarray, iteration: int) -> 
         done=done,
         timed_out=truncated & ~terminated,
         final_observations=_final_observations(infos, done, info, iteration),
-        reward_terms=_reward_terms(infos, info, iteration),
+        reward_terms=_reward_terms(infos, info, n, iteration),
     )
+
+
+def _check_shape(array: np.ndarray, shape: tuple[int, ...], iteration: int, what: str) -> None:
+    if array.shape != shape:
+        raise EnvironmentProblem(
+            f"{what} at iteration {iteration}: the shape is {array.shape}, expected {shape}"
+        )
 
 
 def _finite(
@@ -178,9 +189,10 @@ def _to_float32(values: Any) -> np.ndarray:
         return np.asarray(values).astype(np.float32)
 
 
-def _observations(values: Any, info: EnvInfo, iteration: int, what: str) -> np.ndarray:
+def _observations(values: Any, info: EnvInfo, num_envs: int, iteration: int) -> np.ndarray:
     array = _to_float32(values)
-    _finite(array, info.observation_names, iteration, what)
+    _check_shape(array, (num_envs, info.observation_size), iteration, "observations")
+    _finite(array, info.observation_names, iteration, "observation")
     return array
 
 
@@ -200,23 +212,34 @@ def _final_observations(
             )
         return result
     mask = np.asarray(infos["_final_obs"], dtype=bool)
+    _check_shape(mask, done.shape, iteration, "infos['_final_obs']")
     if (done & ~mask).any():
         row = int(np.argmax(done & ~mask))
         raise EnvironmentProblem(
             f"environment {row} ended at iteration {iteration} but is not in infos['_final_obs']"
         )
     raw = infos["final_obs"]
+    if len(raw) != len(done):
+        raise EnvironmentProblem(
+            f"final_obs has {len(raw)} rows at iteration {iteration}, expected {len(done)}"
+        )
     for row in np.flatnonzero(mask):
-        result[row] = _to_float32(raw[row])
+        final = _to_float32(raw[row])
+        what = f"final observation of environment {row}"
+        _check_shape(final, (info.observation_size,), iteration, what)
+        result[row] = final
     _finite(result, info.observation_names, iteration, "final observation", rows=mask)
     return result
 
 
-def _reward_terms(infos: dict[str, Any], info: EnvInfo, iteration: int) -> np.ndarray | None:
+def _reward_terms(
+    infos: dict[str, Any], info: EnvInfo, num_envs: int, iteration: int
+) -> np.ndarray | None:
     if not info.reward_terms:
         return None
     if "reward_terms" not in infos:
         raise EnvironmentProblem(f"infos has no reward_terms at iteration {iteration}")
     terms = _to_float32(infos["reward_terms"])
+    _check_shape(terms, (num_envs, len(info.reward_terms)), iteration, "reward terms")
     _finite(terms, info.reward_terms, iteration, "reward term")
     return terms

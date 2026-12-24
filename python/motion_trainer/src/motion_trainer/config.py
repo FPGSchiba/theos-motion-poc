@@ -16,8 +16,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+# The name of a run becomes a folder, so it follows the rule of a layout name.
 NAME_PATTERN = re.compile(r"[a-z0-9_-]+")
+# The devices of §5.2. Whether this machine has one is checked by `ppo.resolve_device`.
 DEVICES = ("cpu", "cuda", "mps")
+# The names rsl_rl knows, without "identity" (no activation) and "crelu" (which gives CELU there).
 ACTIVATIONS = (
     "elu",
     "selu",
@@ -191,7 +194,10 @@ def _build(cls: type, data: Mapping[str, Any], prefix: str) -> Any:
             continue
         if not _is(value, kind):
             raise ConfigError(f"{path(key)} must be of type {_type_name(kind)}, got {value!r}")
-        value = _convert(value, kind)
+        try:
+            value = _convert(value, kind)
+        except OverflowError as error:
+            raise ConfigError(f"{path(key)} is too large for a number") from error
         check, expected = RULES.get(path(key), (None, ""))
         if check is not None and not check(value):
             raise ConfigError(f"{path(key)} must be {expected}, got {value!r}")

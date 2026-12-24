@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import dataclasses
 import re
+import typing
 from pathlib import Path
 
 import pytest
-from motion_trainer.config import Config, ConfigError, check_iterations, load, parse
+from motion_trainer.config import RULES, Config, ConfigError, check_iterations, load, parse
 
 # The settings of the smoke test (spec §8). Every key name is unique in the text, and tables are
 # separated by a blank line: the helpers below rely on both.
@@ -77,10 +79,10 @@ def with_line(text: str, key: str, new: str) -> str:
 
 
 def without_table(text: str, table: str) -> str:
-    """Return `text` without the block that starts at `[table]`."""
+    """Return `text` without the blocks of `[table]` and of its own tables."""
     blocks = text.split("\n\n")
-    kept = [b for b in blocks if not b.startswith(f"[{table}]\n")]
-    assert len(kept) == len(blocks) - 1, f"{table} must be one block"
+    kept = [b for b in blocks if not b.startswith((f"[{table}]\n", f"[{table}."))]
+    assert len(kept) < len(blocks), f"{table} must be a block"
     return "\n\n".join(kept)
 
 
@@ -135,8 +137,22 @@ def test_every_missing_key_is_named(path: str) -> None:
 
 @pytest.mark.parametrize("table", TABLES)
 def test_every_missing_table_is_named(table: str) -> None:
-    with pytest.raises(ConfigError, match=re.escape(table)):
+    with pytest.raises(ConfigError, match=rf"^missing table {re.escape(table)}$"):
         parse(without_table(VALID, table))
+
+
+def field_paths(cls: type, prefix: str = "") -> set[str]:
+    """The path of every value in the config dataclass `cls`, for example `ppo.gamma`."""
+    paths: set[str] = set()
+    for key, kind in typing.get_type_hints(cls).items():
+        nested = dataclasses.is_dataclass(kind)
+        paths |= field_paths(kind, f"{prefix}{key}.") if nested else {prefix + key}
+    return paths
+
+
+def test_every_field_has_a_rule_and_every_rule_a_field() -> None:
+    # `env.args` needs no rule: any table is valid, only the factory knows its keys.
+    assert field_paths(Config) - {"env.args"} == set(RULES)
 
 
 @pytest.mark.parametrize("table", ["", "env", "train", "ppo", "network"])
@@ -175,6 +191,14 @@ def test_a_wrong_type_is_named(key: str, line: str, path: str) -> None:
 def test_a_table_of_the_wrong_type_is_named() -> None:
     with pytest.raises(ConfigError, match="ppo"):
         parse("ppo = 3\n" + without_table(VALID, "ppo"))
+    without_args = without_table(VALID, "env.args")
+    with pytest.raises(ConfigError, match=r"env\.args must be .*got 3"):
+        parse(with_line(without_args, "num_envs", "num_envs = 16\nargs = 3"))
+
+
+def test_an_integer_beyond_the_range_of_a_float_is_named() -> None:
+    with pytest.raises(ConfigError, match=r"train\.reward_scale"):
+        parse(with_line(VALID, "reward_scale", f"reward_scale = 1{'0' * 400}"))
 
 
 def test_an_int_for_a_float_becomes_a_float() -> None:

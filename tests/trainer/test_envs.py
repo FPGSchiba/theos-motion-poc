@@ -10,72 +10,11 @@ import pytest
 import trainer_toy
 from gymnasium import spaces
 from gymnasium.vector import AutoresetMode, VectorEnv
-from gymnasium.vector.utils import batch_space
 from motion_trainer.config import EnvConfig
 from motion_trainer.envs import EnvInfo, EnvironmentProblem, Step, create, inspect, reset, step
+from trainer_fake import LAYOUT, FakeEnv, N, obs, result
 
-LAYOUT = trainer_toy.LAYOUT_PATH.read_text(encoding="utf-8", newline="")
 NAMES = ("direction.cos", "direction.sin", "angular_velocity.rate")
-N = 3
-
-
-class FakeEnv(VectorEnv):
-    """A vector environment that replays the results it is given."""
-
-    def __init__(
-        self,
-        *,
-        num_envs: int = N,
-        obs_space: spaces.Space | None = None,
-        action_space: spaces.Space | None = None,
-        autoreset: Any = AutoresetMode.SAME_STEP,
-        layout_json: Any = LAYOUT,
-        physics_json: Any = "unset",
-        reward_terms: Any = "unset",
-        resets: list[Any] | None = None,
-        steps: list[tuple[Any, Any, Any, Any, dict[str, Any]]] | None = None,
-    ) -> None:
-        self.num_envs = num_envs
-        self.single_observation_space = obs_space or spaces.Box(-np.inf, np.inf, (3,), np.float32)
-        self.single_action_space = action_space or spaces.Box(-1, 1, (1,), np.float32)
-        self.observation_space = batch_space(self.single_observation_space, num_envs)
-        self.action_space = batch_space(self.single_action_space, num_envs)
-        self.metadata = {} if autoreset is None else {"autoreset_mode": autoreset}
-        if layout_json is not None:
-            self.layout_json = layout_json
-        if physics_json != "unset":
-            self.physics_json = physics_json
-        if reward_terms != "unset":
-            self.reward_terms = reward_terms
-        self._resets = list(resets or [])
-        self._steps = list(steps or [])
-
-    def reset(self, *, seed: Any = None, options: Any = None) -> tuple[Any, dict[str, Any]]:
-        return self._resets.pop(0), {}
-
-    def step(self, actions: Any) -> tuple[Any, Any, Any, Any, dict[str, Any]]:
-        return self._steps.pop(0)
-
-
-def obs(value: float = 0.5) -> np.ndarray:
-    return np.full((N, 3), value, dtype=np.float32)
-
-
-def result(
-    observations: Any = None,
-    rewards: Any = None,
-    terminated: Any = None,
-    truncated: Any = None,
-    infos: dict[str, Any] | None = None,
-) -> tuple[Any, Any, Any, Any, dict[str, Any]]:
-    """One step result; every default is a quiet step."""
-    return (
-        obs() if observations is None else observations,
-        np.ones(N) if rewards is None else rewards,
-        np.zeros(N, bool) if terminated is None else terminated,
-        np.zeros(N, bool) if truncated is None else truncated,
-        infos or {},
-    )
 
 
 def ended(row: int, *, timeout: bool = False, final: Any = None) -> tuple[Any, ...]:
@@ -147,10 +86,10 @@ def test_refusals_name_the_difference(kwargs: dict[str, Any], word: str) -> None
         inspect(FakeEnv(**kwargs), N)
 
 
-def test_a_missing_factory_is_refused() -> None:
-    for factory in ("no_such_module_xyz:make", "trainer_toy:no_such_function"):
-        with pytest.raises(EnvironmentProblem, match=factory):
-            create(EnvConfig(factory=factory, num_envs=1, args={}))
+@pytest.mark.parametrize("factory", ["no_such_module_xyz:make", "trainer_toy:no_such_function"])
+def test_a_missing_factory_is_refused(factory: str) -> None:
+    with pytest.raises(EnvironmentProblem, match=factory):
+        create(EnvConfig(factory=factory, num_envs=1, args={}))
 
 
 def test_a_factory_that_returns_no_vector_env_is_refused() -> None:
@@ -302,6 +241,12 @@ def test_physics_and_reward_terms_are_taken_over() -> None:
     assert out.reward_terms is not None
     assert out.reward_terms.dtype == np.float32
     np.testing.assert_array_equal(out.reward_terms, terms)
+
+
+def test_declared_reward_terms_that_are_missing_are_a_problem() -> None:
+    env = FakeEnv(reward_terms=("alive",), steps=[result()])
+    with pytest.raises(EnvironmentProblem, match=r"reward_terms at iteration 7"):
+        step(env, make_info(env), np.zeros((N, 1)), 7)
 
 
 def test_no_reward_terms_gives_none() -> None:
