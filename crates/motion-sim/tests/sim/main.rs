@@ -4,6 +4,7 @@
 
 #![cfg(test)]
 
+mod ground;
 mod human;
 mod settings;
 mod support;

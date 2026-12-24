@@ -1,8 +1,9 @@
 //! The physics settings of the simulation (G1) and the Rapier world they make.
 
 use motion_formats::physics::{JointKind, PhysicsSettings};
-use rapier3d::prelude::{IntegrationParameters, PhysicsWorld, Vector};
+use rapier3d::prelude::{IntegrationParameters, PhysicsWorld};
 
+use crate::convert::vector;
 use crate::error::SimError;
 
 /// The version of `rapier3d` this build runs. A test compares it with what cargo resolved.
@@ -56,11 +57,7 @@ pub fn physics_world(settings: &PhysicsSettings) -> Result<PhysicsWorld, SimErro
         ..IntegrationParameters::default()
     };
     Ok(PhysicsWorld {
-        gravity: Vector::new(
-            settings.gravity[0],
-            settings.gravity[1],
-            settings.gravity[2],
-        ),
+        gravity: vector(settings.gravity),
         integration_parameters,
         ..PhysicsWorld::default()
     })
