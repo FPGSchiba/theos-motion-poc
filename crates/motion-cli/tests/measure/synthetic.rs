@@ -136,11 +136,24 @@ fn at_rest(position: [f32; 3]) -> PartState {
 
 /// The bytes of an episode file of [`STEPS`] steps in which the helper lifts with `force` newtons.
 pub fn episode(header: &Header, force: f32) -> Vec<u8> {
+    steps_of(header, force, false)
+}
+
+/// The bytes of an episode file that is broken in its last step: a position is NaN.
+pub fn broken_episode(header: &Header) -> Vec<u8> {
+    steps_of(header, 0.0, true)
+}
+
+fn steps_of(header: &Header, force: f32, broken: bool) -> Vec<u8> {
     let mut writer = EpisodeWriter::new(Vec::new(), header).expect("a valid header");
     for n in 0..STEPS {
+        let mut parts = header.start.clone();
+        if broken && n == STEPS - 1 {
+            parts[0].position[0] = f32::NAN;
+        }
         let step = Step {
             step: n,
-            parts: header.start.clone(),
+            parts,
             targets: vec![
                 Target {
                     angle: 0.0,
@@ -193,6 +206,11 @@ impl Folder {
     pub fn scene(&self, header: &Header) -> PathBuf {
         let text = scene::save(&header.scene).expect("a valid scene");
         self.write(&format!("{}.scene.ron", header.scene.name), text)
+    }
+
+    /// Writes a broken episode file `<name>.episode.msgpack` of `header`.
+    pub fn broken_episode(&self, name: &str, header: &Header) {
+        self.write(&format!("{name}.episode.msgpack"), broken_episode(header));
     }
 
     /// Writes an episode file `<name>.episode.msgpack` of `header` lifted with `force`.

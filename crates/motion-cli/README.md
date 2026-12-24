@@ -14,7 +14,8 @@ a results file (`docs/contracts/results.md`) with the command line, commit and m
 run. A scene argument is a scene file or a folder with `*.scene.ron` files. `--strikes` also writes
 one strike report per episode, creating the folder.
 
-Nothing is overwritten. An existing `--out` or report, a missing folder for `--out` and every error
-of the measurement end the command with exit code 1 and leave no new file. Notes (skipped episodes,
+Nothing is overwritten. An existing `--out` or report (reports are checked before the first
+file is written), a missing folder for `--out`, `--out` named like a report and every error of the
+measurement end the command with exit code 1 and leave no new file. Notes (skipped episodes,
 strikes that cannot be searched) go to stderr. Run it in a git checkout: the commit comes from the
 current folder.

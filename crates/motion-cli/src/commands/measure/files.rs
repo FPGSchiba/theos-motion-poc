@@ -15,6 +15,8 @@ pub struct NewFile {
 
 /// Writes `files` in order, each with `create_new`, after creating the folders in `folders`.
 ///
+/// Before anything is created, every file is checked: if one exists, nothing is written.
+///
 /// When anything fails, the files and the folders that this call created are removed again, and
 /// the error names the file or folder that failed. A file that was there before is never
 /// changed or removed.
@@ -22,6 +24,14 @@ pub struct NewFile {
 /// # Errors
 /// A folder that cannot be created, a file that exists or cannot be written.
 pub fn write_all(folders: &[&Path], files: &[NewFile]) -> anyhow::Result<()> {
+    for file in files {
+        if file.path.symlink_metadata().is_ok() {
+            bail!(
+                "{} exists already: it is not overwritten",
+                file.path.display()
+            );
+        }
+    }
     let mut made = Made::default();
     let result = write_into(&mut made, folders, files);
     if result.is_err() {
@@ -42,11 +52,15 @@ impl Made {
     fn remove(&self) {
         for file in &self.files {
             // Best effort: the error that led here is the one to report.
-            let _ = fs::remove_file(file);
+            if let Err(error) = fs::remove_file(file) {
+                tracing::warn!("cannot remove {}: {error}", file.display());
+            }
         }
         // `remove_dir` refuses a folder with content, so nothing that was there is lost.
         for folder in self.folders.iter().rev() {
-            let _ = fs::remove_dir(folder);
+            if let Err(error) = fs::remove_dir(folder) {
+                tracing::warn!("cannot remove {}: {error}", folder.display());
+            }
         }
     }
 }
@@ -119,9 +133,9 @@ mod tests {
     }
 
     #[test]
-    fn an_existing_file_is_kept_and_the_earlier_ones_and_new_folders_go() -> TestResult {
+    fn an_existing_file_stops_everything_before_a_folder_is_made() -> TestResult {
         let root = tempfile::tempdir()?;
-        let reports = root.path().join("new").join("reports");
+        let reports = root.path().join("new");
         fs::write(root.path().join("out.json"), "keep")?;
         let files = [
             file(&reports, "x.json", "x"),
@@ -129,7 +143,20 @@ mod tests {
         ];
         let error = write_all(&[&reports], &files).expect_err("out.json exists");
         assert!(format!("{error:#}").contains("out.json"), "{error:#}");
-        assert_eq!(fs::read_to_string(root.path().join("out.json"))?, "keep");
+        assert!(!reports.exists());
+        Ok(())
+    }
+
+    #[test]
+    fn a_failing_write_removes_the_earlier_files_and_new_folders() -> TestResult {
+        let root = tempfile::tempdir()?;
+        let reports = root.path().join("new").join("reports");
+        let files = [
+            file(&reports, "x.json", "x"),
+            file(&root.path().join("missing"), "out.json", "out"),
+        ];
+        let error = write_all(&[&reports], &files).expect_err("no folder for out.json");
+        assert!(format!("{error:#}").contains("out.json"), "{error:#}");
         assert!(!root.path().join("new").exists());
         Ok(())
     }

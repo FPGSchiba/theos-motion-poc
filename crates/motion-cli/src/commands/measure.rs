@@ -17,9 +17,6 @@ use motion_provenance::Provenance;
 
 use files::NewFile;
 
-/// The ending of a file name of an episode, and of a report.
-const EPISODE_ENDING: &str = ".episode.msgpack";
-
 /// Arguments of `motion measure`.
 #[derive(Debug, ClapArgs)]
 pub struct Args {
@@ -48,7 +45,7 @@ pub fn run(args: Args) -> anyhow::Result<()> {
         out,
         strikes,
     } = args;
-    refuse_existing(&episodes, &out, strikes.as_deref())?;
+    refuse_existing(&out, strikes.as_deref())?;
     let provenance = motion_provenance::of_process().context("cannot read the provenance")?;
     let request = Request {
         scenes: &scenes,
@@ -72,47 +69,28 @@ fn log(note: &Note) {
     }
 }
 
-/// Fails now for what would fail after a long run: an existing `--out`, a folder for it that is
-/// missing, and an existing report for an episode of the folder.
-fn refuse_existing(episodes: &Path, out: &Path, strikes: Option<&Path>) -> anyhow::Result<()> {
+/// Fails now for what would fail after a long run: an existing `--out`, and a folder for it that
+/// is missing, unless the folder of the reports, which is created, holds it. The reports are checked when their names are known, before the first write.
+fn refuse_existing(out: &Path, strikes: Option<&Path>) -> anyhow::Result<()> {
     if out.symlink_metadata().is_ok() {
         bail!("{} exists already: it is not overwritten", out.display());
     }
+    let in_reports = strikes.is_some_and(|folder| out.starts_with(folder));
     let parent = out.parent().filter(|p| !p.as_os_str().is_empty());
-    if let Some(parent) = parent.filter(|p| !p.is_dir()) {
+    if let Some(parent) = parent.filter(|p| !p.is_dir() && !in_reports) {
         bail!(
             "cannot write {}: the folder {} does not exist",
             out.display(),
             parent.display()
         );
     }
-    let Some(strikes) = strikes else {
-        return Ok(());
-    };
-    let listing = std::fs::read_dir(episodes)
-        .with_context(|| format!("cannot read {}", episodes.display()))?;
-    for entry in listing {
-        let name = entry?.file_name().to_string_lossy().into_owned();
-        let Some(stem) = name.strip_suffix(EPISODE_ENDING) else {
-            continue;
-        };
-        let report = strikes.join(report_name(stem));
-        if report.symlink_metadata().is_ok() {
-            bail!("{} exists already: it is not overwritten", report.display());
-        }
-    }
     Ok(())
-}
-
-fn report_name(stem: &str) -> String {
-    format!("{stem}.strikes.json")
 }
 
 /// The folders to create and the files to write, the results file last.
 fn texts(
     out: &Path,
     strikes: Option<&Path>,
-
     provenance: Provenance,
     measurement: Measurement,
 ) -> anyhow::Result<(Vec<PathBuf>, Vec<NewFile>)> {
@@ -138,6 +116,9 @@ fn texts(
         seeds: measurement.seeds,
         values: measurement.values,
     };
+    if files.iter().any(|file| file.path == out) {
+        bail!("--out {} is also a report of this run", out.display());
+    }
     let text = results::save(&results).context("the results are not valid")?;
     files.push(NewFile {
         path: out.to_path_buf(),

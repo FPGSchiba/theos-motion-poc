@@ -315,3 +315,70 @@ fn without_episodes_it_is_a_usage_error() {
     assert_eq!(snapshot(outputs.path()), before);
     drop(inputs);
 }
+
+/// The arguments of a run over `scenes` of `inputs`, writing `out` and the reports to `reports`.
+fn run_args<'a>(
+    scenes: &[&'a Path],
+    inputs: &'a Path,
+    out: &'a Path,
+    reports: &'a Path,
+) -> Vec<&'a Path> {
+    let mut args = scenes.to_vec();
+    args.extend(["--episodes".as_ref(), inputs, "--out".as_ref(), out]);
+    args.extend(["--strikes".as_ref(), reports]);
+    args
+}
+
+// AC: MP-07.4
+#[test]
+fn two_scenes_of_one_folder_share_a_strikes_folder_but_a_repeat_is_refused() {
+    let (inputs, [flat, walk]) = inputs();
+    let outputs = Folder::new();
+    let reports = outputs.path().join("reports");
+    for (scene, out) in [(&flat, "flat.json"), (&walk, "walk.json")] {
+        let out = outputs.path().join(out);
+        let output = motion(&run_args(&[scene], inputs.path(), &out, &reports));
+        assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    }
+    for name in ["a", "b"] {
+        assert!(reports.join(format!("{name}.strikes.json")).is_file());
+    }
+    let before = [snapshot(outputs.path())];
+    let again = outputs.path().join("again.json");
+    let output = motion(&run_args(&[&flat], inputs.path(), &again, &reports));
+    refused(&output, "a.strikes.json", &[outputs.path()], &before);
+}
+
+// AC: MP-07.4
+#[test]
+fn out_may_not_be_a_report_of_the_run_but_may_lie_in_the_strikes_folder() {
+    let (inputs, [flat, _]) = inputs();
+    let outputs = Folder::new();
+    let reports = outputs.path().join("reports");
+    let clash = reports.join("a.strikes.json");
+    let before = [snapshot(outputs.path())];
+    let output = motion(&run_args(&[&flat], inputs.path(), &clash, &reports));
+    refused(&output, "is also a report", &[outputs.path()], &before);
+
+    fs::create_dir(&reports).expect("a folder");
+    let inside = reports.join("measure.json");
+    let output = motion(&run_args(&[&flat], inputs.path(), &inside, &reports));
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    load(&inside);
+}
+
+// AC: MP-07.4
+#[test]
+fn strikes_with_only_broken_episodes_leaves_an_empty_folder() {
+    let inputs = Folder::new();
+    let flat = inputs.scene(&header("flat", 0));
+    inputs.broken_episode("a", &header("flat", 1));
+    let outputs = Folder::new();
+    let out = outputs.path().join("measure.json");
+    let reports = outputs.path().join("reports");
+    let output = motion(&run_args(&[&flat], inputs.path(), &out, &reports));
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    let listing = fs::read_dir(&reports).expect("the folder is created");
+    assert_eq!(listing.count(), 0);
+    load(&out);
+}
