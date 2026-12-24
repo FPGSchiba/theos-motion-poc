@@ -66,3 +66,9 @@ pass  github
   changes the wording of MP-00.7, which P05's build session opens first and which waits for Jann.
 - P01: the gate has not run in full on a Windows machine; the `windows` job of `platforms` stands in.
   To run it on `main`: `cargo xtask gate`.
+- P02: motors are softer under load than the body file says, because Rapier's default is one internal
+  PGS iteration (`internal_pgs_iterations`, spec §6.1). The human's left elbow, arm free, 60 N·m: 0.81 rad
+  instead of 0.20; with 4 iterations 0.39, with 100 exactly 0.20. Plain Rapier without our code does the
+  same. Without load targets hold within 5e-6 rad. Kept as the spec says. Recommendation: P08 measures
+  tracking and step time with 1, 4 and 8 iterations before it tunes gains, and a decision settles it
+  before P09 trains, since the setting is part of every policy.
