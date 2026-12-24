@@ -48,8 +48,8 @@ pub struct StepTime {
 /// `World::step` does, but not checking the controls and not writing the record.
 ///
 /// # Errors
-/// [`SimError::BenchPlan`] for a body without a part with the role `Chest`, [`SimError::Format`] for an invalid
-/// body or a ground that is too large, as with [`World::new`](crate::World::new).
+/// [`SimError::BenchPlan`] for a body without a part with the role `Chest`, [`SimError::Format`]
+/// for an invalid body or a ground that is too large, as with [`World::new`](crate::World::new).
 pub fn run(body: &Body, plan: &Plan) -> Result<Vec<StepTime>, SimError> {
     plan.dolls
         .iter()
