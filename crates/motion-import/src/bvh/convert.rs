@@ -181,7 +181,8 @@ fn rotations(track: &Tracks<'_>) -> Result<Vec<[f32; 4]>, ImportError> {
 }
 
 /// A bone other than the root may have position channels only while they stay at 0 or at its
-/// `OFFSET`; the first frame in which they do not is refused with the line of its row.
+/// `OFFSET`. The first frame chooses which of the two is the reference; the first frame in which
+/// the channels are not at it is refused with the line of its row.
 fn check_still(
     name: &str,
     node: &Node,
@@ -193,13 +194,19 @@ fn check_still(
     };
     let offset = array3(offset(node)?);
     let near = |a: [f32; 3], b: [f32; 3]| a.iter().zip(b).all(|(x, y)| (x - y).abs() <= STILL);
-    for (frame, &sample) in samples.iter().enumerate() {
-        let raw = [
+    let raw = |sample: [f32; 3]| {
+        [
             sample[0] - offset[0],
             sample[1] - offset[1],
             sample[2] - offset[2],
-        ];
-        if !near(raw, [0.0; 3]) && !near(raw, offset) {
+        ]
+    };
+    let reference = match samples.first().map(|&s| raw(s)) {
+        Some(first) if near(first, offset) && !near(first, [0.0; 3]) => offset,
+        _ => [0.0; 3],
+    };
+    for (frame, &sample) in samples.iter().enumerate() {
+        if !near(raw(sample), reference) {
             let line = rows.get(frame).copied().unwrap_or(1);
             return Err(ImportError::MovingBone {
                 line,

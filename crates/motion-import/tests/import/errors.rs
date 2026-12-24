@@ -152,8 +152,8 @@ fn a_joint_named_root_is_no_second_root() {
 fn a_bone_that_moves_names_the_line_of_the_first_row_that_moves() {
     let rows = [
         "10 90 20 0 0 0 0 0 0 0 0 0",
-        "10 90 20 0 0 0 0 10 0 0 0 0",
-        "10 90 20 0 0 0 0 10 5 0 0 0",
+        "10 90 20 0 0 0 0 0 0 0 0 0",
+        "10 90 20 0 0 0 0 0 5 0 0 0",
     ];
     match refuse(
         Spec::new()
@@ -168,6 +168,26 @@ fn a_bone_that_moves_names_the_line_of_the_first_row_that_moves() {
         }
         other => panic!("not MovingBone: {other:?}"),
     }
+}
+
+// AC: MP-03.1
+#[test]
+fn a_bone_that_switches_between_0_and_its_offset_names_the_row_of_the_switch() {
+    let rows = ["10 90 20 0 0 0 0 0 0 0 0 0", "10 90 20 0 0 0 0 10 0 0 0 0"];
+    match refuse(Spec::new().spine_positions().rows(&rows).text().as_bytes()) {
+        ImportError::MovingBone { line, bone } => {
+            assert_eq!((line, bone.as_str()), (20, "Spine"));
+        }
+        other => panic!("not MovingBone: {other:?}"),
+    }
+}
+
+// AC: MP-03.1
+#[test]
+fn a_bone_that_stays_at_its_offset_is_fine() {
+    let rows = ["10 90 20 0 0 0 0 10 0 0 0 0", "10 90 20 0 0 0 0 10 0 0 0 0"];
+    let text = Spec::new().spine_positions().rows(&rows).text();
+    assert!(import(text.as_bytes(), &options()).is_ok());
 }
 
 // AC: MP-03.1

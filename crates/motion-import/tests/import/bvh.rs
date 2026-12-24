@@ -131,9 +131,13 @@ fn crlf_bom_bare_cr_and_blank_lines_load_to_the_same_clip() {
 // AC: MP-03.1
 #[test]
 fn a_bone_whose_position_channels_stay_at_zero_or_at_its_offset_loads() {
-    let rows = ["0 90 0 0 0 0 0 0 0 0 0 0", "0 90 0 0 0 0 0 10 0 0 0 0"];
-    let clip = load(&Spec::new().spine_positions().rows(&rows).text());
-    assert_eq!(clip.joints.len(), 1);
+    for rows in [
+        ["0 90 0 0 0 0 0 0 0 0 0 0", "0 90 0 0 0 0 0 0 0 0 0 0"],
+        ["0 90 0 0 0 0 0 10 0 0 0 0", "0 90 0 0 0 0 0 10 0 0 0 0"],
+    ] {
+        let clip = load(&Spec::new().spine_positions().rows(&rows).text());
+        assert_eq!(clip.joints.len(), 1);
+    }
 }
 
 // AC: MP-03.1
