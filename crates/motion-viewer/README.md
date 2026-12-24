@@ -5,6 +5,9 @@ into plain values of what is to be seen (`Painter` makes a `Picture`): poses of 
 arrows, and the ground tiles near a path. It has the maths and no rerun, so it is tested with
 numbers.
 
+Of this workspace only `motion-cli` may depend on it, so that simulation and training never pull in
+rerun; a test in `motion-record` checks that.
+
 `RerunRecorder` implements the `Recorder` of `motion-record` and writes the pictures to a stream of
 rerun, with explicit times, below `/a` or `/b`. `layout` puts one or two episodes next to each
 other, with the plot of the helper share below.
@@ -15,5 +18,26 @@ When a viewer is already open, rerun hands the recording to it and returns at on
 sent before it returns. It needs [uv](https://docs.astral.sh/uv/); the first start downloads about
 200 MB.
 
-The viewer of rerun sends anonymous usage data by default. `uvx --from rerun-sdk==0.47.0 rerun
-analytics disable` turns it off for your user.
+## Looking at episodes
+
+```text
+cargo run -p motion-cli -- replay <EPISODE> [SECOND] [--save <FILE.rrd>]
+```
+
+The body is blue and the pose its motor targets ask for is transparent orange. The red arrow beside
+the pelvis is the helper force and the green ones are the contacts; one metre stands for the weight
+of the body. A part that is not finite is hidden until it is finite again.
+
+Two synthetic episodes to try it with, one of them with an arm that is NaN for five seconds:
+
+```text
+cargo run -p motion-viewer --example synthetic_episodes -- <FOLDER> [SECONDS]
+```
+
+## Usage data
+
+The viewer of rerun sends anonymous usage data by default. This turns it off for your user:
+
+```text
+uvx --from rerun-sdk==0.47.0 rerun analytics disable
+```

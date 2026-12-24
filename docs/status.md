@@ -67,3 +67,6 @@ pass  github
   To run it on `main`: `cargo xtask gate`.
 - P07: the gate and `motion measure` have not run on a Windows machine; the `windows` job of
   `platforms` stands in, whose tests run the command on synthetic episodes. To run it: `cargo xtask gate`.
+- P04: the gate and the viewer have not run on a Windows machine. To check both: `cargo xtask gate`,
+  and `cargo run -p motion-cli -- replay docs/contracts/examples/fall.episode.msgpack`, which opens a
+  window (it needs `uv`) and ends when the window is closed.
