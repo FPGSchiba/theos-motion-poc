@@ -873,6 +873,7 @@ dependencies = [
  "motion-formats",
  "motion-metrics",
  "motion-provenance",
+ "motion-sim",
  "tempfile",
  "tracing",
  "tracing-subscriber",
@@ -928,7 +929,12 @@ dependencies = [
 name = "motion-sim"
 version = "0.1.0"
 dependencies = [
+ "cargo_metadata",
  "motion-formats",
+ "rapier3d",
+ "thiserror",
+ "tracing",
+ "tracing-subscriber",
 ]
 
 [[package]]
