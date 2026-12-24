@@ -202,3 +202,87 @@ fn a_unit_that_is_no_length_is_refused() {
         assert!(matches!(error, ImportError::Unit), "unit {unit}");
     }
 }
+
+const SECOND_ROOT: &str =
+    "ROOT Other\n{\n  OFFSET 0 0 0\n  CHANNELS 3 Zrotation Xrotation Yrotation\n}\n";
+
+fn with_second_root_rows(text: &str) -> String {
+    text.replace("0 0 0 0 0 0\n", "0 0 0 0 0 0 0 0 0\n")
+}
+
+fn second_root_line(text: &str) -> usize {
+    match refuse(text.as_bytes()) {
+        ImportError::SecondRoot { line } => line,
+        other => panic!("not SecondRoot: {other:?}"),
+    }
+}
+
+fn too_few_line(text: &str) -> usize {
+    match refuse(text.as_bytes()) {
+        ImportError::TooFewFrames { line, .. } => line,
+        other => panic!("not TooFewFrames: {other:?}"),
+    }
+}
+
+fn one_frame() -> Spec {
+    Spec::new().frames("1").rows(&["10 90 20 0 0 0 0 0 0"])
+}
+
+// AC: MP-03.1
+#[test]
+fn a_second_root_on_the_line_of_a_closing_brace_names_that_line() {
+    let text = Spec::new().text().replace(
+        "}\nMOTION",
+        "}  ROOT Other { OFFSET 0 0 0 CHANNELS 3 Zrotation Xrotation Yrotation }\nMOTION",
+    );
+    assert_eq!(second_root_line(&with_second_root_rows(&text)), 15);
+}
+
+// AC: MP-03.1
+#[test]
+fn a_joint_named_root_on_a_line_of_its_own_is_no_root() {
+    let text = Spec::new().text().replace("JOINT Spine", "JOINT\nROOT");
+    let text = text.replace("MOTION\n", &format!("{SECOND_ROOT}MOTION\n"));
+    assert_eq!(second_root_line(&with_second_root_rows(&text)), 17);
+}
+
+// AC: MP-03.1
+#[test]
+fn roots_named_root_are_found_by_their_declaration() {
+    let text = Spec::new().text().replace("ROOT Hips", "ROOT ROOT");
+    let text = text.replace(
+        "MOTION\n",
+        &format!("{}MOTION\n", SECOND_ROOT.replace("Other", "My ROOT")),
+    );
+    assert_eq!(second_root_line(&with_second_root_rows(&text)), 16);
+}
+
+// AC: MP-03.1
+#[test]
+fn frames_on_the_line_of_motion_names_that_line() {
+    let text = one_frame()
+        .text()
+        .replace("MOTION\nFrames:", "MOTION Frames:");
+    assert_eq!(too_few_line(&text), 16);
+}
+
+// AC: MP-03.1
+#[test]
+fn a_joint_called_frames_is_not_the_header() {
+    let text = one_frame().text().replace("JOINT Spine", "JOINT Frames");
+    assert_eq!(too_few_line(&text), 17);
+}
+
+// AC: MP-03.1
+#[test]
+fn frames_colon_and_number_on_lines_of_their_own_name_the_line_of_frames() {
+    let text = one_frame().text().replace("Frames: 1\n", "Frames\n:\n1\n");
+    assert_eq!(too_few_line(&text), 17);
+}
+
+// AC: MP-03.1
+#[test]
+fn past_the_end_is_the_last_line_that_is_not_blank() {
+    let text = format!("{}\n\n  \n", Spec::new().frames("3").text());
+    assert_eq!(text_line(&text), 20);
+}

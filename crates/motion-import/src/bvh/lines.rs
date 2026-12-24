@@ -3,10 +3,25 @@
 
 use baozi_import::util::text::TextScanner;
 
-/// The line of the byte at `offset`; an offset at or past the end is the last line.
+/// The line of the byte at `offset`; an offset at or past the end is the last line that is not
+/// blank (line 1 when every line is).
 pub(super) fn of_offset(bytes: &[u8], offset: usize) -> usize {
-    let before = breaks(&bytes[..offset.min(bytes.len())]);
-    (1 + before).min(count(bytes))
+    if offset >= bytes.len() {
+        return last_not_blank(bytes);
+    }
+    (1 + breaks(&bytes[..offset])).min(count(bytes))
+}
+
+fn last_not_blank(bytes: &[u8]) -> usize {
+    let (mut line, mut last) = (1, 1);
+    for (i, &b) in bytes.iter().enumerate() {
+        if b == b'\n' || (b == b'\r' && bytes.get(i + 1) != Some(&b'\n')) {
+            line += 1;
+        } else if !b.is_ascii_whitespace() {
+            last = line;
+        }
+    }
+    last
 }
 
 /// How many lines the bytes have; an empty file has one.
@@ -35,32 +50,72 @@ pub(super) fn last_rows(text: &str, count: usize) -> Vec<usize> {
     rows.split_off(first)
 }
 
-/// The line of the second `ROOT` declaration, which starts with that word.
-pub(super) fn second_root(text: &str) -> usize {
-    TextScanner::new(text)
-        .filter(|line| starts_with_word(line.text, "ROOT"))
-        .nth(1)
-        .map_or(1, |line| line.number)
+/// Where the header words of a BVH text are, found by one walk over its tokens.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub(super) struct Landmarks {
+    /// The line of the second `ROOT` declaration.
+    pub second_root: Option<usize>,
+    /// The line of the `Frames` token after `MOTION`.
+    pub frames: Option<usize>,
 }
 
-/// The line of the `Frames:` header: the last line before `before` (a line number; `usize::MAX`
-/// for the whole text) that starts with `Frames`.
-pub(super) fn frames_header(text: &str, before: usize) -> usize {
-    TextScanner::new(text)
-        .take_while(|line| line.number < before)
-        .filter(|line| starts_with_word(line.text, "Frames"))
-        .last()
-        .map_or(1, |line| line.number)
+/// Walks the tokens as the parser reads them: whitespace and the braces split them, lines come
+/// from the scanner of the parser. A `ROOT` or `JOINT` keyword starts a name (which may hold
+/// spaces and the word `ROOT`) that ends at the next brace. `MOTION` at depth 0 ends the hierarchy.
+pub(super) fn landmarks(text: &str) -> Landmarks {
+    let mut found = Landmarks::default();
+    let (mut depth, mut roots, mut in_name, mut in_motion) = (0_usize, 0, false, false);
+    for line in TextScanner::new(text) {
+        for token in tokens(line.text) {
+            if in_motion {
+                if token.starts_with("Frames") {
+                    found.frames = Some(line.number);
+                    return found;
+                }
+                continue;
+            }
+            match token {
+                "{" => {
+                    depth += 1;
+                    in_name = false;
+                }
+                "}" => {
+                    depth = depth.saturating_sub(1);
+                    in_name = false;
+                }
+                _ if in_name => {}
+                "ROOT" => {
+                    roots += 1;
+                    in_name = true;
+                    if roots == 2 {
+                        found.second_root = Some(line.number);
+                    }
+                }
+                "JOINT" => in_name = true,
+                "MOTION" if depth == 0 => in_motion = true,
+                _ => {}
+            }
+        }
+    }
+    found
 }
 
-fn starts_with_word(line: &str, word: &str) -> bool {
-    line.trim_ascii_start()
-        .strip_prefix(word)
-        .is_some_and(|rest| {
-            rest.chars()
-                .next()
-                .is_none_or(|c| c.is_whitespace() || c == ':' || c == '{')
-        })
+/// The tokens of one line: separated by whitespace, with `{` and `}` as tokens of their own.
+fn tokens(line: &str) -> impl Iterator<Item = &str> {
+    let mut rest = line;
+    std::iter::from_fn(move || {
+        rest = rest.trim_ascii_start();
+        let first = rest.chars().next()?;
+        let len = if first == '{' || first == '}' {
+            1
+        } else {
+            rest.find(|c: char| c.is_ascii_whitespace() || c == '{' || c == '}')
+                .unwrap_or(rest.len())
+        };
+        let (token, tail) = rest.split_at(len);
+        rest = tail;
+        Some(token)
+    })
 }
 
 #[cfg(test)]
@@ -83,6 +138,7 @@ mod tests {
         assert_eq!(of_offset(b"a\r\nb\r\n", 6), 2);
         assert_eq!(of_offset(b"", 0), 1);
         assert_eq!(of_offset(b"\n", 5), 1);
+        assert_eq!(of_offset(b"a\nb\n\n \n", 99), 2);
     }
 
     #[test]
@@ -93,6 +149,13 @@ mod tests {
 
     #[test]
     fn a_joint_named_root_is_no_root_line() {
-        assert_eq!(second_root("ROOT a\n JOINT ROOT\nROOT b\n"), 3);
+        let found = landmarks("ROOT a\n JOINT ROOT\n{ }\nROOT b\n{ }\nMOTION\nFrames: 2");
+        assert_eq!(found.second_root, Some(4));
+        assert_eq!(found.frames, Some(7));
+    }
+
+    #[test]
+    fn nothing_found_is_none() {
+        assert_eq!(landmarks("ROOT a { }\nMOTION\n"), Landmarks::default());
     }
 }

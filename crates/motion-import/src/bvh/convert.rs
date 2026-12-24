@@ -30,15 +30,17 @@ pub(super) fn clip(
     options: &ImportOptions,
 ) -> Result<Clip, ImportError> {
     let text = std::str::from_utf8(bytes).map_err(|e| ImportError::Reader(e.to_string()))?;
+    let landmarks = lines::landmarks(text);
     if scene.roots.len() > 1 {
         return Err(ImportError::SecondRoot {
-            line: lines::second_root(text),
+            line: landmarks
+                .second_root
+                .ok_or_else(|| missing("the second ROOT"))?,
         });
     }
     let (frames, duration, tracks) = animation(scene).unwrap_or_default();
     if frames < 2 {
-        let first_row = lines::last_rows(text, frames).first().copied();
-        let line = lines::frames_header(text, first_row.unwrap_or(usize::MAX));
+        let line = landmarks.frames.ok_or_else(|| missing("`Frames:`"))?;
         return Err(ImportError::TooFewFrames { line, frames });
     }
     let rows = lines::last_rows(text, frames);
@@ -228,4 +230,10 @@ fn rate(frames: usize, duration: f64) -> Result<f32, ImportError> {
         rate
     };
     Ok(snapped as f32)
+}
+
+fn missing(what: &str) -> ImportError {
+    ImportError::Reader(format!(
+        "the parser accepted the file, but {what} was not found in it"
+    ))
 }
