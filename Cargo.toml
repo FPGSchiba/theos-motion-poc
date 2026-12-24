@@ -43,6 +43,9 @@ mem_forget = "deny"
 [workspace.dependencies]
 anstream = { version = "1.0", default-features = false }
 anyhow = "1.0"
+baozi-core = "=0.2.2"
+baozi-format-bvh = "=0.2.2"
+baozi-import = { version = "=0.2.2", default-features = false }
 cargo_metadata = "0.23"
 clap = { version = "4.6", features = ["derive"] }
 git-conventional = "0.12"
@@ -52,6 +55,7 @@ libm = "0.2"
 proc-macro2 = { version = "1.0", features = ["span-locations"] }
 pulldown-cmark = { version = "0.13", default-features = false }
 motion-clips = { path = "crates/motion-clips" }
+motion-import = { path = "crates/motion-import" }
 motion-formats = { path = "crates/motion-formats" }
 motion-provenance = { path = "crates/motion-provenance" }
 motion-sim = { path = "crates/motion-sim" }
