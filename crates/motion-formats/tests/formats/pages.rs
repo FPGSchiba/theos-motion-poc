@@ -165,6 +165,18 @@ fn every_page_links_its_example() {
 
 // AC: MP-01.8
 #[test]
+fn the_readme_links_every_page_and_every_example() {
+    let readme = support::page("README.md");
+    for row in PAGES {
+        for target in [row.page.to_owned(), format!("examples/{}", row.example)] {
+            let link = format!("]({target})");
+            assert!(readme.contains(&link), "README.md lacks {link}");
+        }
+    }
+}
+
+// AC: MP-01.8
+#[test]
 fn every_page_in_the_folder_has_a_row() {
     let mut missing = Vec::new();
     for entry in std::fs::read_dir(support::contracts_dir()).expect("the contracts folder exists") {
