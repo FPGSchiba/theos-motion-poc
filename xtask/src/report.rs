@@ -117,8 +117,7 @@ pub fn write_note(out: &mut dyn Write, note: &str) -> io::Result<()> {
     write_labelled(out, "note: ", note)
 }
 
-/// How the note of a run that is not narrowed to the checks of a docs change starts. It does not
-/// say that every check runs, because `python` has a rule of its own.
+/// How the note of a run that is not narrowed to the checks of a docs change starts.
 const EVERY_NOTE: &str = "no check is skipped as docs-only";
 
 /// Writes the note that no check is skipped as docs-only, because of `why`, to `out`, marked line

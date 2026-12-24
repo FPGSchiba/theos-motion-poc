@@ -170,8 +170,6 @@ enum Command {
     /// request or the working tree changes only paths no check reads, every selected check but
     /// `commit-msg`, `data-licences` and `results` is reported as not needed, except on a `phase/`
     /// branch (`docs/gate.md` §1).
-    /// `python` is not needed on any branch when no Python file and no Python project file
-    /// changed.
     Gate {
         /// Run only these checks, comma separated.
         #[arg(long, value_delimiter = ',', value_parser = gate::parse_selectable, conflicts_with = "skip")]
