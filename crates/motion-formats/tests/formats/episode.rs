@@ -508,9 +508,9 @@ fn a_header_written_as_an_array_is_refused() {
     assert!(matches!(check(&bytes), Err(FormatError::Parse { .. })));
 }
 
+// AC: MP-01.4
 /// Documents what the reader does not refuse: the content of a step as an array is read in the
 /// order the writer writes the fields (the page `episode.md` says so).
-// AC: MP-01.4
 #[test]
 fn a_step_written_as_an_array_is_still_read() {
     let header = episode_header();
