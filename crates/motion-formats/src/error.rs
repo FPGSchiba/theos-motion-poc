@@ -39,6 +39,9 @@ pub enum FormatError {
         version: u32,
     },
     /// The text is not valid for the format; parsing stops at the first error.
+    ///
+    /// Unlike a [`Problem`], the path and the message come from the parser and may hold key names
+    /// from the file: do not log them where a hostile file's text must not appear.
     #[error("{}", parse_message(path, *line, message))]
     Parse {
         /// Path of the key the parser was reading; empty at the top.

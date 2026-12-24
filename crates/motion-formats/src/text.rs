@@ -1,9 +1,10 @@
 //! Loading and saving the text formats, RON and JSON.
 //!
-//! Loading reads the `format` and `version` keys first, so a file of another format or version is refused by name
-//! before its other keys are looked at. It then reads the value, which refuses unknown keys and
-//! text after the value, and reports the path of the key that failed and, where the parser knows
-//! it, the line. A UTF-8 byte order mark at the start is skipped; line ends do not matter.
+//! Loading reads the `format` and `version` keys first, so a file of another format or version is
+//! refused by name before its other keys are looked at. It then reads the value, which refuses
+//! unknown keys and text after the value, and reports the path of the key that failed and, where
+//! the parser knows it, the line. A UTF-8 byte order mark at the start is skipped; line ends do not
+//! matter.
 //!
 //! These functions only parse. A format's own `load` calls them and then validates.
 

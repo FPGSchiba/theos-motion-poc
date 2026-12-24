@@ -5,12 +5,8 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 use motion_formats::episode::EpisodeReader;
-use motion_formats::{
-    Format, body::Body, clip::Clip, layout::Layout, results::Results, scene::Scene,
-    strike::Strikes, text,
-};
+use motion_formats::{FormatError, body, clip, layout, results, scene, strike};
 use serde::Serialize;
-use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use crate::support;
@@ -28,13 +24,9 @@ fn utf8(bytes: &[u8]) -> &str {
     std::str::from_utf8(bytes).expect("a text example is UTF-8")
 }
 
-fn ron_value<T: Format + DeserializeOwned + Serialize>(bytes: &[u8]) -> Value {
-    let loaded = text::load_ron::<T>(utf8(bytes)).expect("the example loads");
-    serde_json::to_value(loaded).expect("the example is a JSON value")
-}
-
-fn json_value<T: Format + DeserializeOwned + Serialize>(bytes: &[u8]) -> Value {
-    let loaded = text::load_json::<T>(utf8(bytes)).expect("the example loads");
+/// The loaded example as a JSON value.
+fn value_of<T: Serialize>(loaded: Result<T, FormatError>) -> Value {
+    let loaded = loaded.expect("the example loads");
     serde_json::to_value(loaded).expect("the example is a JSON value")
 }
 
@@ -53,31 +45,31 @@ const PAGES: &[Row] = &[
     Row {
         page: "body.md",
         example: "doll.body.ron",
-        value: ron_value::<Body>,
+        value: |bytes| value_of(body::load(utf8(bytes))),
         opaque: &[],
     },
     Row {
         page: "clip.md",
         example: "step.clip.json",
-        value: json_value::<Clip>,
+        value: |bytes| value_of(clip::load(utf8(bytes))),
         opaque: &[],
     },
     Row {
         page: "scene.md",
         example: "bumps.scene.ron",
-        value: ron_value::<Scene>,
+        value: |bytes| value_of(scene::load(utf8(bytes))),
         opaque: &[],
     },
     Row {
         page: "layout.md",
         example: "reach.layout.json",
-        value: json_value::<Layout>,
+        value: |bytes| value_of(layout::load(utf8(bytes))),
         opaque: &[],
     },
     Row {
         page: "strikes.md",
         example: "punch.strikes.json",
-        value: json_value::<Strikes>,
+        value: |bytes| value_of(strike::load(utf8(bytes))),
         opaque: &[],
     },
     Row {
@@ -89,7 +81,7 @@ const PAGES: &[Row] = &[
     Row {
         page: "results.md",
         example: "sweep.results.json",
-        value: json_value::<Results>,
+        value: |bytes| value_of(results::load(utf8(bytes))),
         opaque: &["conditions"],
     },
 ];
