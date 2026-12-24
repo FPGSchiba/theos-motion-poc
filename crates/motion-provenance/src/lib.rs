@@ -77,10 +77,15 @@ pub fn command_line(args: impl IntoIterator<Item = impl AsRef<str>>) -> String {
     parts.join(" ")
 }
 
-/// The file name of a program path, without `.exe`; both kinds of separator count.
+/// The file name of a program path, without `.exe` in any case; both kinds of separator count.
 fn program_name(program: &str) -> String {
     let name = program.rsplit(['/', '\\']).next().unwrap_or(program);
-    name.strip_suffix(".exe").unwrap_or(name).to_owned()
+    // `get` returns `None` inside a UTF-8 character, so no slice can panic.
+    let stem_len = name.len().saturating_sub(".exe".len());
+    match (name.get(..stem_len), name.get(stem_len..)) {
+        (Some(stem), Some(suffix)) if suffix.eq_ignore_ascii_case(".exe") => stem.to_owned(),
+        _ => name.to_owned(),
+    }
 }
 
 fn quote(arg: &str) -> String {

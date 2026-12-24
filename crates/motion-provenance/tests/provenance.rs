@@ -52,6 +52,16 @@ fn command_line_keeps_the_file_name_of_the_program_only() {
 }
 
 #[test]
+fn command_line_strips_exe_in_any_case_and_only_at_the_end() {
+    assert_eq!(command_line(["C:\\MOTION.EXE", "x"]), "MOTION x");
+    assert_eq!(command_line(["motion.Exe"]), "motion");
+    assert_eq!(command_line(["motion.exe.bak"]), "motion.exe.bak");
+    // A multi-byte character where the suffix would start must not panic.
+    assert_eq!(command_line(["mötion"]), "mötion");
+    assert_eq!(command_line(["ö.ex"]), "ö.ex");
+}
+
+#[test]
 fn command_line_quotes_an_empty_argument_and_a_quote() {
     assert_eq!(command_line(["motion", ""]), "motion \"\"");
     assert_eq!(command_line(["motion", "a\"b"]), "motion \"a\\\"b\"");
@@ -90,7 +100,10 @@ fn an_untracked_file_does_not_make_the_commit_dirty() -> TestResult {
 
 #[test]
 fn a_folder_that_is_no_repository_is_named() -> TestResult {
+    // A `.git` file that points nowhere stops git from looking in the folders above, so the test
+    // also holds when the temporary folder lies inside a work tree.
     let dir = TempDir::new()?;
+    std::fs::write(dir.path().join(".git"), "gitdir: ./no-such-folder\n")?;
     match commit(dir.path()) {
         Err(ProvenanceError::NotARepository { folder }) => assert_eq!(folder, dir.path()),
         other => return Err(format!("expected NotARepository, got {other:?}").into()),
