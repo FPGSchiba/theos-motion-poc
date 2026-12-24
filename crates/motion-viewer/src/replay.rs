@@ -13,7 +13,7 @@ use rerun::sink::FileSink;
 use rerun::{RecordingStream, RecordingStreamBuilder};
 
 use crate::error::ViewerError;
-use crate::layout::layout;
+use crate::layout::send_layout;
 use crate::rerun_recorder::{RerunRecorder, Side};
 use unfinished::{Unfinished, Writer};
 
@@ -132,16 +132,13 @@ fn record(
     out: &Path,
 ) -> Result<Vec<Shown>, ViewerError> {
     let names: Vec<_> = episodes.iter().map(|e| (e.side, e.name())).collect();
-    // Otherwise `RERUN=off` in the environment drops everything without an error.
-    let mut builder = RecordingStreamBuilder::new(APPLICATION).enabled(true);
-    // rerun makes the layout in a stream of its own, which `RERUN=off` does switch off, and panics.
-    if rerun::decide_logging_enabled(true) {
-        builder = builder.with_default_blueprint(layout(&names));
-    } else {
-        tracing::warn!("RERUN is off in the environment: the recording has no layout of its views");
-    }
     let sink = FileSink::new_stream(writer, "episodes").map_err(|e| save(out, &e))?;
-    let stream = builder.set_sinks((sink,)).map_err(|e| save(out, &e))?;
+    // Otherwise `RERUN=off` in the environment drops everything without an error.
+    let stream = RecordingStreamBuilder::new(APPLICATION)
+        .enabled(true)
+        .set_sinks((sink,))
+        .map_err(|e| save(out, &e))?;
+    send_layout(&stream, &names).map_err(|e| save(out, &e))?;
     let shown = episodes
         .into_iter()
         .map(|episode| episode.replay(stream.clone(), out))

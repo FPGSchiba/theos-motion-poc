@@ -6,11 +6,12 @@ use rerun::external::arrow::array::{Array, ArrayData, ArrayRef};
 use rerun::external::arrow::datatypes::DataType;
 use rerun::log::{Chunk, LogMsg};
 use rerun::sink::MemorySinkStorage;
-use rerun::{EntityPath, FromArrow, RecordingStream, RecordingStreamBuilder};
+use rerun::{EntityPath, FromArrow, RecordingStream, RecordingStreamBuilder, StoreId};
 
-/// One row of an entity: its times by timeline (none when static) and its components.
+/// One row of an entity: its store, its times by timeline (none when static) and its components.
 #[derive(Debug, Clone)]
 pub struct Row {
+    pub store: StoreId,
     pub path: EntityPath,
     pub times: BTreeMap<String, i64>,
     components: BTreeMap<String, ArrayRef>,
@@ -74,7 +75,7 @@ pub fn rows(storage: &MemorySinkStorage) -> Vec<Row> {
 pub fn rows_of(messages: impl IntoIterator<Item = LogMsg>) -> Vec<Row> {
     let mut rows = Vec::new();
     for message in messages {
-        let LogMsg::ArrowMsg(_, message) = message else {
+        let LogMsg::ArrowMsg(store, message) = message else {
             continue;
         };
         let chunk = Chunk::from_arrow_msg(&message).expect("a chunk");
@@ -100,6 +101,7 @@ pub fn rows_of(messages: impl IntoIterator<Item = LogMsg>) -> Vec<Row> {
             rows.push((
                 id,
                 Row {
+                    store: store.clone(),
                     path,
                     times,
                     components,

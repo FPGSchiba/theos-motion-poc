@@ -9,8 +9,9 @@ Of this workspace only `motion-cli` may depend on it, so that simulation and tra
 rerun; a test in `motion-record` checks that.
 
 `RerunRecorder` implements the `Recorder` of `motion-record` and writes the pictures to a stream of
-rerun, with explicit times, below `/a` or `/b`. `layout` puts one or two episodes next to each
-other, with the plot of the helper share below.
+rerun, with explicit times, below `/a` or `/b`. `send_layout` puts one or two episodes next to each
+other, with the plot of the helper share below. The camera of each 3D view follows the body of its
+episode.
 
 `write_rrd` replays one or two episode files into an `.rrd`, which appears only when it is complete.
 `open_viewer` opens one with `uvx`, in the version of the SDK, and waits until the viewer is closed.

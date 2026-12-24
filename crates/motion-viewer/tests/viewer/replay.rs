@@ -19,6 +19,7 @@ use rerun::log::LogMsg;
 use tempfile::TempDir;
 
 use crate::episodes::busy_step;
+use crate::layout::assert_every_view_has_its_camera;
 use crate::rows::{Row, at, path, paths, rows_of};
 use crate::support::doll_header;
 
@@ -222,6 +223,24 @@ fn an_episode_without_steps_shows_the_start() {
     let result = write_rrd(&empty, None, &out).expect("written");
     assert_eq!(result, [shown(&empty, 0, Some(EndReason::Stopped))]);
     assert_eq!(decode(&out).last_step("a"), Some(-1));
+}
+
+// AC: MP-04.3
+#[test]
+fn the_view_of_one_episode_has_a_camera() {
+    let folder = folder();
+    let out = folder.path().join("one.rrd");
+    write_rrd(&example(), None, &out).expect("written");
+    assert_every_view_has_its_camera(&decode(&out).layout, 1);
+}
+
+// AC: MP-04.4
+#[test]
+fn the_views_of_two_episodes_have_a_camera_each() {
+    let folder = folder();
+    let out = folder.path().join("two.rrd");
+    write_rrd(&example(), Some(&example()), &out).expect("written");
+    assert_every_view_has_its_camera(&decode(&out).layout, 2);
 }
 
 /// The example with another number behind the first `version` key, the one of the envelope.
