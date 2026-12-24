@@ -6,9 +6,14 @@
 
 use clap::Subcommand;
 
+mod replay;
+
 /// What `motion` can do.
 #[derive(Debug, Subcommand)]
-pub enum Command {}
+pub enum Command {
+    /// Show recorded episodes in the viewer, or save them as a recording.
+    Replay(replay::Args),
+}
 
 impl Command {
     /// Runs the command.
@@ -16,6 +21,8 @@ impl Command {
     /// # Errors
     /// Whatever the command reports; `main` prints it and exits with 1.
     pub fn run(self) -> anyhow::Result<()> {
-        match self {}
+        match self {
+            Self::Replay(args) => replay::run(args),
+        }
     }
 }
