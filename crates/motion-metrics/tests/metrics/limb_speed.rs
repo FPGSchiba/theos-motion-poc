@@ -258,6 +258,32 @@ fn a_broken_episode_adds_its_misses_to_the_good_ones() {
 
 // AC: MP-07.1, MP-07.3
 #[test]
+fn strikes_of_a_searched_episode_hide_no_miss() {
+    let episode = episode(60, punches(&[(20, 4.0, 0.0)]));
+    // The hand is at rest from step 40 to 50: a miss.
+    let attempts = [attempt("hand", 10, 30), attempt("hand", 40, 50)];
+    let sum = totals(&episode, StrikeMode::Search).expect("ok")
+        + totals(&episode, StrikeMode::Attempts(&attempts)).expect("ok");
+    let measures = measures(&sum);
+    assert_eq!(of(&measures, "strikes", "hand"), Some(2.0));
+    assert_eq!(of(&measures, "attempts", "hand"), Some(2.0));
+    assert_eq!(of(&measures, "missed_attempts", "hand"), Some(1.0));
+}
+
+// AC: MP-07.1, MP-07.3
+#[test]
+fn a_broken_episode_whose_strikes_are_skipped_gives_counts_and_no_strike_values() {
+    let measures = measures(&totals(&broken(header()), StrikeMode::Skip).expect("ok"));
+    let value = |name: &str| measures.iter().find(|m| m.name == name).map(|m| m.value);
+    assert_eq!(value("episodes"), Some(1.0));
+    assert_eq!(value("broken_episodes"), Some(1.0));
+    for name in ["strikes", "attempts", "missed_attempts"] {
+        assert_eq!(value(name), None, "{name}");
+    }
+}
+
+// AC: MP-07.1, MP-07.3
+#[test]
 fn a_broken_episode_that_is_searched_has_0_strikes() {
     let measures = searched(&broken(header()));
     assert_eq!(of(&measures, "strikes", "hand"), Some(0.0));

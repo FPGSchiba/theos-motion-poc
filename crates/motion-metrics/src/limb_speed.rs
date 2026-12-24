@@ -18,7 +18,10 @@ struct PartStrikes {
     speeds: Vec<f64>,
     /// The length of the momentum change of each strike, in kg·m/s.
     momenta: Vec<f64>,
+    /// How many attempts the caller gave for it, those of broken episodes included.
     attempts: u64,
+    /// How many of these found no strike.
+    missed: u64,
 }
 
 /// The strikes of every striker, by the part's name, and whether attempts were given.
@@ -29,41 +32,38 @@ pub(crate) struct LimbSpeed {
 }
 
 impl LimbSpeed {
-    /// An entry with 0 strikes for every striker of the episode's body, and the attempts counted.
-    fn empty(input: &Input<'_>) -> Self {
-        let mut parts: BTreeMap<String, PartStrikes> = input
-            .episode
-            .header()
-            .body
+    /// What the strikers of one episode did: an entry for each, also without a strike. The misses
+    /// are counted here, episode by episode, since a searched episode of the same point has
+    /// strikes that belong to no attempt.
+    fn of_strikes(input: &Input<'_>, found: &[Strike]) -> Self {
+        let body = &input.episode.header().body;
+        let mut parts: BTreeMap<String, PartStrikes> = body
             .parts
             .iter()
             .filter(|part| is_striker(part))
             .map(|part| (part.name.clone(), PartStrikes::default()))
             .collect();
-        let given = match input.strikes {
-            StrikeMode::Attempts(attempts) => Some(attempts),
-            _ => None,
-        };
-        for attempt in given.unwrap_or_default() {
-            if let Some(part) = parts.get_mut(&attempt.part) {
-                part.attempts += 1;
-            }
-        }
-        Self {
-            parts,
-            attempted: given.is_some(),
-        }
-    }
-
-    fn with_strikes(self, found: &[Strike]) -> Self {
-        let mut parts = self.parts;
         for strike in found {
             if let Some(part) = parts.get_mut(&strike.part) {
                 part.speeds.push(vec3(&strike.relative_velocity).length());
                 part.momenta.push(vec3(&strike.momentum_change).length());
             }
         }
-        Self { parts, ..self }
+        let given = match input.strikes {
+            StrikeMode::Attempts(attempts) => Some(attempts),
+            StrikeMode::Skip | StrikeMode::Search => None,
+        };
+        for (attempt, index) in given.unwrap_or_default().iter().zip(0_u32..) {
+            if let Some(part) = parts.get_mut(&attempt.part) {
+                let hit = found.iter().any(|strike| strike.attempt == Some(index));
+                part.attempts += 1;
+                part.missed += u64::from(!hit);
+            }
+        }
+        Self {
+            parts,
+            attempted: given.is_some(),
+        }
     }
 }
 
@@ -75,7 +75,7 @@ impl Metric for LimbSpeed {
             StrikeMode::Attempts(attempts) => Some(attempts),
         };
         let found = strikes::find(measured, &DETECTION, attempts)?;
-        Ok(Self::empty(input).with_strikes(&found))
+        Ok(Self::of_strikes(input, &found))
     }
 
     fn broken(input: &Input<'_>) -> Result<Self, MetricsError> {
@@ -87,7 +87,7 @@ impl Metric for LimbSpeed {
         if let StrikeMode::Attempts(attempts) = input.strikes {
             strikes::check_attempts(body, attempts)?;
         }
-        Ok(Self::empty(input))
+        Ok(Self::of_strikes(input, &[]))
     }
 
     fn add(self, other: Self) -> Self {
@@ -97,6 +97,7 @@ impl Metric for LimbSpeed {
             mine.speeds.extend(theirs.speeds);
             mine.momenta.extend(theirs.momenta);
             mine.attempts += theirs.attempts;
+            mine.missed += theirs.missed;
         }
         Self {
             parts,
@@ -113,14 +114,12 @@ impl Metric for LimbSpeed {
 }
 
 impl PartStrikes {
-    fn values(&self, name: &str, attempted: bool) -> Vec<Value> {
-        let strikes = u64::try_from(self.speeds.len()).unwrap_or(u64::MAX);
-        let count = as_f64(self.speeds.len());
-        let mut values = vec![Value::new("strikes", count, "count")];
+    fn values(&self, part: &str, attempted: bool) -> Vec<Value> {
+        let value = |name, number, unit| Value::of_part(name, number, unit, part);
+        let mut values = vec![value("strikes", as_f64(self.speeds.len()), "count")];
         if attempted {
-            let missed = self.attempts.saturating_sub(strikes);
-            values.push(Value::new("attempts", as_f64(self.attempts), "count"));
-            values.push(Value::new("missed_attempts", as_f64(missed), "count"));
+            values.push(value("attempts", as_f64(self.attempts), "count"));
+            values.push(value("missed_attempts", as_f64(self.missed), "count"));
         }
         let optional = [
             ("peak_limb_speed", mean(&self.speeds), "m/s"),
@@ -130,15 +129,9 @@ impl PartStrikes {
         values.extend(
             optional
                 .into_iter()
-                .filter_map(|(label, number, unit)| Some(Value::new(label, number?, unit))),
+                .filter_map(|(name, number, unit)| Some(value(name, number?, unit))),
         );
         values
-            .into_iter()
-            .map(|value| Value {
-                part: Some(name.to_owned()),
-                ..value
-            })
-            .collect()
     }
 }
 

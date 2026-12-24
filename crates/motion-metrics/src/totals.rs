@@ -61,6 +61,16 @@ impl Value {
             part: None,
         }
     }
+
+    /// A value that belongs to the part called `part`.
+    pub fn of_part(name: &'static str, number: f64, unit: &'static str, part: &str) -> Self {
+        Self {
+            name,
+            number,
+            unit,
+            part: Some(part.to_owned()),
+        }
+    }
 }
 
 /// What one metric adds up.
