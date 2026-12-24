@@ -741,6 +741,9 @@ dependencies = [
  "libm",
  "motion-clips",
  "motion-formats",
+ "ron",
+ "serde",
+ "serde_path_to_error",
  "thiserror",
 ]
 

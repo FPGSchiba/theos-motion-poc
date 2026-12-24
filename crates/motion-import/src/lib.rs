@@ -5,5 +5,11 @@
 //! gives the same clip on every machine.
 
 pub mod bvh;
+pub mod map;
+pub mod retarget;
+mod ron_file;
 
 pub use bvh::{ImportError, ImportOptions, import};
+pub use map::{JointMap, MapError, PartMap};
+pub use retarget::{JointDrop, RetargetError, Retargeted, retarget};
+pub use ron_file::FileError;

@@ -4,4 +4,7 @@
 
 mod bvh;
 mod errors;
+mod map;
+mod retarget;
+mod rig;
 mod support;
