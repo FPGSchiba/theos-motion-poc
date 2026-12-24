@@ -276,6 +276,8 @@ needed later, the trait gains a method with a default body, which breaks no task
   `VectorEnv`.
 - Whoever builds first adds `[tool.uv.workspace]`. The second merges `pyproject.toml` by hand and
   runs `uv lock`; `uv.lock` is never merged by hand.
+- P06 adds two groups that exclude each other, `cpu` (in `default-groups`, next to `dev`) and `cuda`,
+  each with its own build of PyTorch. P05 keeps `default-groups` as it finds it.
 - PyO3 is built with `abi3-py314`.
 
 ## 6. The gate PR that comes first
@@ -304,7 +306,7 @@ The plan can be written meanwhile; the build needs it merged. It changes:
    `cargo check` for the Windows target passes.
 
 This also answers the same question for configs, fixtures and layouts, which count as code.
-P06 should take the CPU build of PyTorch on Linux, or the job downloads several gigabytes.
+The job stays small because P06's default group holds the CPU build of PyTorch (§5.9).
 
 ## 7. How each criterion is proven
 
