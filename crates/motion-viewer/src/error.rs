@@ -19,4 +19,7 @@ pub enum ViewerError {
     /// The parts of the body cannot be placed.
     #[error(transparent)]
     Kinematics(#[from] KinematicsError),
+    /// Not everything reached the viewer or the file.
+    #[error("the recording was not written completely: {0}")]
+    Flush(#[from] rerun::sink::SinkFlushError),
 }

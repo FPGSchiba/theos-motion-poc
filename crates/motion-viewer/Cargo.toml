@@ -9,6 +9,8 @@ license.workspace = true
 
 [dependencies]
 motion-formats.workspace = true
+motion-record.workspace = true
+rerun.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]
