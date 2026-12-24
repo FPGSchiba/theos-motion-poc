@@ -6,7 +6,7 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
 
 | Phase | Name | Wave | State | Spec PR | Build PR |
 |---|---|---|---|---|---|
-| P00 | Foundation and gate | 0 | in-progress | #2 | |
+| P00 | Foundation and gate | 0 | pr-open | #2 | #3 |
 | P01 | Contracts | 0 | todo | | |
 | P02 | Doll and world | 1 | todo | | |
 | P03 | Clip pipeline | 1 | todo | | |
@@ -43,6 +43,14 @@ None yet.
 
 - Which walk and punch clips to use first (P03): 100STYLE has walks; punches may need Quaternius or
   an own recording.
+- P00: review #3, add `approved` and squash-merge it by hand; `main` has no ruleset yet, so nothing
+  else holds it back or merges it.
+- P00: whether a push that changes only unprotected files should keep `approved`. Built as in
+  theos-editor: every push that changes the pull request's diff removes it. Recommendation: keep.
+- P00: the gate has not run in full on a Windows machine; the `windows` job of `platforms` stands in
+  (phase spec §6.1). To run it: `cargo xtask gate`.
+- P00: start the workflow `platforms` once by hand on `main` after the merge. Only a run of `main`
+  saves the Windows and macOS caches; otherwise they wait for the weekly run.
 - P00: after its build PR is merged, a go-ahead for `cargo xtask github apply`, which turns on branch
   protection, squash-only merges and auto-merge (phase spec §5.9).
 - P05: by MP-00.7 a PR that changes only Rust does not run pytest, so a break in the bridge would show
