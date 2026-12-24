@@ -11,19 +11,27 @@ license.workspace = true
 baozi-core.workspace = true
 baozi-format-bvh.workspace = true
 baozi-import.workspace = true
+# Only for its backend, which `zip` needs to inflate.
+flate2.workspace = true
 glam.workspace = true
 libm.workspace = true
 motion-clips.workspace = true
 motion-formats.workspace = true
 pulldown-cmark.workspace = true
 ron.workspace = true
+rustls.workspace = true
 serde.workspace = true
 serde_path_to_error.workspace = true
+sha2.workspace = true
 thiserror.workspace = true
+time.workspace = true
+tracing.workspace = true
+ureq.workspace = true
+zip.workspace = true
 
 [lints]
 workspace = true
 
 [dev-dependencies]
-sha2.workspace = true
+tempfile.workspace = true
 xtask.workspace = true
