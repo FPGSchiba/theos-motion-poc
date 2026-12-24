@@ -8,7 +8,7 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
 |---|---|---|---|---|---|
 | P00 | Foundation and gate | 0 | done | #2 | #3 |
 | P01 | Contracts | 0 | done | #6 | #7 |
-| P02 | Doll and world | 1 | todo | | |
+| P02 | Doll and world | 1 | spec-pr | #PRN | |
 | P03 | Clip pipeline | 1 | todo | | |
 | P04 | Recorder and viewer | 1 | todo | | |
 | P05 | Training bridge | 1 | todo | | |
@@ -24,6 +24,7 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
 
 | Phase | Worktree | Branch | Owns | Uses |
 |---|---|---|---|---|
+| P02 (refinement) | `.worktrees/P02-doll-and-world-spec` | `spec/P02-doll-and-world` | `docs/specs/phases/P02-doll-and-world.md`, decision 0007; planned for the build: `crates/motion-sim/**`, `bodies/**`, the skeleton of `crates/motion-cli`, `crates/motion-cli/src/commands/bench.rs`, `crates/motion-provenance/**` | contracts `body`, `scene`, `episode`, `results`; `angles` and `ground` of `motion-formats` |
 
 ## Result questions
 
