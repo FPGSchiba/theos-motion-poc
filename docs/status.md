@@ -12,7 +12,7 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
 | P03 | Clip pipeline | 1 | spec-pr | #11 | |
 | P04 | Recorder and viewer | 1 | spec-pr | #12 | |
 | P05 | Training bridge | 1 | todo | | |
-| P06 | PPO trainer | 1 | spec-pr | #PR | |
+| P06 | PPO trainer | 1 | spec-pr | #16 | |
 | P07 | Metrics | 1 | spec-pr | #10 | |
 | P08 | Driven doll | 2 | todo | | |
 | P09 | Standing task | 2 | todo | | |
