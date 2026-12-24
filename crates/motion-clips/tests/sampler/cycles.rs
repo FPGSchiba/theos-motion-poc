@@ -216,3 +216,29 @@ fn a_cyclic_clip_of_two_frames_turns_and_moves_on() {
     assert!((before.root.velocity - after.root.velocity).length() < 1e-3);
     assert!((after.root.angular_velocity.y - 3.0).abs() < 1e-6);
 }
+
+// AC: MP-03.3
+#[test]
+fn a_cyclic_clip_that_does_not_turn_moves_n_times_the_cycle() {
+    let body = standin();
+    let motion = Motion {
+        cyclic: true,
+        position: &|t| DVec3::new(0.1 * t, PELVIS_Y, 1.2 * t),
+        ..Motion::still(30.0, 31)
+    };
+    let sampler = ClipSampler::new(&clip(&body, &motion), &body).expect("a fitting clip");
+    let (theta, shift) = one_cycle(&clip(&body, &motion));
+    assert!(theta.abs() < 1e-9);
+    let duration = sampler.duration();
+    for n in [1.0, 2.0, 7.0, 100.0] {
+        for within in [0.0, 0.4] {
+            let first = sampler.sample_exact(within).expect("a pose");
+            let later = sampler.sample_exact(n * duration + within).expect("a pose");
+            assert!(
+                (later.root.position - first.root.position - n * shift).length() < 1e-6,
+                "n {n}, within {within}"
+            );
+            assert!(angle(later.root.rotation.inverse() * first.root.rotation) < 1e-9);
+        }
+    }
+}

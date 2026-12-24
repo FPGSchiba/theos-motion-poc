@@ -7,7 +7,7 @@ use motion_formats::kinematics::KinematicsError;
 #[derive(Debug, thiserror::Error)]
 pub enum ClipError {
     /// The clip or the body is not valid, or the clip does not fit the body.
-    #[error("the clip does not fit the body: {0}")]
+    #[error("the clip or the body cannot be used: {0}")]
     Format(#[from] FormatError),
     /// A scene names no clip where one is needed.
     #[error("no clip to play")]

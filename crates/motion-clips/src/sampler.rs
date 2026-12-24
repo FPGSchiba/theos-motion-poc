@@ -87,7 +87,7 @@ impl ClipSampler {
         self.cycle.is_some()
     }
 
-    /// The pose at `seconds`: `None` for NaN, before 0, and past the end of a clip that is not
+    /// The pose at `seconds`: `None` for NaN and infinity, before 0, and past the end of a clip that is not
     /// cyclic (1 µs of tolerance, then the last frame).
     #[must_use]
     pub fn sample(&self, seconds: f64) -> Option<Pose> {
@@ -105,6 +105,25 @@ impl ClipSampler {
     #[must_use]
     pub fn sample_exact(&self, seconds: f64) -> Option<ExactPose> {
         let (cycles, interval, u) = self.locate(seconds)?;
+        Some(self.evaluate(cycles, interval, u))
+    }
+
+    /// [`ClipSampler::sample_held`] in `f64`.
+    #[must_use]
+    pub fn sample_held_exact(&self, seconds: f64) -> ExactPose {
+        self.sample_exact(seconds).unwrap_or_else(|| {
+            // The end of the first cycle is the last frame; the start is frame 0.
+            let (interval, u) = if seconds > 0.0 {
+                (self.intervals - 1, 1.0)
+            } else {
+                (0, 0.0)
+            };
+            self.evaluate(0.0, interval, u).at_rest()
+        })
+    }
+
+    /// The pose in `cycles` whole cycles, the `interval` and `u` within the cycle.
+    fn evaluate(&self, cycles: f64, interval: usize, u: f64) -> ExactPose {
         let (position, velocity) = self.position.eval(interval, u);
         let (rotation, body_velocity) = self.rotation.eval(interval, u);
         let local = ExactRoot {
@@ -122,39 +141,12 @@ impl ClipSampler {
             .iter()
             .map(|joint| joint.eval(interval, u))
             .collect();
-        Some(ExactPose { root, joints })
-    }
-
-    /// [`ClipSampler::sample_held`] in `f64`.
-    #[must_use]
-    pub fn sample_held_exact(&self, seconds: f64) -> ExactPose {
-        self.sample_exact(seconds).unwrap_or_else(|| {
-            let end = if seconds > 0.0 { self.duration } else { 0.0 };
-            // The ends always have a pose: 0 is inside, and the end gets the tolerance.
-            self.sample_exact(end)
-                .map_or_else(|| self.rest_pose(), |pose| pose.at_rest())
-        })
-    }
-
-    /// The pose of frame 0 at rest; only the fall-back of a clip with no pose at its ends.
-    fn rest_pose(&self) -> ExactPose {
-        let (position, _) = self.position.eval(0, 0.0);
-        let (rotation, _) = self.rotation.eval(0, 0.0);
-        ExactPose {
-            root: ExactRoot {
-                position,
-                rotation,
-                velocity: DVec3::ZERO,
-                angular_velocity: DVec3::ZERO,
-            },
-            joints: self.joints.iter().map(|j| j.eval(0, 0.0)).collect(),
-        }
-        .at_rest()
+        ExactPose { root, joints }
     }
 
     /// The cycle, the interval within it and `u` for a time; `None` where there is no pose.
     fn locate(&self, seconds: f64) -> Option<(f64, usize, f64)> {
-        if seconds.is_nan() || seconds < 0.0 {
+        if !seconds.is_finite() || seconds < 0.0 {
             return None;
         }
         let (cycles, within) = if self.cycle.is_some() {

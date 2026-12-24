@@ -82,3 +82,36 @@ fn a_clip_of_two_frames_that_is_not_cyclic_is_a_straight_line() {
     assert!(sampler.sample(0.1).is_some());
     assert!(sampler.sample(0.1 + 2e-6).is_none());
 }
+
+fn cyclic_walking() -> ClipSampler {
+    let body = standin();
+    let motion = Motion {
+        cyclic: true,
+        position: &|t| DVec3::new(0.0, PELVIS_Y, 1.5 * t),
+        ..Motion::still(30.0, 31)
+    };
+    ClipSampler::new(&clip(&body, &motion), &body).expect("a fitting clip")
+}
+
+// AC: MP-03.3
+#[test]
+fn infinite_times_have_no_pose_in_any_clip() {
+    for sampler in [walking().0, cyclic_walking()] {
+        assert!(sampler.sample(f64::INFINITY).is_none());
+        assert!(sampler.sample(f64::NEG_INFINITY).is_none());
+    }
+}
+
+// AC: MP-03.3
+#[test]
+fn holding_at_infinity_gives_the_nearest_end_at_rest() {
+    for sampler in [walking().0, cyclic_walking()] {
+        let last = sampler.sample_held(f64::INFINITY);
+        assert!(at_rest(&last));
+        assert!((last.root.position[2] - 1.5).abs() < 1e-5);
+        assert!(last.root.position.iter().all(|x| x.is_finite()));
+        let first = sampler.sample_held(f64::NEG_INFINITY);
+        assert!(at_rest(&first));
+        assert!(first.root.position[2].abs() < 1e-6);
+    }
+}
