@@ -448,3 +448,28 @@ fn the_faults_of_a_closing_frame_are_accepted_when_the_clip_is_not_cyclic() {
         none()
     );
 }
+
+// AC: MP-01.2, MP-01.8
+#[test]
+fn a_duplicate_or_empty_bone_name_is_rejected_at_the_later_bone() {
+    assert_eq!(
+        after(|c| c.skeleton[2].name = "chest".to_owned()),
+        ["skeleton[2].name"]
+    );
+    assert_eq!(after(|c| c.skeleton[2].name.clear()), ["skeleton[2].name"]);
+}
+
+// AC: MP-01.2, MP-01.8
+#[test]
+fn an_empty_joint_name_in_a_track_is_rejected_with_its_message() {
+    let mut clip = step_clip();
+    clip.joints[0].joint.clear();
+    match clip::validate(&clip) {
+        Err(motion_formats::FormatError::Invalid(found)) => {
+            assert_eq!(found.len(), 1, "{found:?}");
+            assert_eq!(found[0].path, "joints[0].joint");
+            assert_eq!(found[0].message, "must not be empty");
+        }
+        other => panic!("unexpected {other:?}"),
+    }
+}
