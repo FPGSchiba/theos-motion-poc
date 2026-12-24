@@ -11,6 +11,7 @@ pub mod checks;
 pub mod clip;
 pub mod conditions;
 pub mod envelope;
+pub mod episode;
 pub mod error;
 pub mod ground;
 pub mod layout;

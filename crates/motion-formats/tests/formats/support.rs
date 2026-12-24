@@ -1,9 +1,16 @@
 //! What the tests of every format share: finding the files of `docs/contracts/` and reading the
 //! paths of an error.
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-use motion_formats::FormatError;
+use motion_formats::conditions::{ConditionValue, Conditions};
+use motion_formats::episode::{
+    ClipHash, Contact, ContactOther, EndReason, EpisodeWriter, Header, HelperWrench, PartState,
+    Step, Target,
+};
+use motion_formats::physics::{JointKind, PhysicsSettings};
+use motion_formats::{FormatError, FormatName, FormatVersion, body, scene};
 
 /// The folder `docs/contracts/` of the workspace.
 pub fn contracts_dir() -> PathBuf {
@@ -49,4 +56,124 @@ pub fn parse_path(result: Result<(), FormatError>) -> String {
         Err(FormatError::Parse { path, .. }) => path,
         other => panic!("expected a parse error, got: {other:?}"),
     }
+}
+
+/// The bytes of the example file `name` in `docs/contracts/examples/`.
+pub fn example_bytes(name: &str) -> Vec<u8> {
+    let path = contracts_dir().join("examples").join(name);
+    std::fs::read(&path).unwrap_or_else(|e| panic!("cannot read {}: {e}", path.display()))
+}
+
+/// The header of the example episode: the example doll and scene, two clip hashes, two rewards and
+/// the condition `control_delay_steps`. Only constants, so its bytes are the same on every OS.
+pub fn episode_header() -> Header {
+    let body = body::load(&example("doll.body.ron")).expect("the doll loads");
+    let scene = scene::load(&example("bumps.scene.ron")).expect("the scene loads");
+    let start = (0..body.parts.len()).map(|i| part_state(i, 0)).collect();
+    Header {
+        format: FormatName::default(),
+        version: FormatVersion::default(),
+        body,
+        scene,
+        clips: vec![
+            ClipHash {
+                sha256: "0123456789abcdef".repeat(4),
+            },
+            ClipHash {
+                sha256: "fedcba9876543210".repeat(4),
+            },
+        ],
+        controller: "scripted-fall".to_owned(),
+        conditions: Some(Conditions::new(BTreeMap::from([(
+            "control_delay_steps".to_owned(),
+            ConditionValue::Number(2.0),
+        )]))),
+        physics: PhysicsSettings {
+            rapier_version: "0.36.1".to_owned(),
+            features: ["dim3", "f32", "std"].map(str::to_owned).to_vec(),
+            steps_per_second: 60,
+            gravity: [0.0, -9.81, 0.0],
+            joints: JointKind::Impulse,
+            solver_iterations: 8,
+            internal_pgs_iterations: 1,
+            stabilization_iterations: 1,
+            warmstart_joints: true,
+            max_ccd_substeps: 1,
+        },
+        commit: "0123456789abcdef0123456789abcdef01234567".to_owned(),
+        rewards: vec!["upright".to_owned(), "effort".to_owned()],
+        start,
+    }
+}
+
+/// A part state made of products of small whole numbers and quarters: exact in `f32`.
+fn part_state(part: usize, step: u32) -> PartState {
+    let x = f32::from(u16::try_from(part).expect("few parts")) * 0.25;
+    let t = f32::from(u16::try_from(step).expect("few steps"));
+    PartState {
+        position: [x, 1.0 - 0.125 * t, 0.5 * t],
+        rotation: [0.0, 0.0, 0.0, 1.0],
+        velocity: [0.0, -0.125, 0.5],
+        angular_velocity: [0.25 * t, 0.0, 0.0],
+    }
+}
+
+/// Step `n` of the example episode, shaped by the body of `header`: step 1 has a
+/// contact with the ground and step 2 one between two parts.
+pub fn episode_step(header: &Header, n: u32) -> Step {
+    let contacts = match n {
+        1 => vec![Contact {
+            part: 0,
+            other: ContactOther::Ground,
+            point: [0.0, 0.0, 0.5],
+            normal: [0.0, 1.0, 0.0],
+            impulse: 0.75,
+        }],
+        2 => vec![Contact {
+            part: 3,
+            other: ContactOther::Part(4),
+            point: [0.5, 0.5, 1.0],
+            normal: [1.0, 0.0, 0.0],
+            impulse: 0.25,
+        }],
+        _ => Vec::new(),
+    };
+    Step {
+        step: n,
+        parts: (0..header.body.parts.len())
+            .map(|i| part_state(i, n + 1))
+            .collect(),
+        targets: (0..header.body.axis_count())
+            .map(|_| Target {
+                angle: 0.125,
+                velocity: 0.0,
+            })
+            .collect(),
+        helper: HelperWrench {
+            force: [0.0, 5.0, 0.0],
+            torque: [0.0, 0.0, 0.5],
+        },
+        contacts,
+        rewards: vec![1.0, -0.5],
+    }
+}
+
+/// The steps of the example episode: three.
+pub fn episode_steps(header: &Header) -> Vec<Step> {
+    (0..3).map(|n| episode_step(header, n)).collect()
+}
+
+/// An episode written to bytes: the header, the steps and an end with `reason`.
+pub fn write_episode(header: &Header, steps: &[Step], reason: EndReason) -> Vec<u8> {
+    let mut writer = EpisodeWriter::new(Vec::new(), header).expect("the header is valid");
+    for step in steps {
+        writer.step(step).expect("the step is valid");
+    }
+    writer.finish(reason).expect("the end is written")
+}
+
+/// The bytes of the example episode.
+pub fn episode_bytes() -> Vec<u8> {
+    let header = episode_header();
+    write_episode(&header, &episode_steps(&header), EndReason::Fell)
 }

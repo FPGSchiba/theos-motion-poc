@@ -4,6 +4,7 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 
+use motion_formats::episode::EpisodeReader;
 use motion_formats::{
     Format, body::Body, clip::Clip, layout::Layout, results::Results, scene::Scene, text,
 };
@@ -17,19 +18,34 @@ use crate::support;
 struct Row {
     page: &'static str,
     example: &'static str,
-    value: fn(&str) -> Value,
+    value: fn(&[u8]) -> Value,
     /// Keys whose contents are free text of the file and not part of the format's key set.
     opaque: &'static [&'static str],
 }
 
-fn ron_value<T: Format + DeserializeOwned + Serialize>(text: &str) -> Value {
-    let loaded = text::load_ron::<T>(text).expect("the example loads");
+fn utf8(bytes: &[u8]) -> &str {
+    std::str::from_utf8(bytes).expect("a text example is UTF-8")
+}
+
+fn ron_value<T: Format + DeserializeOwned + Serialize>(bytes: &[u8]) -> Value {
+    let loaded = text::load_ron::<T>(utf8(bytes)).expect("the example loads");
     serde_json::to_value(loaded).expect("the example is a JSON value")
 }
 
-fn json_value<T: Format + DeserializeOwned + Serialize>(text: &str) -> Value {
-    let loaded = text::load_json::<T>(text).expect("the example loads");
+fn json_value<T: Format + DeserializeOwned + Serialize>(bytes: &[u8]) -> Value {
+    let loaded = text::load_json::<T>(utf8(bytes)).expect("the example loads");
     serde_json::to_value(loaded).expect("the example is a JSON value")
+}
+
+/// An episode as a list of its records: the header, every step and the end, without their tags.
+fn episode_value(bytes: &[u8]) -> Value {
+    let mut reader = EpisodeReader::new(bytes).expect("the example loads");
+    let mut records = vec![serde_json::to_value(reader.header()).expect("a JSON value")];
+    for step in reader.by_ref() {
+        records.push(serde_json::to_value(step.expect("a step")).expect("a JSON value"));
+    }
+    records.push(serde_json::to_value(reader.end().expect("an end")).expect("a JSON value"));
+    Value::Array(records)
 }
 
 const PAGES: &[Row] = &[
@@ -56,6 +72,12 @@ const PAGES: &[Row] = &[
         example: "reach.layout.json",
         value: json_value::<Layout>,
         opaque: &[],
+    },
+    Row {
+        page: "episode.md",
+        example: "fall.episode.msgpack",
+        value: episode_value,
+        opaque: &["body", "scene", "physics", "conditions"],
     },
     Row {
         page: "results.md",
@@ -114,7 +136,7 @@ fn the_keys_of_every_page_are_the_keys_of_its_example() {
         let documented = first_cells(&page, "| Key |");
         let mut used = BTreeSet::new();
         keys_of(
-            &(row.value)(&support::example(row.example)),
+            &(row.value)(&support::example_bytes(row.example)),
             row.opaque,
             &mut used,
         );

@@ -9,6 +9,9 @@
 mod body;
 mod clip;
 mod clip_body;
+mod episode;
+mod episode_damage;
+mod episode_rules;
 mod examples;
 mod export;
 mod layout;

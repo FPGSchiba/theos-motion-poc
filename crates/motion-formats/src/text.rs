@@ -131,7 +131,7 @@ fn json_read<V: DeserializeOwned>(text: &str) -> Result<V, FormatError> {
 }
 
 /// The path of a failed key; empty for the value as a whole, where the library says ".".
-fn path_text<E>(error: &serde_path_to_error::Error<E>) -> String {
+pub(crate) fn path_text<E>(error: &serde_path_to_error::Error<E>) -> String {
     let path = error.path();
     if path.iter().next().is_none() {
         String::new()
