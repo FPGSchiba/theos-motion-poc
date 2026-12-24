@@ -161,7 +161,8 @@ plausible 70 kg.
   That is expected; balance is what P09 trains.
 
 **The body file has a small PR of its own, first in the build (call).** P03 needs it on `main` for
-MP-03.5. It has the file and a test with the validator.
+MP-03.5. It has the file and a test with the validator. Message the build session of P03 when that PR
+opens and when it merges.
 
 ## 6. Design
 
