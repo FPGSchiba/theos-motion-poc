@@ -26,7 +26,7 @@
 //! Text from GitHub ends up in the differences, and it is data: a value is shown as JSON, cut to
 //! [`MAX_SHOWN`] characters, and [`report`](crate::report) marks every line of what is written.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
 
@@ -324,7 +324,11 @@ fn compare_ruleset(want: &Value, live: &[Value], found: &mut Comparison) {
 fn compare_value(prefix: &str, path: &str, want: &Value, have: &Value, found: &mut Comparison) {
     match (want, have) {
         (Value::Object(want), Value::Object(have)) => {
-            for (key, want) in want {
+            // Sorted by key: with the feature `preserve_order` of serde_json (which other crates of
+            // the workspace may turn on) a `Map` keeps the order of the JSON text, and the order of
+            // the differences must not depend on it.
+            let sorted: BTreeMap<&String, &Value> = want.iter().collect();
+            for (key, want) in sorted {
                 let path = if path.is_empty() {
                     key.clone()
                 } else {
