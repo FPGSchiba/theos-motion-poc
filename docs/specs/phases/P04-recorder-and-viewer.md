@@ -49,8 +49,10 @@ Checked on 24 Dec 2026. Probes ran on macOS (Apple silicon, 10 cores) with Rust 
 - Two synthetic episodes of 1,800 steps with the example doll, ghost, contacts, helper arrow and
   bumpy ground were logged and written in 0.7 s (debug build); the `.rrd` has 2.8 MB. `rerun rrd
   verify` accepts it, and a headless viewer showed all of it, side by side on one timeline.
-- The Rust SDK can set the layout of the views (`Blueprint`), but **not the camera**. A view whose
-  origin is an entity that moves with the pelvis follows the body (§6.5).
+- The Rust SDK can set the layout of the views (`Blueprint`), but has **no function for the camera**.
+  A view whose origin moves with the pelvis is not enough to follow the body: rerun's own camera
+  stays on the middle of the whole scene. *Corrected in the build:* a camera row
+  (`EyeControls3D`) that we add to the layout ourselves, relative to that origin, does it (§6.5).
 - With the whole ground in the scene, rerun's default camera shows the doll far too small. With only
   the ground near the path it fills the view.
 - **rerun writes files on a thread of its own and does not return its errors.** On a full disk every
@@ -173,7 +175,7 @@ Everything is in world coordinates, right-handed with Y up.
 
 | What | Entity below the root | How |
 |---|---|---|
-| Body | `body/<part>` | its shape, solid blue; static shape, a transform per step |
+| Body | `body/<part>` | its shape, solid blue, logged when the part appears; a transform per step |
 | Ghost | `ghost/<part>` | the same shapes in transparent orange, laid over the body **(shown)** |
 | Helper force | `helper` | a red arrow, 1 m for the weight of the body, drawn 0.4 m beside the pelvis, since from its centre it is hidden inside the chest |
 | Contacts | `contacts` | a green point and an arrow along the normal of impulse/dt, to the same scale |
@@ -182,6 +184,8 @@ Everything is in world coordinates, right-handed with Y up.
 
 - The weight is the sum of the masses times the length of `physics.gravity`; without gravity 1 m
   stands for 1,000 N **(call)**. A step without helper force or contacts clears the arrows.
+- *Corrected in the build:* shapes are not static data. rerun's `Clear` does not hide a static shape;
+  it only removes the transform, and the shape jumps to the origin.
 - A rerun capsule runs along +Z from its first end; ours is centred and lies along `axis`. The shape
   gets a rotation and an offset once, below the part's transform.
 - **Timelines:** `time` is `(n+1)·dt` for step `n`, from `steps_per_second`; `step` is `n`, the number
@@ -213,8 +217,10 @@ the error of the joints and not a drift from the path **(shown)**.
 ### 6.5 The views and two episodes
 
 One 3D view per episode, next to each other, and the plot below. `/a/follow` and `/b/follow` move with
-the pelvis in x and z only, and are the origins of the views: each view follows its own body and does
-not shake with its height.
+the pelvis in x and z only, and are the origins of the views. With a camera that stands still relative
+to that origin (§3.1), each view follows its own body and does not shake with its height. The layout
+is sent as the active one: a running viewer would otherwise keep the layout of an earlier replay, and
+with it hide a second episode.
 
 With two episodes, both are in one recording and one timeline and start at time 0. Different
 `steps_per_second` are fine, as `time` is in seconds. When one ends earlier, its last pose stays. The
