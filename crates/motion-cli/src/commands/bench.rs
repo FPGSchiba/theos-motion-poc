@@ -6,6 +6,7 @@ use anyhow::Context;
 use clap::Args as ClapArgs;
 use motion_formats::body;
 use motion_formats::envelope::{FormatName, FormatVersion};
+use motion_formats::physics::PhysicsSettings;
 use motion_formats::results::{self, Physics, Results};
 use motion_sim::bench::{GROUND_SEED, Plan, measures, run as time};
 use motion_sim::settings::standard;
@@ -27,6 +28,9 @@ pub struct Args {
     /// The steps timed for each number of dolls.
     #[arg(long, default_value_t = 600)]
     steps: u32,
+    /// Rapier's `num_internal_pgs_iterations`, at least 1; the standard settings without it.
+    #[arg(long, value_parser = clap::value_parser!(u32).range(1..))]
+    internal_pgs_iterations: Option<u32>,
 }
 
 /// Measures and writes the results file.
@@ -35,7 +39,12 @@ pub struct Args {
 /// A plan that makes no sense, an `--out` that exists or has no folder, a folder that is no
 /// git repository, an unreadable body, or a file that cannot be written.
 pub fn run(args: Args) -> anyhow::Result<()> {
-    let Args { out, dolls, steps } = args;
+    let Args {
+        out,
+        dolls,
+        steps,
+        internal_pgs_iterations,
+    } = args;
     let plan = Plan::new(&dolls, steps).context("the bench plan makes no sense")?;
     files::check_out(&out, None)?;
     let provenance =
@@ -43,7 +52,12 @@ pub fn run(args: Args) -> anyhow::Result<()> {
     let text = std::fs::read_to_string(BODY_FILE)
         .with_context(|| format!("cannot read {BODY_FILE}; run from the root of the checkout"))?;
     let body = body::load(&text).with_context(|| format!("{BODY_FILE} is not a valid body"))?;
-    let times = time(&body, &plan).context("the bench failed")?;
+    let settings = PhysicsSettings {
+        internal_pgs_iterations: internal_pgs_iterations
+            .unwrap_or(standard().internal_pgs_iterations),
+        ..standard()
+    };
+    let times = time(&body, &plan, &settings).context("the bench failed")?;
     let results = Results {
         format: FormatName::default(),
         version: FormatVersion::default(),
@@ -52,7 +66,7 @@ pub fn run(args: Args) -> anyhow::Result<()> {
         commit: provenance.commit,
         dirty: provenance.dirty,
         machine: provenance.machine,
-        physics: Physics::Rapier(standard()),
+        physics: Physics::Rapier(settings),
         seeds: vec![GROUND_SEED],
         values: measures(&times),
     };

@@ -9,6 +9,7 @@ use std::collections::BTreeMap;
 
 use motion_formats::body::Body;
 use motion_formats::conditions::{ConditionValue, Conditions};
+use motion_formats::physics::PhysicsSettings;
 use motion_formats::results::Measure;
 
 use crate::SimError;
@@ -49,16 +50,27 @@ pub struct StepTime {
 ///
 /// # Errors
 /// [`SimError::BenchPlan`] for a body without a part with the role `Chest`, [`SimError::Format`]
-/// for an invalid body or a ground that is too large, as with [`World::new`](crate::World::new).
-pub fn run(body: &Body, plan: &Plan) -> Result<Vec<StepTime>, SimError> {
+/// for an invalid body or a ground that is too large, as with [`World::new`](crate::World::new);
+/// [`SimError::Format`] or [`SimError::Settings`] for `settings` that
+/// [`physics_world`](crate::settings::physics_world) refuses.
+pub fn run(
+    body: &Body,
+    plan: &Plan,
+    settings: &PhysicsSettings,
+) -> Result<Vec<StepTime>, SimError> {
     plan.dolls
         .iter()
-        .map(|&dolls| time_crowd(body, dolls, plan.steps))
+        .map(|&dolls| time_crowd(body, dolls, plan.steps, settings))
         .collect()
 }
 
-fn time_crowd(body: &Body, dolls: u32, steps: u32) -> Result<StepTime, SimError> {
-    let mut crowd = Crowd::new(body, dolls)?;
+fn time_crowd(
+    body: &Body,
+    dolls: u32,
+    steps: u32,
+    settings: &PhysicsSettings,
+) -> Result<StepTime, SimError> {
+    let mut crowd = Crowd::new(body, dolls, settings)?;
     for step in 0..SETTLING_STEPS {
         crowd.step(step == 0);
     }
