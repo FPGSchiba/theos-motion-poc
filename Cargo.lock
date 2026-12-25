@@ -2624,6 +2624,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "motion-drive"
+version = "0.1.0"
+dependencies = [
+ "glam 0.33.12",
+ "motion-clips",
+ "motion-formats",
+ "sha2 0.11.3",
+ "tempfile",
+ "thiserror",
+ "tracing",
+]
+
+[[package]]
 name = "motion-env"
 version = "0.1.0"
 dependencies = [
