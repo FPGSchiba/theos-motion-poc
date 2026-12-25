@@ -185,32 +185,9 @@ pub enum DriveError {
         /// Every broken rule, each with the key it is about.
         problems: Vec<String>,
     },
-    /// The name of a scene of a sweep cannot be the name of a file.
-    #[error(
-        "the name `{scene}` of the scene in {file} cannot be a file name, which a sweep makes of \
-         it: {reason}"
-    )]
-    SceneName {
-        /// The scene's name.
-        scene: String,
-        /// The scene file, as the plan names it.
-        file: String,
-        /// What is wrong with the name.
-        reason: &'static str,
-    },
-    /// Two scenes of a sweep have one name, apart from upper and lower case.
-    #[error(
-        "the scene `{scene}` in {file} has the name of the one in {first}: every scene of a sweep \
-         needs a name of its own"
-    )]
-    SceneTwice {
-        /// The later scene's name.
-        scene: String,
-        /// Its file, as the plan names it.
-        file: String,
-        /// The file of the scene that came first.
-        first: String,
-    },
+    /// The name of a scene of a sweep cannot be a file name, or is another one's but for case.
+    #[error(transparent)]
+    SceneName(#[from] motion_metrics::SceneNameError),
     /// A scene of a sweep has the name that the values of the punches use.
     #[error("the scene `{scene}` in {file} has the name of the values of the punches: rename it")]
     SceneOfPunches {

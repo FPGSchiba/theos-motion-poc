@@ -360,3 +360,56 @@ fn an_episode_whose_name_is_no_text_is_refused() {
     );
     says(&error, &[".episode.msgpack"]);
 }
+
+/// The error of measuring scenes with these names by simulation, and how many scenes were played.
+fn played_with_names(names: &[&str]) -> (MeasureError, usize) {
+    use std::cell::Cell;
+
+    let folder = Folder::new();
+    let scenes: Vec<PathBuf> = names
+        .iter()
+        .enumerate()
+        .map(|(i, name)| {
+            let mut scene = header().scene;
+            scene.name = (*name).to_owned();
+            folder.scene(&format!("s{i}.scene.ron"), &scene)
+        })
+        .collect();
+    let played = Cell::new(0);
+    let play = |_: &motion_formats::scene::Scene| {
+        played.set(played.get() + 1);
+        Ok(still(header()))
+    };
+    let request = Request {
+        scenes: &scenes,
+        episodes: Episodes::Played(&play),
+        reference: &|_| Ok(None),
+        commit: &header().commit,
+        reports: false,
+    };
+    let error = run(&request).expect_err("the names are refused");
+    (error, played.get())
+}
+
+// AC: MP-08.4
+#[test]
+fn a_scene_name_that_is_no_file_name_is_refused_before_any_scene_is_played() {
+    for bad in ["../x", "a/b", "CON"] {
+        let (error, played) = played_with_names(&["flat", bad]);
+        assert!(
+            matches!(error, MeasureError::SceneName(_)),
+            "{bad}: {error:?}"
+        );
+        says(&error, &[bad, "s1.scene.ron"]);
+        assert_eq!(played, 0, "{bad}: a scene was played");
+    }
+}
+
+// AC: MP-08.4
+#[test]
+fn scene_names_equal_but_for_case_are_refused_before_any_scene_is_played() {
+    let (error, played) = played_with_names(&["walk", "Walk"]);
+    assert!(matches!(error, MeasureError::SceneName(_)), "{error:?}");
+    says(&error, &["Walk", "s0.scene.ron", "s1.scene.ron"]);
+    assert_eq!(played, 0);
+}

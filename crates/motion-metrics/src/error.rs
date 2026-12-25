@@ -118,6 +118,10 @@ pub enum MeasureError {
         /// The file with the same name of a scene.
         second: PathBuf,
     },
+    /// The name of a scene cannot name the episode file that is made of it, or is another
+    /// scene's but for case.
+    #[error(transparent)]
+    SceneName(#[from] crate::SceneNameError),
     /// A scene has no episode.
     #[error("the folder `{}` holds no episode of the scene `{scene}`", folder.display())]
     SceneWithoutEpisode {

@@ -141,6 +141,18 @@ pub fn run(request: &Request<'_>) -> Result<Measurement, MeasureError> {
             collected.check_scenes(&scenes, folder)?;
         }
         Episodes::Played(play) => {
+            // The names of the episode files and reports come from the scenes: check them all
+            // before the first scene is simulated.
+            let places: Vec<String> = scenes
+                .iter()
+                .map(|s| s.path.display().to_string())
+                .collect();
+            let named: Vec<(&str, &str)> = scenes
+                .iter()
+                .zip(&places)
+                .map(|(s, place)| (s.scene.name.as_str(), place.as_str()))
+                .collect();
+            crate::check_scene_names(&named)?;
             for file in &scenes {
                 collected = collected.with(request, &scenes, played(play, &file.scene)?)?;
             }
