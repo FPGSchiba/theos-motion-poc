@@ -1,16 +1,23 @@
-//! `motion measure`: measures recorded episodes and writes a results file.
+//! `motion measure`: measures recorded episodes, or episodes it simulates itself, and writes a
+//! results file.
 //!
-//! The work is `motion_metrics::measure::run`; this adds the provenance, the log lines and the
-//! files. All texts are made before the first file is written, the results file is written last,
+//! The work is `motion_metrics::measure::run`; this supplies the poses of the clips
+//! (`motion_drive::episode::reference`) and, without `--episodes`, the simulated episodes, and adds
+//! the provenance, the log lines and the files. All texts are made before the first file is written, the results file is written last,
 //! and a failing write leaves nothing of this run behind.
 
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, bail};
 use clap::Args as ClapArgs;
+use motion_drive::Stage;
+use motion_drive::episode::{self, Setup};
+use motion_formats::episode::Header;
 use motion_formats::results::{self, Physics, Results};
+use motion_formats::scene::Scene;
 use motion_formats::{FormatName, FormatVersion, strike};
-use motion_metrics::measure::{self, Measurement, Note, Request};
+use motion_metrics::measure::{self, Episodes, Measurement, Note, Request, SourceError};
+use motion_metrics::{Episode, Reference};
 use motion_provenance::Provenance;
 
 use super::files::{self, NewFile};
@@ -21,9 +28,15 @@ pub struct Args {
     /// Scene files, and folders that stand for every `*.scene.ron` in them.
     #[arg(required = true)]
     scenes: Vec<PathBuf>,
-    /// The folder with the recorded episodes (`*.episode.msgpack`).
+    /// The folder with the recorded episodes (`*.episode.msgpack`). Without it, every scene is
+    /// simulated once with its own helper (a scene without a helper, without one) and the
+    /// standard physics settings, the commit is that of this program, there are no conditions, and
+    /// the bodies are read relative to the current folder, which must be the root of the repository.
     #[arg(long)]
-    episodes: PathBuf,
+    episodes: Option<PathBuf>,
+    /// The folder with the clips, to compare the episodes of scenes with clips with.
+    #[arg(long, default_value = "data")]
+    data: PathBuf,
     /// The results file to write; it must not exist.
     #[arg(long)]
     out: PathBuf,
@@ -40,6 +53,7 @@ pub fn run(args: Args) -> anyhow::Result<()> {
     let Args {
         scenes,
         episodes,
+        data,
         out,
         strikes,
     } = args;
@@ -49,9 +63,16 @@ pub fn run(args: Args) -> anyhow::Result<()> {
         files::check_folder(folder)?;
     }
     let provenance = motion_provenance::of_process().context("cannot read the provenance")?;
+    let reference = |header: &Header| -> Result<Option<Reference>, SourceError> {
+        Ok(episode::reference(header, &data)?)
+    };
+    let play = |scene: &Scene| simulate(scene, &data, &provenance.commit);
     let request = Request {
         scenes: &scenes,
-        episodes: &episodes,
+        episodes: episodes
+            .as_deref()
+            .map_or(Episodes::Played(&play), Episodes::Folder),
+        reference: &reference,
         commit: &provenance.commit,
         reports: strikes.is_some(),
     };
@@ -64,10 +85,22 @@ pub fn run(args: Args) -> anyhow::Result<()> {
     files::write_all(&folders, &files)
 }
 
+/// The episode of `scene` run once with the standard settings, as a program of this commit.
+fn simulate(scene: &Scene, data: &Path, commit: &str) -> Result<Episode, SourceError> {
+    let stage = Stage::of_scene(scene.clone(), Path::new("."), data)?;
+    let settings = motion_sim::settings::standard();
+    let setup = Setup {
+        settings: &settings,
+        commit,
+        conditions: None,
+    };
+    Ok(episode::run(&stage, &setup, None)?.episode)
+}
+
 fn log(note: &Note) {
     match note {
         Note::EpisodeSkipped { .. } => tracing::info!("{note}"),
-        Note::StrikesSkipped { .. } | Note::NoReference => tracing::warn!("{note}"),
+        Note::StrikesSkipped { .. } => tracing::warn!("{note}"),
     }
 }
 

@@ -9,4 +9,6 @@ be measured. Each metric is a module of its own that gives totals for one episod
 all episodes of a point are added before a value is computed.
 
 [`measure`](src/measure.rs) does this for files: it reads a list of scenes and a folder of episodes,
-groups the episodes into points and gives the values of a results file.
+or asks its caller for one episode per scene, groups the episodes into points and gives the values of
+a results file. The poses to compare an episode with (`joint_error`, `pelvis_drift`) come from the
+caller too, by the header of the episode, so this crate does not depend on clips.

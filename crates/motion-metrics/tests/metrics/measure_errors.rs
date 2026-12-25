@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use motion_formats::episode::Header;
 use motion_formats::ground::Ground;
 use motion_formats::scene::Shove;
-use motion_metrics::measure::{MeasureError, Request, run};
+use motion_metrics::measure::{Episodes, MeasureError, Request, run};
 
 use crate::support::{
     Folder, bytes, chest_strikes, header, header_of, helper, index, numbers, still, with_clip,
@@ -17,7 +17,8 @@ use crate::support::{
 fn failure(scenes: &[PathBuf], episodes: &Path, reports: bool) -> MeasureError {
     let request = Request {
         scenes,
-        episodes,
+        episodes: Episodes::Folder(episodes),
+        reference: &|_| Ok(None),
         commit: &header().commit,
         reports,
     };

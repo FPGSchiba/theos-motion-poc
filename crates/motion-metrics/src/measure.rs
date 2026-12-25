@@ -15,27 +15,61 @@ use std::fs::{self, File};
 use std::io::{self, BufReader};
 use std::path::{Path, PathBuf};
 
+use motion_formats::episode::Header;
 use motion_formats::physics::PhysicsSettings;
 use motion_formats::results::Measure;
+use motion_formats::scene::Scene;
 use motion_formats::strike::Strikes;
 
+use crate::{Episode, Reference};
 use episodes::EpisodeFile;
 use points::Points;
 use scenes::SceneFile;
 
-pub use crate::error::MeasureError;
+pub use crate::error::{MeasureError, SourceError};
+
+/// Where the episodes come from.
+#[derive(Clone, Copy)]
+pub enum Episodes<'a> {
+    /// The files `*.episode.msgpack` of a folder.
+    Folder(&'a Path),
+    /// One episode per scene, made by the caller; it is called `<scene>.episode.msgpack`.
+    Played(&'a dyn Fn(&Scene) -> Result<Episode, SourceError>),
+}
+
+impl fmt::Debug for Episodes<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Folder(folder) => f.debug_tuple("Folder").field(folder).finish(),
+            Self::Played(_) => f.debug_tuple("Played").finish_non_exhaustive(),
+        }
+    }
+}
 
 /// What to measure.
-#[derive(Debug, Clone, Copy)]
+#[derive(Clone, Copy)]
 pub struct Request<'a> {
     /// Scene files, and folders that stand for every `*.scene.ron` in them.
     pub scenes: &'a [PathBuf],
-    /// The folder of the episodes, `*.episode.msgpack`.
-    pub episodes: &'a Path,
+    /// The episodes.
+    pub episodes: Episodes<'a>,
+    /// The poses to compare an episode with, by its header; `None` for one without clips.
+    pub reference: &'a dyn Fn(&Header) -> Result<Option<Reference>, SourceError>,
     /// The commit of the measuring program.
     pub commit: &'a str,
     /// Whether to return a strike report per episode.
     pub reports: bool,
+}
+
+impl fmt::Debug for Request<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Request")
+            .field("scenes", &self.scenes)
+            .field("episodes", &self.episodes)
+            .field("commit", &self.commit)
+            .field("reports", &self.reports)
+            .finish_non_exhaustive()
+    }
 }
 
 /// The values of the episodes and what a results file says about them.
@@ -72,8 +106,6 @@ pub enum Note {
         /// The name of the striker.
         part: String,
     },
-    /// A scene has clips, and clips are not read yet.
-    NoReference,
 }
 
 impl fmt::Display for Note {
@@ -88,10 +120,6 @@ impl fmt::Display for Note {
                 "episodes of the scene `{scene}` have no strike values: the striker `{part}` is \
                  the chest or the pelvis, so it has no limb"
             ),
-            Self::NoReference => f.write_str(
-                "`joint_error` and `pelvis_drift` are left out: the clips of the scenes are not \
-                 read yet",
-            ),
         }
     }
 }
@@ -99,15 +127,48 @@ impl fmt::Display for Note {
 /// Measures the episodes of a list of scenes.
 ///
 /// # Errors
-/// A [`MeasureError`] for a file that cannot be read, a scene without an episode, and episodes
-/// that do not fit their scene file or each other. Then nothing is returned.
+/// A [`MeasureError`] for a file that cannot be read, a scene without an episode, a reference or an
+/// episode that its caller cannot make, and episodes that do not fit their scene file or each
+/// other. Then nothing is returned.
 pub fn run(request: &Request<'_>) -> Result<Measurement, MeasureError> {
     let scenes = scenes::load(request.scenes)?;
     let mut collected = Collected::default();
-    for (name, path) in files_in(request.episodes, EPISODE_ENDING)? {
-        collected = collected.with(request, &scenes, EpisodeFile::open(name, &path)?)?;
+    match request.episodes {
+        Episodes::Folder(folder) => {
+            for (name, path) in files_in(folder, EPISODE_ENDING)? {
+                collected = collected.with(request, &scenes, EpisodeFile::open(name, &path)?)?;
+            }
+            collected.check_scenes(&scenes, folder)?;
+        }
+        Episodes::Played(play) => {
+            for file in &scenes {
+                collected = collected.with(request, &scenes, played(play, &file.scene)?)?;
+            }
+        }
     }
-    collected.finish(request, &scenes)
+    collected.finish(request)
+}
+
+/// The episode that `play` makes for `scene`, which must be of that scene.
+fn played(
+    play: &dyn Fn(&Scene) -> Result<Episode, SourceError>,
+    scene: &Scene,
+) -> Result<EpisodeFile, MeasureError> {
+    let failed = |error| MeasureError::Played {
+        scene: scene.name.clone(),
+        error,
+    };
+    let episode = play(scene).map_err(failed)?;
+    let ran = &episode.header().scene.name;
+    if *ran != scene.name {
+        return Err(failed(
+            format!("the episode is of the scene `{ran}`").into(),
+        ));
+    }
+    Ok(EpisodeFile::of_memory(
+        format!("{}{EPISODE_ENDING}", scene.name),
+        episode,
+    ))
 }
 
 /// The end of the name of an episode file.
@@ -152,7 +213,12 @@ impl Collected {
                 notes.push(note);
             }
         }
-        let read = file.read(limbless.is_none(), request.reports)?;
+        let reference =
+            (request.reference)(file.header()).map_err(|error| MeasureError::Reference {
+                file: file.name().to_owned(),
+                error,
+            })?;
+        let read = file.read(limbless.is_none(), request.reports, reference.as_ref())?;
         let mut reports = self.reports;
         reports.extend(read.report);
         Ok(Self {
@@ -162,30 +228,27 @@ impl Collected {
         })
     }
 
-    fn finish(
-        self,
-        request: &Request<'_>,
-        scenes: &[SceneFile],
-    ) -> Result<Measurement, MeasureError> {
+    /// An error for the first of `scenes` that has no episode in `folder`.
+    fn check_scenes(&self, scenes: &[SceneFile], folder: &Path) -> Result<(), MeasureError> {
         for (place, file) in scenes.iter().enumerate() {
             if !self.points.has_scene(place) {
                 return Err(MeasureError::SceneWithoutEpisode {
                     scene: file.scene.name.clone(),
-                    folder: request.episodes.to_path_buf(),
+                    folder: folder.to_path_buf(),
                 });
             }
         }
+        Ok(())
+    }
+
+    fn finish(self, request: &Request<'_>) -> Result<Measurement, MeasureError> {
         let first = self.points.first_run().ok_or(MeasureError::NoScene)?;
-        let mut notes = self.notes;
-        if scenes.iter().any(SceneFile::has_clips) {
-            notes.push(Note::NoReference);
-        }
         Ok(Measurement {
             physics: first.header.physics.clone(),
             seeds: self.points.seeds(),
             values: self.points.values(request.commit)?,
             reports: self.reports,
-            notes,
+            notes: self.notes,
         })
     }
 }

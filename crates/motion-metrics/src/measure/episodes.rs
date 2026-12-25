@@ -1,4 +1,5 @@
-//! One episode file: its header is read and checked before its steps are.
+//! One episode whose header is known: its steps are still in a file or already in memory, and the
+//! rest of the measuring does not tell which.
 
 use std::fs::File;
 use std::io::BufReader;
@@ -12,14 +13,24 @@ use super::scenes::{SceneFile, differences};
 use super::{EPISODE_ENDING, open};
 use crate::episode::Episode;
 use crate::error::{MeasureError, MetricsError};
+use crate::joint_error::Reference;
 use crate::strikes::{DETECTION, check_strikers, report};
 use crate::totals::{Input, StrikeMode, Totals};
 
-/// An open episode file of which only the header is read.
+/// An episode of which the header is known.
 #[derive(Debug)]
 pub(super) struct EpisodeFile {
     name: String,
-    reader: EpisodeReader<BufReader<File>>,
+    steps: Steps,
+}
+
+/// Where the steps of an episode are.
+#[derive(Debug)]
+enum Steps {
+    /// In a file of which only the header is read.
+    File(Box<EpisodeReader<BufReader<File>>>),
+    /// Already read or made.
+    Memory(Box<Episode>),
 }
 
 /// What an episode gave, once it was read and dropped.
@@ -35,8 +46,19 @@ impl EpisodeFile {
     /// Opens the file `name` at `path` and reads its header.
     pub fn open(name: String, path: &Path) -> Result<Self, MeasureError> {
         match EpisodeReader::new(open(path)?) {
-            Ok(reader) => Ok(Self { name, reader }),
+            Ok(reader) => Ok(Self {
+                name,
+                steps: Steps::File(Box::new(reader)),
+            }),
             Err(error) => Err(MeasureError::Episode { file: name, error }),
+        }
+    }
+
+    /// An episode that is in memory, as if it were the file `name`.
+    pub fn of_memory(name: String, episode: Episode) -> Self {
+        Self {
+            name,
+            steps: Steps::Memory(Box::new(episode)),
         }
     }
 
@@ -45,7 +67,10 @@ impl EpisodeFile {
     }
 
     pub fn header(&self) -> &Header {
-        self.reader.header()
+        match &self.steps {
+            Steps::File(reader) => reader.header(),
+            Steps::Memory(episode) => episode.header(),
+        }
     }
 
     /// Checks that the conditions leave the reserved names free, and that the episode ran the
@@ -89,13 +114,21 @@ impl EpisodeFile {
         }
     }
 
-    /// Reads the steps and measures them, with the strikes when `strikes` is set and with a strike
-    /// report when `reports` is.
-    pub fn read(self, strikes: bool, reports: bool) -> Result<Read, MeasureError> {
-        let Self { name, reader } = self;
-        let episode = match Episode::read(reader) {
-            Ok(episode) => episode,
-            Err(error) => return Err(MeasureError::Episode { file: name, error }),
+    /// Reads the steps and measures them against `reference`, with the strikes when `strikes` is
+    /// set and with a strike report when `reports` is.
+    pub fn read(
+        self,
+        strikes: bool,
+        reports: bool,
+        reference: Option<&Reference>,
+    ) -> Result<Read, MeasureError> {
+        let Self { name, steps } = self;
+        let episode = match steps {
+            Steps::File(reader) => match Episode::read(*reader) {
+                Ok(episode) => episode,
+                Err(error) => return Err(MeasureError::Episode { file: name, error }),
+            },
+            Steps::Memory(episode) => *episode,
         };
         let input = Input {
             episode: &episode,
@@ -104,7 +137,7 @@ impl EpisodeFile {
             } else {
                 StrikeMode::Skip
             },
-            reference: None,
+            reference,
         };
         let totals = Totals::of(&input).map_err(|error| unmeasurable(&name, error))?;
         let report = if reports {
