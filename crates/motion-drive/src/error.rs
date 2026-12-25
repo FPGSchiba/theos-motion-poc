@@ -109,4 +109,25 @@ pub enum DriveError {
         /// What went wrong.
         source: ClipError,
     },
+    /// A later clip is cyclic, so it has no end to blend back at.
+    #[error("the clip `{file}` is cyclic; only the first clip of a scene may be")]
+    LayerCyclic {
+        /// The file, as the scene names it.
+        file: String,
+    },
+    /// A later clip is too short for its two blends.
+    #[error(
+        "the clip `{file}` lasts {duration:.3} s and starts at {from:.3} s; a clip laid over another \
+         has to play for at least {shortest} s"
+    )]
+    LayerShort {
+        /// The file, as the scene names it.
+        file: String,
+        /// Where in the clip it starts, in s.
+        from: f64,
+        /// The duration of the clip, in s.
+        duration: f64,
+        /// The least time it has to play, in s.
+        shortest: f64,
+    },
 }

@@ -169,16 +169,17 @@ pub fn walk(body: &Body) -> Clip {
 
 /// A synthetic punch with the right hand, not cyclic, 1.2 s: the pelvis yaws by −0.6 rad, the chest
 /// turns by 0.9 rad against it, and the right arm extends fastest at 0.6 s, so that the hand moves
-/// forward (+Z) with a speed of 5 to 9 m/s relative to the pelvis.
+/// forward (+Z) with a speed of 5 to 9 m/s relative to the pelvis. No joint turns by more than
+/// 0.25 rad in a step of 1/60 s.
 pub fn punch(body: &Body) -> Clip {
     let joint = |name: &str, t: f64| {
         let turn = smooth((t - 0.2) / 0.6);
-        let reach = smooth((t - 0.52) / 0.16);
+        let reach = smooth((t - 0.48) / 0.24);
         match name {
             "chest" => about_y_of(0.9 * turn),
             // The upper arm stays near forward; the elbow opens from the guard to straight.
-            "right_upper_arm" => about_y_of(1.2 + 0.1 * reach),
-            "right_forearm" => about_y_of(2.2 * (1.0 - reach)),
+            "right_upper_arm" => about_y_of(1.5 - 0.3 * reach),
+            "right_forearm" => about_y_of(2.3 * (1.0 - reach)),
             _ => DQuat::IDENTITY,
         }
     };

@@ -13,4 +13,4 @@ mod track;
 pub use clips::LoadedClip;
 pub use error::DriveError;
 pub use stage::Stage;
-pub use track::Track;
+pub use track::{BLEND_SECONDS, LayerTimes, Track};
