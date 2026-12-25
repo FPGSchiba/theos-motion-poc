@@ -63,7 +63,7 @@ fn the_example_loads_and_has_the_documented_shape() {
 // AC: MP-01.6, MP-01.8
 #[test]
 fn a_scene_without_the_optional_keys_loads() {
-    let minimal = r#"(format: "scene", version: 1, name: "flat", body: "a/b.body.ron",
+    let minimal = r#"(format: "scene", version: 2, name: "flat", body: "a/b.body.ron",
         ground: Flat(friction: 0.8), start: (position: (0.0, 0.0), yaw: 0.0, pose: Rest),
         seed: 0, steps: 1)"#;
     let scene = scene::load(minimal).expect("a minimal scene loads");
@@ -221,6 +221,8 @@ fn a_negative_friction_height_or_helper_value_is_rejected() {
         "hip_height",
         "stiffness",
         "damping",
+        "side_stiffness",
+        "side_damping",
         "upright_stiffness",
         "upright_damping",
         "max_up_force",
@@ -357,8 +359,8 @@ fn unknown_keys_elsewhere_and_a_wrong_format_are_rejected() {
         Err(FormatError::WrongFormat { .. })
     ));
     assert!(matches!(
-        load("version: 1", "version: 2"),
-        Err(FormatError::UnsupportedVersion { version: 2, .. })
+        load("version: 2", "version: 1"),
+        Err(FormatError::UnsupportedVersion { version: 1, .. })
     ));
     assert!(matches!(
         scene::load(&format!("{}extra", text())),

@@ -428,6 +428,8 @@ fn shoves_and_helper_of_the_scene_are_logged_and_not_applied() {
         hip_height: 0.9,
         stiffness: 400.0,
         damping: 40.0,
+        side_stiffness: 300.0,
+        side_damping: 30.0,
         upright_stiffness: 200.0,
         upright_damping: 20.0,
         max_up_force: 300.0,

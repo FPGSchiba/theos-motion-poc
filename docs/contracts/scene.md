@@ -9,7 +9,8 @@ so that every run starts the same way.
   ground with two clips, a shove and a helper. The clips are not in the repository.
 - **Code:** `motion_formats::scene` has `load`, `save`, `validate` and `check_with_body`;
   `motion_formats::ground` has `heights`, which turns a bumpy ground into its grid of heights.
-- **Version:** 1. A file of another version is refused; there is no migration.
+- **Version:** 2. A file of another version is refused; there is no migration. Version 1 had no
+  spring for the sideways force.
 
 Optional keys may be left out. In RON they are written without `Some`, and a vector is `(x, y, z)`.
 
@@ -20,7 +21,7 @@ The top level and the keys that every format has:
 | Key | Content |
 |---|---|
 | `format` | always `"scene"` |
-| `version` | always `1` |
+| `version` | always `2` |
 | `name` | the scene's name, not empty |
 | `body` | the path of the body file from the repo root, with `/` |
 | `ground` | `Flat` or `Bumpy`, below |
@@ -82,7 +83,9 @@ The helper, with limits that are 0 or more like every value here:
 | `hip_height` | the height it holds the hips at, m |
 | `stiffness` | the lift, N/m |
 | `damping` | the lift's damping, N·s/m |
-| `upright_stiffness` | the torque that keeps the body upright, N·m/rad |
+| `side_stiffness` | the sideways force that pulls the pelvis along the clip, N/m |
+| `side_damping` | its damping, N·s/m |
+| `upright_stiffness` | the torque that turns the pelvis to that of the clip, N·m/rad |
 | `upright_damping` | its damping, N·m·s/rad |
 | `max_up_force` | the most force it lifts with, N |
 | `max_side_force` | the most force it pushes sideways with, N |
@@ -102,12 +105,56 @@ The helper, with limits that are 0 or more like every value here:
 - **Clips.** The first clip is the base and starts at step 0; each later clip starts at the
   same step as the clip listed before it, or later, so a punch may start at any step of a walk,
   step 0 included. At episode time `t` a clip is played at `from + (t - start_step·dt)`.
-- How a clip's height follows the bumps of the ground, and how a later clip is laid over the first,
-  is left to P08.
+- **Bumps.** A clip does not follow the bumps of the ground: its path stays level, at its own height.
+- **Later clips** are laid over what the clips before them give; see "A clip over another" below.
 - A shove pushes the part with `force` during the steps `start_step` to `start_step + steps - 1`.
 - The files a scene names are not opened by `validate`: CI has no clips.
   `check_with_body(scene, body)` checks that every shoved part is a part of the body; whoever loads
   both calls it, and so does the episode reader.
+
+## A clip over another
+
+The first clip, the base, moves the whole body. Every later clip is laid over what the clips before it
+give, while it plays. `motion_drive::track` does it, for the motor targets and for the poses the body
+is compared with.
+
+- **Legs and root** always come from the base. A leg joint is one on the way from the pelvis to a part
+  with the role `Foot`. **All other joints** come from the later clip.
+- **The chest's aim.** For a joint of the upper body whose parent is the pelvis, the rotation is
+  `inverse(B) · turn(yaw) · P · r`: `B` is the base's pelvis rotation in the world, `P` the later
+  clip's own pelvis rotation and `r` its joint rotation. So the chest stands in the world as in the
+  later clip, turned only by the scene's `yaw`. Then every angle of this joint is clamped to its
+  limits. This assumes that the base walks along the scene's `yaw`.
+- **Blend.** The weight `w` of the later clip goes from 0 to 1 over the first 0.25 s and back over the
+  last 0.25 s of the part of the clip that plays, smoothed by `3w² - 2w³`. Rotations are blended by
+  slerp along the shorter way, and velocities are the derivative of the blended rotation.
+- A later clip that is cyclic, or that has less than 0.5 s to play after its `from`, is an error when
+  the clips are loaded. It may still be playing when the scene ends.
+
+## The helper
+
+The helper is a capped spring force on the centre of the pelvis. It is computed once per step, from
+the states at the **start** of step `n` and the clips at the same time, `n·dt`. `clamp` of a vector
+shortens it to the limit and keeps its direction.
+
+| Part | Formula |
+|---|---|
+| Upward force | `clamp(stiffness · (hip_height - y) - damping · v_y, 0, max_up_force)` |
+| Sideways force | `clamp(side_stiffness · Δp + side_damping · Δv, max_side_force)` |
+| Upright torque | `clamp(upright_stiffness · e + upright_damping · Δω, max_upright_torque)` |
+
+- `y` and `v_y` are the height of the pelvis above `y = 0`, also on bumps, and its speed upwards. The
+  helper lifts and never pulls down.
+- `Δp`, `Δv` are the horizontal differences of place and velocity, the clip's pelvis minus the body's.
+- `e` is the rotation vector of `clip · inverse(body)` of the two pelvis rotations in world axes, at
+  most π long, and `Δω` the difference of the angular velocities. So the torque follows tilt and
+  heading.
+- Without clips the pelvis is held at rest above `position`, turned by `yaw`.
+- The three limits are independent: one at its limit does not change the others. A limit of 0
+  switches its part off.
+- **Safe damping.** The upright torque chatters when `upright_damping` is too high for the body. With
+  the human body and a stiffness of 1000 N·m/rad, 10 to 50 N·m·s/rad was calm and at 100 the torque
+  flipped by 645 N·m from step to step (P08 spec, §3.1). A scene is not refused for it.
 
 ## The bumpy ground
 

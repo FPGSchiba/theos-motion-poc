@@ -81,6 +81,8 @@ fn helper_rules(checks: &mut Checks, helper: &HelperSettings) {
         ("hip_height", helper.hip_height),
         ("stiffness", helper.stiffness),
         ("damping", helper.damping),
+        ("side_stiffness", helper.side_stiffness),
+        ("side_damping", helper.side_damping),
         ("upright_stiffness", helper.upright_stiffness),
         ("upright_damping", helper.upright_damping),
         ("max_up_force", helper.max_up_force),

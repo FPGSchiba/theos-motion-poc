@@ -20,7 +20,7 @@ pub use with_body::check_with_body;
 pub struct Scene {
     /// Always `"scene"`.
     pub format: FormatName<Self>,
-    /// Always 1.
+    /// Always 2.
     pub version: FormatVersion<Self>,
     /// The scene's name.
     pub name: String,
@@ -103,6 +103,10 @@ pub struct HelperSettings {
     pub stiffness: f32,
     /// The damping of the lift, in N·s/m.
     pub damping: f32,
+    /// The stiffness of the sideways force, which pulls the pelvis along the clip, in N/m.
+    pub side_stiffness: f32,
+    /// The damping of the sideways force, in N·s/m.
+    pub side_damping: f32,
     /// The stiffness that keeps the body upright, in N·m/rad.
     pub upright_stiffness: f32,
     /// The damping of the upright torque, in N·m·s/rad.
@@ -117,7 +121,7 @@ pub struct HelperSettings {
 
 impl Format for Scene {
     const NAME: &'static str = "scene";
-    const VERSION: u32 = 1;
+    const VERSION: u32 = 2;
     const TYPE_NAME: &'static str = "Scene";
 }
 

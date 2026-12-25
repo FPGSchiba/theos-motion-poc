@@ -34,7 +34,7 @@ The physics settings are no file of their own; results and episodes hold them, a
 
 ## Loading, versions, errors
 
-- Every file has the keys `format` and `version`, an integer, 1 for all formats now. Their place in
+- Every file has the keys `format` and `version`, an integer: 2 for scenes, 1 for all other formats. Their place in
   the file does not matter. In an episode they are in the header. The loader reads these two before
   the rest, so a file of another version is refused as such and not for a key it does not know.
 - A wrong format or an unknown version is refused. There is no migration. **Results are the
