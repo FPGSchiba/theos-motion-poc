@@ -9,9 +9,9 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
 | P00 | Foundation and gate | 0 | done | #2 | #3 |
 | P01 | Contracts | 0 | done | #6 | #7 |
 | P02 | Doll and world | 1 | done | #14 | #29 |
-| P03 | Clip pipeline | 1 | pr-open | #11 | #22 |
+| P03 | Clip pipeline | 1 | done | #11 | #22 |
 | P04 | Recorder and viewer | 1 | pr-open | #12 | #31 |
-| P05 | Training bridge | 1 | pr-open | #15 | #21 |
+| P05 | Training bridge | 1 | done | #15 | #21 |
 | P06 | PPO trainer | 1 | done | #16 | #25 |
 | P07 | Metrics | 1 | done | #10 | #24 |
 | P08 | Driven doll | 2 | todo | | |
@@ -24,8 +24,6 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
 
 | Phase | Worktree | Branch | Owns | Uses |
 |---|---|---|---|---|
-| P05 (build) | `.worktrees/P05-training-bridge` | `phase/P05-training-bridge` | `crates/motion-env/**`, `crates/motion-bridge/**`, `crates/motion-bridge-standin/**`, `tests/bridge/**`; shared with P06: root `pyproject.toml`, `uv.lock` | `motion_formats::layout`, `::physics`, `::results`; `crates/motion-provenance` (P04) |
-| P03 (build) | `.worktrees/P03-clip-pipeline` | `phase/P03-clip-pipeline` | `crates/motion-clips/**`, `crates/motion-import/**`, `crates/motion-cli/src/commands/fetch_clips.rs`, `clips/**`, `data/LICENSES.md` | contracts `clip`, `body`, `scene`; `bodies/human.body.ron` (P02); the skeleton of `crates/motion-cli` (P04) |
 | P04 (build) | `.worktrees/P04-recorder-viewer` | `phase/P04-recorder-viewer` | `crates/motion-record/**`, `crates/motion-viewer/**`, `crates/motion-cli/src/commands/replay.rs` | contracts `episode`, `body`, `scene`; `part_poses` (P03) |
 
 ## Result questions
@@ -84,7 +82,10 @@ pass  github
   `platforms` stands in, whose tests build and step the bridge. To run them on `main`:
   `cargo xtask gate`, then
   `uv run python tests/bridge/bench.py --out docs/results/bridge-windows.json` with nothing else
-  running (about 0.1 ms of work per environment and step, 1 to all threads).
+  running (1024 environments, about 0.1 ms of work each per step, 1 to all threads).
+- P05: no results of the bench are committed for macOS either: the machine was never quiet enough
+  while a session ran. The same command with `bridge-macos.json`, if the numbers are wanted; no
+  criterion needs them.
 - P03: `motion fetch-clips` and the gate have not run on a Windows machine; the `windows` job of
   `platforms` stands in, whose tests run the command's whole path against a local server and check that a
   clip is the same file as on macOS and Linux. To run it, from the root of the repository:
