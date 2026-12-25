@@ -14,7 +14,7 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
 | P05 | Training bridge | 1 | done | #15 | #21 |
 | P06 | PPO trainer | 1 | done | #16 | #25 |
 | P07 | Metrics | 1 | done | #10 | #24 |
-| P08 | Driven doll | 2 | spec-pr | #36 | |
+| P08 | Driven doll | 2 | in-progress | #36 | |
 | P09 | Standing task | 2 | todo | | |
 | P10 | Imitation | 3 | todo | | |
 | P11 | Comparison and answer | 4 | todo | | |
@@ -24,7 +24,7 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
 
 | Phase | Worktree | Branch | Owns | Uses |
 |---|---|---|---|---|
-| P08 (refinement) | `.worktrees/P08-driven-doll-spec` | `spec/P08-driven-doll` | `docs/specs/phases/P08-driven-doll.md`, `docs/decisions/0013-driving-the-doll.md`; in the build: the scene contract (version 2), `crates/motion-drive`, `scenes/`, `motion sweep`, `motion measure` | `motion-sim`, `motion-clips`, `motion-metrics`, `motion-record`, the other contracts |
+| P08 | `.worktrees/P08-driven-doll` | `phase/P08-driven-doll` | `crates/motion-drive`, `scenes/`, `motion sweep`, `motion measure`, `motion-metrics::measure`, `PlacedClip` of `motion-clips`, the bench of `motion-sim`; the scene contract (version 2, merged with #37) | `motion-sim`, `motion-clips`, `motion-metrics`, `motion-record`, the other contracts |
 
 ## Result questions
 
