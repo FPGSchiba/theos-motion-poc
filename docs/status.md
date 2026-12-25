@@ -89,5 +89,5 @@ pass  github
   `platforms` stands in, whose tests run the command's whole path against a local server and check that a
   clip is the same file as on macOS and Linux. To run it, from the root of the repository:
   `cargo run --release -p motion-cli -- fetch-clips`, then `cargo xtask gate`. The first run downloads
-  7 MB and must leave `data/LICENSES.md` unchanged but for the dates; every machine needs it once before
-  P08 or P10 plays the clips.
+  7 MB and must leave `data/LICENSES.md` unchanged; every machine needs it once before P08 or P10
+  plays the clips.
