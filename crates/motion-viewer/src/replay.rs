@@ -92,7 +92,7 @@ impl Episode {
     fn replay(mut self, stream: RecordingStream, out: &Path) -> Result<Shown, ViewerError> {
         let refused = |source: RecordError| ViewerError::Record {
             path: self.path.clone(),
-            source,
+            source: Box::new(source),
         };
         let mut recorder =
             RerunRecorder::new(stream, self.side, self.reader.header()).map_err(refused)?;

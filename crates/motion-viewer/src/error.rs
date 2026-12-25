@@ -43,8 +43,9 @@ pub enum ViewerError {
     Record {
         /// The file of the episode.
         path: PathBuf,
-        /// What went wrong.
-        source: RecordError,
+        /// What went wrong. In a box, since it holds a path of its own and paths are large on
+        /// Windows.
+        source: Box<RecordError>,
     },
     /// The recording cannot be written, or not completely.
     #[error("cannot save the recording {}: {message}", path.display())]
