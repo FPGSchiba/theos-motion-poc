@@ -2,12 +2,14 @@
 //!
 //! A command is one file `commands/<name>.rs` with its `Args` struct and
 //! `pub fn run(args: Args) -> anyhow::Result<()>`, one line in [`Command`] and one match arm in
-//! [`Command::run`]. What commands share about the files they write is in `commands/files.rs`.
+//! [`Command::run`]. What a command will write is listed and checked with
+//! `commands/outputs.rs`, and written with `commands/files.rs`.
 
 mod bench;
 mod fetch_clips;
 mod files;
 mod measure;
+mod outputs;
 mod pgs;
 mod replay;
 mod sweep;

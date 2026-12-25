@@ -9,7 +9,7 @@
 
 use std::path::{Path, PathBuf};
 
-use anyhow::{Context, bail};
+use anyhow::Context;
 use clap::Args as ClapArgs;
 use motion_drive::Stage;
 use motion_drive::episode::{self, Setup};
@@ -22,6 +22,7 @@ use motion_metrics::{Episode, Reference};
 use motion_provenance::Provenance;
 
 use super::files::{self, NewFile};
+use super::outputs::{Output, Outputs};
 
 /// Arguments of `motion measure`.
 #[derive(Debug, ClapArgs)]
@@ -58,14 +59,13 @@ pub fn run(args: Args) -> anyhow::Result<()> {
         out,
         strikes,
     } = args;
-    // Paths are compared as absolute paths, so that `./x/o.json` and `x/o.json` are one.
-    let out = files::absolute(&out)?;
-    let strikes = strikes.as_deref().map(files::absolute).transpose()?;
-    // The reports are checked when their names are known, before the first write.
-    files::check_out(&out, strikes.as_deref().as_slice())?;
-    if let Some(folder) = &strikes {
-        files::check_folder(folder)?;
-    }
+    let out = Output::new("--out", &out)?;
+    let strikes = strikes.map(|p| Output::new("--strikes", &p)).transpose()?;
+    let outputs = Outputs {
+        files: vec![out.clone()],
+        folders: strikes.iter().cloned().collect(),
+    };
+    outputs.check()?;
     let provenance = motion_provenance::of_process().context("cannot read the provenance")?;
     let reference = |header: &Header| -> Result<Option<Reference>, SourceError> {
         Ok(episode::reference(header, &data)?)
@@ -84,9 +84,25 @@ pub fn run(args: Args) -> anyhow::Result<()> {
     for note in &measurement.notes {
         log(note);
     }
-    let (folders, files) = texts(&out, strikes.as_deref(), provenance, measurement)?;
-    let folders: Vec<&Path> = folders.iter().map(PathBuf::as_path).collect();
+    // The names of the reports are known only now.
+    let reports = reports(strikes.as_ref(), &measurement)?;
+    Outputs {
+        files: [outputs.files.as_slice(), &reports].concat(),
+        ..outputs
+    }
+    .check()?;
+    let files = texts(&out, &reports, provenance, measurement)?;
+    let folders: Vec<&Path> = strikes.iter().map(|s| s.path.as_path()).collect();
     files::write_all(&folders, &files)
+}
+
+/// The files of the strike reports, in their order; none without a folder.
+fn reports(strikes: Option<&Output>, measurement: &Measurement) -> anyhow::Result<Vec<Output>> {
+    let Some(folder) = strikes else {
+        return Ok(Vec::new());
+    };
+    let names = measurement.reports.iter().map(|(name, _)| name);
+    names.map(|name| folder.file("a report", name)).collect()
 }
 
 /// The episode of `scene` run once with the standard settings, as a program of this commit.
@@ -108,22 +124,19 @@ fn log(note: &Note) {
     }
 }
 
-/// The folders to create and the files to write, the results file last.
+/// The files to write, the results file last.
 fn texts(
-    out: &Path,
-    strikes: Option<&Path>,
+    out: &Output,
+    reports: &[Output],
     provenance: Provenance,
     measurement: Measurement,
-) -> anyhow::Result<(Vec<PathBuf>, Vec<NewFile>)> {
+) -> anyhow::Result<Vec<NewFile>> {
     let mut files = Vec::new();
-    if let Some(folder) = strikes {
-        for (name, report) in &measurement.reports {
-            let text = strike::save(report).with_context(|| format!("report {name}"))?;
-            files.push(NewFile {
-                path: folder.join(name),
-                text,
-            });
-        }
+    for (output, (name, report)) in reports.iter().zip(&measurement.reports) {
+        files.push(NewFile {
+            path: output.path.clone(),
+            text: strike::save(report).with_context(|| format!("report {name}"))?,
+        });
     }
     let results = Results {
         format: FormatName::default(),
@@ -137,13 +150,10 @@ fn texts(
         seeds: measurement.seeds,
         values: measurement.values,
     };
-    if files.iter().any(|file| file.path == out) {
-        bail!("--out {} is also a report of this run", out.display());
-    }
     let text = results::save(&results).context("the results are not valid")?;
     files.push(NewFile {
-        path: out.to_path_buf(),
+        path: out.path.clone(),
         text,
     });
-    Ok((strikes.iter().map(|p| p.to_path_buf()).collect(), files))
+    Ok(files)
 }

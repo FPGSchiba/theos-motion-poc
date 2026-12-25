@@ -365,3 +365,20 @@ fn out_and_strikes_are_compared_as_absolute_paths() {
     assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
     assert!(repo.root().join("rv/o.json").exists());
 }
+
+#[test]
+fn an_out_in_the_place_of_the_strikes_folder_is_refused_before_a_scene_is_read() {
+    let repo = repository();
+    for strikes in ["x", "x/sub", "x/sub/deeper"] {
+        // No such scene: the paths are refused before anybody looks for it.
+        let args = ["none.scene.ron", "--out", "x", "--strikes", strikes];
+        let output = measure(&repo, &args);
+        let message = stderr(&output);
+        assert_eq!(output.status.code(), Some(1), "{message}");
+        assert!(
+            message.contains("--out (") && message.contains("--strikes ("),
+            "{message}"
+        );
+        assert!(!repo.root().join("x").exists());
+    }
+}

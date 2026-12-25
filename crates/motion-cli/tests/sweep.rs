@@ -134,6 +134,12 @@ fn number(conditions: Option<&motion_formats::conditions::Conditions>, key: &str
 
 const BASE: [&str; 4] = ["--plan", "scenes/small.sweep.ron", "--out", "r1.json"];
 
+/// The arguments of a sweep that writes `out` and what `option` stands for to `folder`.
+fn with_folder<'a>(out: &'a str, option: &'a str, folder: &'a str) -> [&'a str; 6] {
+    let plan = "scenes/small.sweep.ron";
+    ["--plan", plan, "--out", out, option, folder]
+}
+
 // AC: MP-08.4
 #[test]
 fn sweep_writes_a_results_file_recordings_and_reports() -> TestResult {
@@ -276,30 +282,24 @@ fn an_existing_report_is_refused_and_named() {
 #[test]
 fn an_out_that_is_also_a_recording_or_a_report_is_refused() {
     let repo = repository();
-    refused(
-        &repo,
-        &[
-            "--plan",
-            "scenes/small.sweep.ron",
-            "--out",
-            "runs/rec/flat.episode.msgpack",
-            "--recordings",
-            "runs/rec",
-        ],
-        "flat.episode.msgpack",
-    );
-    refused(
-        &repo,
-        &[
-            "--plan",
-            "scenes/small.sweep.ron",
-            "--out",
-            "runs/strikes/punch-060.strikes.json",
-            "--strikes",
-            "runs/strikes",
-        ],
-        "punch-060.strikes.json",
-    );
+    for (option, out, folder) in [
+        ("--recordings", "rec/flat.episode.msgpack", "rec"),
+        ("--strikes", "strikes/punch-060.strikes.json", "strikes"),
+    ] {
+        let args = with_folder(out, option, folder);
+        refused(&repo, &args, "is also a re");
+    }
+}
+
+#[test]
+fn an_out_in_the_place_of_a_folder_the_command_creates_is_refused_before_the_run() {
+    let repo = repository();
+    for option in ["--recordings", "--strikes"] {
+        for folder in ["runs", "runs/sub", "runs/sub/deeper"] {
+            let args = with_folder("runs", option, folder);
+            refused(&repo, &args, &format!("{option} ("));
+        }
+    }
 }
 
 #[test]
@@ -329,15 +329,7 @@ fn an_out_deeper_than_a_folder_the_command_creates_is_refused_before_the_run() {
     // Only `runs/rec` and `runs/strikes` are made, never `sub` below them.
     for (option, folder) in [("--recordings", "runs/rec"), ("--strikes", "runs/strikes")] {
         let out = format!("{folder}/sub/r1.json");
-        let args = [
-            "--plan",
-            "scenes/small.sweep.ron",
-            option,
-            folder,
-            "--out",
-            out.as_str(),
-        ];
-        refused(&repo, &args, "does not exist");
+        refused(&repo, &with_folder(&out, option, folder), "does not exist");
     }
     assert!(!repo.root().join("runs").exists());
 }
@@ -345,17 +337,8 @@ fn an_out_deeper_than_a_folder_the_command_creates_is_refused_before_the_run() {
 #[test]
 fn an_out_in_a_folder_the_command_creates_is_accepted() {
     let repo = repository();
-    let output = sweep(
-        &repo,
-        &[
-            "--plan",
-            "scenes/small.sweep.ron",
-            "--out",
-            "runs/rec/r1.json",
-            "--recordings",
-            "runs/rec",
-        ],
-    );
+    let args = with_folder("runs/rec/r1.json", "--recordings", "runs/rec");
+    let output = sweep(&repo, &args);
     assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
     assert!(repo.root().join("runs/rec/r1.json").exists());
 }
@@ -377,13 +360,7 @@ fn a_recordings_or_strikes_folder_that_is_a_file_or_below_one_is_refused_before_
 fn an_out_written_differently_from_a_recording_is_refused_before_the_run() {
     let repo = repository();
     fs::create_dir_all(repo.root().join("runs/rec")).expect("a folder");
-    let args = [
-        "--plan",
-        "scenes/small.sweep.ron",
-        "--out",
-        "./runs/rec/flat.episode.msgpack",
-        "--recordings",
-        "runs/rec",
-    ];
-    refused(&repo, &args, "is also a file of this run");
+    let out = "./runs/rec/flat.episode.msgpack";
+    let args = with_folder(out, "--recordings", "runs/rec");
+    refused(&repo, &args, "is also a recording");
 }

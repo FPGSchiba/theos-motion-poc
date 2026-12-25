@@ -51,10 +51,10 @@ folder.
   relative to the current folder, so without `--episodes` run the command from the root of the
   repository.
 
-Nothing is overwritten. An existing `--out` or report (reports are checked before the first
-file is written), a missing folder for `--out`, `--out` named like a report and every error of the
-measurement end the command with exit code 1 and leave no new file. Paths are compared as absolute
-paths. Notes (skipped episodes, strikes that cannot be searched) go to stderr. Run it in a git
+Nothing is overwritten, and what the command will write is checked (see
+[What is refused](#what-is-refused)): `--out` and the `--strikes` folder before anything is measured,
+the reports, whose names are known only after it, before the first file is written. A refused path and
+every error of the measurement end the command with exit code 1 and leave no new file. Notes (skipped episodes, strikes that cannot be searched) go to stderr. Run it in a git
 checkout: the commit comes from the current folder.
 
 ## `motion sweep`
@@ -69,10 +69,21 @@ punches and the fixed scenes, and writes the results file of question R1. `--rec
 episodes of the fixed scenes at the best setting, `--strikes` one strike report per punch; both
 folders are created when missing. Run it from the root of the repository, with the clips fetched.
 
-Nothing is overwritten: an existing `--out`, recording or report, an `--out` that is also another
-file of the run, an `--out` whose folder is missing and is not one of the folders the command
-creates, and a `--recordings` or `--strikes` folder that is or lies below a file are refused before
-the first step. When the run fails afterwards, the recordings and folders it made are removed again.
+Nothing is overwritten, and everything the command will write is checked before the first step (see
+[What is refused](#what-is-refused)). When the run fails afterwards, the recordings and folders it made are removed again.
+
+## What is refused
+
+`bench`, `measure` and `sweep` list the files they will write and the folders they create
+(`src/commands/outputs.rs`), and refuse, with the options or paths in the message:
+
+- a file that exists, also as a link that leads nowhere;
+- a file that is also another file of the run, or that lies where a folder is needed, such as `--out x`
+  with `--strikes x` or `--strikes x/sub`;
+- a file whose folder neither exists nor is created (`--strikes a/b` creates `a` and `a/b`, not `a/c`);
+- a folder that is, or lies below, something that is no folder.
+
+Paths are compared as absolute paths, with links followed and upper and lower case taken as the same.
 
 ## `motion replay`
 

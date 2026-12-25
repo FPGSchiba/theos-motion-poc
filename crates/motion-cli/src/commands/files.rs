@@ -13,55 +13,6 @@ pub struct NewFile {
     pub text: String,
 }
 
-/// Fails before a long run for what would fail after it: an `out` that exists, and a folder for it
-/// that is missing. The folder of `out` may be missing only when the command creates it: it is one
-/// of the `created` folders or above one of them, since only those and the folders above them are
-/// made.
-///
-/// # Errors
-/// An `out` that exists or has no folder.
-pub fn check_out(out: &Path, created: &[&Path]) -> anyhow::Result<()> {
-    refuse_existing(out)?;
-    let is_made = |parent: &Path| created.iter().any(|folder| folder.starts_with(parent));
-    let parent = out.parent().filter(|p| !p.as_os_str().is_empty());
-    if let Some(parent) = parent.filter(|p| !p.is_dir() && !is_made(p)) {
-        bail!(
-            "cannot write {}: the folder {} does not exist",
-            out.display(),
-            parent.display()
-        );
-    }
-    Ok(())
-}
-
-/// `path` made absolute without touching the file system; `.` components are gone. Paths are
-/// compared in this form, so that `./runs/x` and `runs/x` are one.
-///
-/// # Errors
-/// A path that cannot be made absolute, such as an empty one.
-pub fn absolute(path: &Path) -> anyhow::Result<PathBuf> {
-    std::path::absolute(path).with_context(|| format!("cannot make {} absolute", path.display()))
-}
-
-/// Fails before a long run for a folder that [`write_all`] could not create: `folder` or the
-/// nearest folder above it that exists must not be a file. A folder that is missing is fine.
-///
-/// # Errors
-/// A file where the folder is, or on the way to it.
-pub fn check_folder(folder: &Path) -> anyhow::Result<()> {
-    let nearest = folder
-        .ancestors()
-        .find(|path| !path.as_os_str().is_empty() && path.exists());
-    match nearest {
-        Some(found) if !found.is_dir() => bail!(
-            "cannot use the folder {}: {} is a file",
-            folder.display(),
-            found.display()
-        ),
-        _ => Ok(()),
-    }
-}
-
 /// Refuses a path where something is, also a link that leads nowhere.
 fn refuse_existing(path: &Path) -> anyhow::Result<()> {
     if path.symlink_metadata().is_ok() {
@@ -241,65 +192,6 @@ mod tests {
         let error = write_all(&[&blocked], &[]).expect_err("not a folder");
         assert!(format!("{error:#}").contains("reports"), "{error:#}");
         assert_eq!(fs::read_to_string(&blocked)?, "a file");
-        Ok(())
-    }
-
-    #[test]
-    fn a_folder_that_can_be_made_is_accepted() -> TestResult {
-        let root = tempfile::tempdir()?;
-        check_folder(root.path())?;
-        check_folder(&root.path().join("a").join("b"))?;
-        fs::create_dir(root.path().join("c"))?;
-        check_folder(&root.path().join("c"))?;
-        Ok(())
-    }
-
-    #[test]
-    fn a_file_in_the_place_of_the_folder_or_above_it_is_refused() -> TestResult {
-        let root = tempfile::tempdir()?;
-        let file = root.path().join("reports");
-        fs::write(&file, "a file")?;
-        for folder in [
-            file.clone(),
-            file.join("sub"),
-            file.join("sub").join("deeper"),
-        ] {
-            let error = check_folder(&folder).expect_err("a file is in the way");
-            let text = format!("{error:#}");
-            assert!(text.contains("is a file"), "{text}");
-            assert!(text.contains("reports"), "{text}");
-        }
-        assert_eq!(fs::read_to_string(&file)?, "a file");
-        Ok(())
-    }
-
-    #[test]
-    fn an_out_below_a_created_folder_needs_that_folder_not_deeper_ones() -> TestResult {
-        let root = tempfile::tempdir()?;
-        let created = root.path().join("rec");
-        let created = created.as_path();
-        // The created folder itself, and one above it that is made on the way.
-        check_out(&created.join("out.json"), &[created])?;
-        check_out(
-            &root.path().join("x").join("out.json"),
-            &[&root.path().join("x").join("y")],
-        )?;
-        // A folder below the created one is never made.
-        let error = check_out(&created.join("sub").join("out.json"), &[created])
-            .expect_err("sub is not made");
-        assert!(format!("{error:#}").contains("sub"), "{error:#}");
-        // Nothing is created: a missing folder is refused.
-        assert!(check_out(&created.join("out.json"), &[]).is_err());
-        // Either of two created folders will do.
-        let other = root.path().join("other");
-        check_out(&other.join("out.json"), &[created, &other])?;
-        Ok(())
-    }
-
-    #[test]
-    fn paths_are_made_absolute_without_dots() -> TestResult {
-        assert_eq!(absolute(Path::new("./a/b"))?, absolute(Path::new("a/b"))?);
-        assert!(absolute(Path::new("a"))?.is_absolute());
         Ok(())
     }
 }

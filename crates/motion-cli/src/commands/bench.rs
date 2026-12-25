@@ -10,6 +10,7 @@ use motion_formats::results::{self, Physics, Results};
 use motion_sim::bench::{GROUND_SEED, Plan, measures, run as time};
 
 use super::files::{self, NewFile};
+use super::outputs::{Output, Outputs};
 use super::pgs::PgsIterations;
 
 /// The body file, relative to the root of the repository like every path of the contracts.
@@ -44,7 +45,12 @@ pub fn run(args: Args) -> anyhow::Result<()> {
         pgs,
     } = args;
     let plan = Plan::new(&dolls, steps).context("the bench plan makes no sense")?;
-    files::check_out(&out, &[])?;
+    let out = Output::new("--out", &out)?;
+    Outputs {
+        files: vec![out.clone()],
+        folders: Vec::new(),
+    }
+    .check()?;
     let provenance =
         motion_provenance::of_process().context("cannot tell where the run is from")?;
     let text = std::fs::read_to_string(BODY_FILE)
@@ -65,5 +71,11 @@ pub fn run(args: Args) -> anyhow::Result<()> {
         values: measures(&times),
     };
     let text = results::save(&results).context("the results are not valid")?;
-    files::write_all(&[], &[NewFile { path: out, text }])
+    files::write_all(
+        &[],
+        &[NewFile {
+            path: out.path,
+            text,
+        }],
+    )
 }
