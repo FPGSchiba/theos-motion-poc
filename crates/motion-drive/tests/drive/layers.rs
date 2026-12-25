@@ -114,6 +114,7 @@ fn the_chest_of_a_leaning_punch_is_turned_about_the_vertical_of_the_world() {
 fn a_chest_the_spine_cannot_reach_stops_at_the_limit() {
     const LIMIT: f32 = 0.872_664_6;
     let body = human();
+    let walking = track_of(&stage_of(&body, 0.0, &[played(&walk(&body), 0)]));
     for further in [1.2, -1.2] {
         let turned = rotated(&punch(&body), about_y(further));
         let track = track_of(&stage_of(
@@ -128,6 +129,13 @@ fn a_chest_the_spine_cannot_reach_stops_at_the_limit() {
         assert!(angles.iter().all(|a| *a <= LIMIT + 1e-5), "{angles:?}");
         let most = angles.iter().copied().fold(0.0, f32::max);
         assert!((most - LIMIT).abs() < 1e-5, "{most}");
+        // Half-way into the blend the clip asks for the whole turn, and the clamp comes first: the
+        // spine is half-way between the walk and the limit, not at half of the turn or the limit.
+        let [got, under] = [&track, &walking].map(|t| t.pose(2.125).expect("a pose"));
+        let [got, under] = [&got, &under].map(|p| turn_of(&body, p, "chest"));
+        let limit = about_y(f64::from(LIMIT).copysign(further));
+        let error = apart(got, under.slerp(limit, 0.5));
+        assert!(error < 1e-6, "{further}: {error} rad off");
     }
 }
 

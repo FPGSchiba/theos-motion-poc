@@ -2,10 +2,13 @@
 
 use std::error::Error;
 
+use motion_drive::episode::{self, Setup};
 use motion_drive::{DriveError, Stage};
 use motion_formats::scene::Shove;
+use motion_sim::settings::standard;
 use sha2::{Digest, Sha256};
 
+use crate::sweeps::{COMMIT, Files, PUNCH_FILE, punching};
 use crate::synthetic::{Data, WALK_FILE, human, root, walk, walk_scene};
 
 /// The messages of an error and of everything below it, one after the other.
@@ -99,4 +102,31 @@ fn a_scene_file_is_read_with_its_body_and_clips() {
     let stage = Stage::load(&file, &root(), data.path()).expect("a stage");
     assert_eq!(stage.scene.name, "synthetic walk");
     assert_eq!(stage.body.name, "human");
+}
+
+#[test]
+fn a_later_clip_that_is_not_the_one_of_an_episode_is_refused_and_named() {
+    let mut scene = punching();
+    // Just past the start of the punch.
+    scene.steps = 125;
+    let files = Files::holding(std::slice::from_ref(&scene));
+    let stage = Stage::of_scene(scene, files.root(), &files.data()).expect("a stage");
+    let settings = standard();
+    let setup = Setup {
+        settings: &settings,
+        commit: COMMIT,
+        conditions: None,
+    };
+    let played = episode::run(&stage, &setup, None).expect("an episode");
+    let path = files.data().join(PUNCH_FILE);
+    let text = std::fs::read_to_string(&path).expect("the clip");
+    let changed = text.replacen("synthetic punch", "synthetic lunge", 1);
+    assert_ne!(changed, text);
+    std::fs::write(&path, changed).expect("written");
+    let error =
+        episode::reference(played.episode.header(), &files.data()).expect_err("another clip");
+    assert!(
+        matches!(&error, DriveError::ClipChanged { path: named, .. } if *named == path),
+        "{error}"
+    );
 }
