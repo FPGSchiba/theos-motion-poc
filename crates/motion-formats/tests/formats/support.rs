@@ -197,7 +197,7 @@ pub fn small_header() -> Header {
     )
     .expect("the small body loads");
     let scene = scene::load(
-        r#"(format: "scene", version: 1, name: "flat", body: "a/b.body.ron",
+        r#"(format: "scene", version: 2, name: "flat", body: "a/b.body.ron",
         ground: Flat(friction: 0.8), start: (position: (0.0, 0.0), yaw: 0.0, pose: Rest),
         seed: 0, steps: 2)"#,
     )

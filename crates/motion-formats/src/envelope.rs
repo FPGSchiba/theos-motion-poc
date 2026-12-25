@@ -100,7 +100,8 @@ impl<'de, F: Format> Deserialize<'de> for FormatVersion<F> {
             Ok(Self::default())
         } else {
             Err(de::Error::custom(format!(
-                "expected version {}",
+                "version {version} of `{}` is not supported, only version {}",
+                F::NAME,
                 F::VERSION
             )))
         }

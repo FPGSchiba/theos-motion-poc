@@ -340,6 +340,15 @@ fn version_two_is_not_supported_whatever_else_the_header_holds() {
 
 // AC: MP-01.4, MP-01.8
 #[test]
+fn an_episode_with_a_scene_of_version_one_is_refused_with_that_version() {
+    let mut header = header_value();
+    set(&mut header, "/scene/version", json!(1));
+    let refused = message(check(&stream(&header, Vec::new(), None)));
+    assert!(refused.contains("version 1 of `scene`"), "{refused}");
+}
+
+// AC: MP-01.4, MP-01.8
+#[test]
 fn another_format_is_refused() {
     let mut header = header_value();
     set(&mut header, "/format", json!("body"));

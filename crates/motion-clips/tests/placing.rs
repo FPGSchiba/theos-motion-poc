@@ -30,7 +30,7 @@ fn scene_with(position: (f64, f64), yaw: f64, clips: &str) -> Scene {
         "Rest"
     };
     let text = format!(
-        "(format: \"scene\", version: 1, name: \"t\", body: \"b.body.ron\", \
+        "(format: \"scene\", version: 2, name: \"t\", body: \"b.body.ron\", \
          ground: Flat(friction: 0.8), \
          start: (position: ({}, {}), yaw: {yaw}, pose: {pose}), {clips} seed: 1, steps: 600)",
         position.0, position.1

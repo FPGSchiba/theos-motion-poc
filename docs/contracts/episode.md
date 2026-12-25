@@ -10,7 +10,9 @@ physics step, then how it ended. Recordings, metrics, the viewer and the evaluat
   same on every machine; a test compares the file with the value that writes it.
 - **Code:** `motion_formats::episode` has `EpisodeWriter` and `EpisodeReader`, the record types
   (`Header`, `Step`, `End`, …) and `Header::validate`.
-- **Version:** 1. A file of another version is refused. There is no migration.
+- **Version:** 1. A file of another version is refused. There is no migration. The body and the scene
+  in the header have versions of their own: an episode whose scene is of version 1 is refused with
+  the version of its scene.
 - **Not compressed.** A 30 s episode has about 5 MB, and a reader that streams stays simple.
 
 ## The stream

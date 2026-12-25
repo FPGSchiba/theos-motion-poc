@@ -342,6 +342,8 @@ pub fn helper(max_up_force: f32) -> HelperSettings {
         hip_height: 1.0,
         stiffness: 100.0,
         damping: 10.0,
+        side_stiffness: 100.0,
+        side_damping: 10.0,
         upright_stiffness: 100.0,
         upright_damping: 10.0,
         max_up_force,
