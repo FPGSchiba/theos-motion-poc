@@ -124,6 +124,22 @@ fn a_missing_file_is_named() -> TestResult {
 
 // AC: MP-04.3
 #[test]
+fn an_episode_cut_inside_its_header_is_named_with_the_cause_once() -> TestResult {
+    let folder = folder()?;
+    let cut = folder.path().join("cut.msgpack");
+    fs::write(&cut, &fs::read(example())?[..40])?;
+    let out = folder.path().join("x.rrd");
+    let output = run(&mut motion(&[&cut, Path::new("--save"), &out]))?;
+    assert_eq!(output.status.code(), Some(1));
+    let text = stderr(&output);
+    assert!(text.contains("cut.msgpack"), "{text}");
+    assert_eq!(text.matches("incomplete").count(), 1, "{text}");
+    assert!(!out.exists());
+    Ok(())
+}
+
+// AC: MP-04.3
+#[test]
 fn saving_onto_an_episode_is_refused_and_leaves_it_as_it_was() -> TestResult {
     let folder = folder()?;
     let copy = folder.path().join("fall.episode.msgpack");

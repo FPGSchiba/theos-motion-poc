@@ -9,6 +9,9 @@ use motion_formats::kinematics::KinematicsError;
 use motion_record::RecordError;
 
 /// Why the viewer cannot show an episode.
+///
+/// A message does not repeat its cause, which is in the chain of
+/// [`source`](std::error::Error::source): print the whole chain with `{:#}` of `anyhow`.
 #[derive(Debug, thiserror::Error)]
 pub enum ViewerError {
     /// The header breaks a rule of the format, or its ground does.
@@ -25,10 +28,10 @@ pub enum ViewerError {
     #[error(transparent)]
     Kinematics(#[from] KinematicsError),
     /// Not everything reached the viewer or the file.
-    #[error("the recording was not written completely: {0}")]
+    #[error("the recording was not written completely")]
     Flush(#[from] rerun::sink::SinkFlushError),
     /// The file of an episode cannot be read, or breaks a rule of the format.
-    #[error("cannot read the episode {}: {source}", path.display())]
+    #[error("cannot read the episode {}", path.display())]
     Episode {
         /// The file of the episode.
         path: PathBuf,
@@ -36,7 +39,7 @@ pub enum ViewerError {
         source: FormatError,
     },
     /// The recorder refused the header or a step of an episode.
-    #[error("cannot show the episode {}: {source}", path.display())]
+    #[error("cannot show the episode {}", path.display())]
     Record {
         /// The file of the episode.
         path: PathBuf,
@@ -58,7 +61,7 @@ pub enum ViewerError {
     )]
     NoUvx,
     /// `uvx` is there but cannot be started.
-    #[error("the viewer cannot be started: {0}")]
+    #[error("the viewer cannot be started")]
     ViewerNotStarted(#[source] io::Error),
     /// The viewer ended with an error.
     #[error("the viewer failed: {status}")]

@@ -2,6 +2,7 @@
 
 mod unfinished;
 
+use std::error::Error;
 use std::fs::File;
 use std::io::BufReader;
 use std::path::{Path, PathBuf};
@@ -148,9 +149,44 @@ fn record(
     shown
 }
 
-fn save(out: &Path, error: &dyn std::error::Error) -> ViewerError {
+/// The error of a recording that cannot be saved. Its message holds the whole chain of causes.
+fn save(out: &Path, error: &dyn Error) -> ViewerError {
+    let mut message = error.to_string();
+    let mut cause = error.source();
+    while let Some(error) = cause {
+        let text = error.to_string();
+        // The errors of rerun and of the format repeat their cause in their own message.
+        if !message.contains(&text) {
+            message = format!("{message}: {text}");
+        }
+        cause = error.source();
+    }
     ViewerError::Save {
         path: out.to_owned(),
-        message: error.to_string(),
+        message,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use rerun::sink::SinkFlushError;
+
+    use super::*;
+
+    #[test]
+    fn a_save_error_says_every_cause_once() {
+        let flush = ViewerError::Flush(SinkFlushError::failed("the disk is full"));
+        let error = save(Path::new("x.rrd"), &RecordError::Viewer(Box::new(flush)));
+        assert_eq!(
+            error.to_string(),
+            "cannot save the recording x.rrd: the viewer failed: \
+             the recording was not written completely: the disk is full"
+        );
+        // This message holds its cause already.
+        let format = FormatError::Io(std::io::Error::other("no room"));
+        assert_eq!(
+            save(Path::new("x.rrd"), &format).to_string(),
+            "cannot save the recording x.rrd: input or output failed: no room"
+        );
     }
 }
