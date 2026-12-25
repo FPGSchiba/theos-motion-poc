@@ -391,7 +391,6 @@ fn played_with_names(names: &[&str]) -> (MeasureError, usize) {
     (error, played.get())
 }
 
-// AC: MP-08.4
 #[test]
 fn a_scene_name_that_is_no_file_name_is_refused_before_any_scene_is_played() {
     for bad in ["../x", "a/b", "CON"] {
@@ -405,7 +404,6 @@ fn a_scene_name_that_is_no_file_name_is_refused_before_any_scene_is_played() {
     }
 }
 
-// AC: MP-08.4
 #[test]
 fn scene_names_equal_but_for_case_are_refused_before_any_scene_is_played() {
     let (error, played) = played_with_names(&["walk", "Walk"]);

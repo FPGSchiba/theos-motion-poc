@@ -313,7 +313,6 @@ fn renamed(repo: &Files, file: &str, name: &str) {
     repo.write(file, &renamed);
 }
 
-// AC: MP-08.4
 #[test]
 fn a_scene_name_that_is_no_file_name_is_refused_before_anything_runs_or_is_written() {
     let repo = repository();
@@ -348,7 +347,6 @@ fn a_scene_name_that_is_no_file_name_is_refused_before_anything_runs_or_is_writt
     }
 }
 
-// AC: MP-08.4
 #[test]
 fn out_and_strikes_are_compared_as_absolute_paths() {
     let repo = repository();
