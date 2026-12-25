@@ -108,7 +108,6 @@ fn side_share(episode: &motion_metrics::Episode) -> Option<f64> {
     value(&measures(episode), "helper_side_share")
 }
 
-// AC: MP-08.1
 #[test]
 fn the_sideways_share_is_the_length_of_x_and_z_over_the_weight() {
     let episode = episode(30, pushing([30.0, 100.0, 40.0]));
@@ -118,14 +117,12 @@ fn the_sideways_share_is_the_length_of_x_and_z_over_the_weight() {
     assert!((up - 20.0).abs() < 1e-6, "{up}");
 }
 
-// AC: MP-08.1
 #[test]
 fn a_purely_upward_force_has_no_sideways_share() {
     let side = side_share(&episode(30, pushing([0.0, 100.0, 0.0]))).expect("written");
     assert!(side.abs() < 1e-9, "{side}");
 }
 
-// AC: MP-08.1
 #[test]
 fn an_episode_of_no_steps_has_neither_share() {
     let empty = episode(0, pushing([30.0, 100.0, 40.0]));
@@ -133,7 +130,6 @@ fn an_episode_of_no_steps_has_neither_share() {
     assert_eq!(share(&empty), None);
 }
 
-// AC: MP-08.1
 #[test]
 fn the_sideways_share_is_a_mean_over_steps() {
     let first = episode(10, pushing([50.0, 0.0, 0.0]));

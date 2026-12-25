@@ -291,7 +291,6 @@ fn nan_times_have_no_pose() {
     assert!(clip.sample(-1.0).is_none());
 }
 
-// AC: MP-08.2
 #[test]
 fn the_exact_pose_narrows_to_the_pose() {
     let clip = placed(Some(0.3), 1.0);
@@ -305,7 +304,6 @@ fn the_exact_pose_narrows_to_the_pose() {
     }
 }
 
-// AC: MP-08.2
 #[test]
 fn the_exact_pose_is_none_past_the_end_and_held_at_rest() {
     let clip = placed(None, 1.0);
