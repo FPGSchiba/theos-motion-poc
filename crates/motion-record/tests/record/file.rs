@@ -93,6 +93,7 @@ fn an_invalid_header_leaves_no_file() {
         }
     ));
     assert!(!path.exists());
+    assert!(!dir.path().join("new").exists(), "no folder was made");
 }
 
 // AC: MP-04.2

@@ -2,7 +2,7 @@
 
 use motion_formats::angles::joint_angles;
 use motion_formats::body::Joint;
-use motion_formats::episode::{Contact, ContactOther, PartState, Target};
+use motion_formats::episode::{Contact, ContactOther, Header, PartState, Target};
 use motion_formats::kinematics::part_poses;
 use motion_viewer::picture::{Painter, Pose};
 
@@ -107,6 +107,57 @@ fn targets_equal_to_the_pose_lay_the_ghost_on_the_body() {
             same_pose(body, pose.position, pose.rotation, 1e-4),
             "part {index}"
         );
+    }
+}
+
+// AC: MP-04.2
+#[test]
+fn the_order_of_the_joints_does_not_change_a_bent_ghost() {
+    // Every axis has an angle of its own, so a target given to another joint shows.
+    let ghost_of = |header: &Header, angles: &[(&str, &[f32])]| {
+        let mut step = rest_step(header, 0);
+        step.targets = header
+            .body
+            .joints
+            .iter()
+            .flat_map(|joint| {
+                let (_, angles) = angles
+                    .iter()
+                    .find(|(child, _)| *child == joint.child)
+                    .expect("angles for every joint");
+                assert_eq!(angles.len(), joint.axes.len());
+                angles.iter().map(|&angle| Target {
+                    angle,
+                    velocity: 0.0,
+                })
+            })
+            .collect();
+        paint(header, &step).ghost
+    };
+    let angles: [(&str, &[f32]); 4] = [
+        ("chest", &[0.10, 0.20, -0.15]),
+        ("head", &[0.25]),
+        ("arm", &[0.30, 0.12]),
+        ("hand", &[-0.35]),
+    ];
+    let (doll, reordered) = (doll_header(), child_first_header());
+    let expected = ghost_of(&doll, &angles);
+    let ghost = ghost_of(&reordered, &angles);
+    for (part, pose) in reordered.body.parts.iter().zip(ghost) {
+        let index = doll.body.part_index(&part.name).expect("the part");
+        let expected = expected[index].expect("shown");
+        assert!(
+            same_pose(
+                pose.expect("shown"),
+                expected.position,
+                expected.rotation,
+                1e-5
+            ),
+            "{}",
+            part.name
+        );
+        let bent = !close(&expected.rotation, &IDENTITY, 1e-2);
+        assert_eq!(bent, part.name != "pelvis", "{}", part.name);
     }
 }
 

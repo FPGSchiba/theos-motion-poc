@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 use std::time::Duration;
 
-use motion_formats::episode::EndReason;
+use motion_formats::episode::{EndReason, Header};
 use motion_record::{RecordError, Recorder};
 use motion_viewer::error::ViewerError;
 use motion_viewer::rerun_recorder::{RerunRecorder, Side};
@@ -38,6 +38,30 @@ fn steps_with(rows: &[Row], component: &str) -> Vec<Option<i64>> {
         .filter(|r| r.has(component))
         .map(Row::step)
         .collect()
+}
+
+/// The header with other names, `(old, new)`, for some of its parts.
+fn renamed(mut header: Header, names: &[(&str, &str)]) -> Header {
+    let rename = |name: &mut String| {
+        if let Some((_, new)) = names.iter().find(|(old, _)| old == name) {
+            *name = (*new).to_owned();
+        }
+    };
+    for part in &mut header.body.parts {
+        rename(&mut part.name);
+    }
+    for joint in &mut header.body.joints {
+        rename(&mut joint.parent);
+        rename(&mut joint.child);
+    }
+    for pair in header.body.no_contact.iter_mut().flatten() {
+        rename(&mut pair.0);
+        rename(&mut pair.1);
+    }
+    for shove in header.scene.shoves.iter_mut().flatten() {
+        rename(&mut shove.part);
+    }
+    header
 }
 
 // AC: MP-04.2
@@ -142,27 +166,8 @@ fn arrows_and_contacts_are_cleared_once_when_they_end() {
 // AC: MP-04.2
 #[test]
 fn part_names_with_special_characters_are_one_entity_each() {
-    let mut header = doll_header();
     let names = [("chest", "arm/left"), ("arm", "arm left"), ("hand", "Ärm")];
-    let rename = |name: &mut String| {
-        if let Some((_, new)) = names.iter().find(|(old, _)| old == name) {
-            *name = (*new).to_owned();
-        }
-    };
-    for part in &mut header.body.parts {
-        rename(&mut part.name);
-    }
-    for joint in &mut header.body.joints {
-        rename(&mut joint.parent);
-        rename(&mut joint.child);
-    }
-    for pair in header.body.no_contact.iter_mut().flatten() {
-        rename(&mut pair.0);
-        rename(&mut pair.1);
-    }
-    for shove in header.scene.shoves.iter_mut().flatten() {
-        rename(&mut shove.part);
-    }
+    let header = renamed(doll_header(), &names);
     let rows = record(&header, &[rest_step(&header, 0)]);
     let body = path(&["a", "body"]);
     let found: BTreeSet<String> = paths(&rows)
@@ -208,6 +213,34 @@ fn two_recorders_share_a_stream_without_mixing() {
     };
     assert_eq!(times("a"), [0, 16_666_667, 33_333_333]);
     assert_eq!(times("b"), [0, 33_333_333, 66_666_667]);
+}
+
+// AC: MP-04.4
+#[test]
+fn two_episodes_with_different_bodies_show_the_parts_of_their_own() {
+    let first = doll_header();
+    let second = renamed(doll_header(), &[("arm", "wing"), ("hand", "claw")]);
+    let (stream, storage) = memory();
+    let sides = [("a", Side::A, &first), ("b", Side::B, &second)];
+    for (_, side, header) in sides {
+        let mut recorder = RerunRecorder::new(stream.clone(), side, header).expect("valid");
+        recorder.step(&rest_step(header, 0)).expect("fits");
+        Box::new(recorder).finish(EndReason::Fell).expect("ends");
+    }
+    let found = paths(&rows(&storage));
+    for (root, _, header) in sides {
+        for group in ["body", "ghost"] {
+            let group = path(&[root, group]);
+            let shown: BTreeSet<_> = found
+                .iter()
+                .filter(|p| p.is_descendant_of(&group))
+                .cloned()
+                .collect();
+            let parts = header.body.parts.iter();
+            let own = parts.map(|part| group.join(&path(&[&part.name]))).collect();
+            assert_eq!(shown, own, "{group}");
+        }
+    }
 }
 
 // AC: MP-04.2

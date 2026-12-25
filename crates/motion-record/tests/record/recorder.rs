@@ -62,11 +62,6 @@ fn a_failing_recorder_makes_the_tee_dead_and_finishes_nothing() {
         "the error is the second's own"
     );
     assert!(matches!(error, RecordError::Viewer(_)));
-    assert_eq!(
-        seen_a.lock().expect("lock").steps,
-        2,
-        "the first still got the step"
-    );
     assert!(matches!(tee.step(&steps[2]), Err(RecordError::Dead)));
     assert!(matches!(
         Box::new(tee).finish(EndReason::Fell),
@@ -77,7 +72,7 @@ fn a_failing_recorder_makes_the_tee_dead_and_finishes_nothing() {
     assert_eq!(
         seen_a.lock().expect("lock").steps,
         2,
-        "nothing after the failure"
+        "the step that failed and nothing after it"
     );
 }
 
