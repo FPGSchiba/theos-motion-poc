@@ -2630,6 +2630,8 @@ dependencies = [
  "glam 0.33.12",
  "motion-clips",
  "motion-formats",
+ "motion-metrics",
+ "motion-record",
  "motion-sim",
  "sha2 0.11.3",
  "tempfile",

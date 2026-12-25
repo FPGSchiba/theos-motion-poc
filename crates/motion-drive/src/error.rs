@@ -4,8 +4,10 @@ use std::path::PathBuf;
 
 use motion_clips::ClipError;
 use motion_formats::FormatError;
+use motion_record::RecordError;
+use motion_sim::SimError;
 
-/// Why a stage or a track could not be made.
+/// Why a stage or a track could not be made, or a scene could not be run.
 ///
 /// A message does not repeat its cause, which is in the chain of
 /// [`source`](std::error::Error::source): print the whole chain with `{:#}` of `anyhow`.
@@ -103,6 +105,20 @@ pub enum DriveError {
         /// What does not fit.
         source: ClipError,
     },
+    /// A clip file is not the one an episode was run with.
+    #[error(
+        "the clip file {} is not the one of the episode: its sha256 is {found}, and the episode was \
+         run with {expected}",
+        path.display()
+    )]
+    ClipChanged {
+        /// The file.
+        path: PathBuf,
+        /// The hash in the header of the episode.
+        expected: String,
+        /// The hash of the file.
+        found: String,
+    },
     /// The body has no pelvis.
     #[error("the body `{body}` has no pelvis")]
     NoPelvis {
@@ -137,5 +153,29 @@ pub enum DriveError {
         duration: f64,
         /// The least time it has to play, in s.
         shortest: f64,
+    },
+    /// The simulation refused the scene, its settings or the controls of a step.
+    #[error("the scene `{scene}` cannot be simulated")]
+    Simulation {
+        /// The scene's name.
+        scene: String,
+        /// What went wrong.
+        source: SimError,
+    },
+    /// The header or a step of an episode breaks a rule of the format.
+    #[error("the episode of the scene `{scene}` is not valid")]
+    Episode {
+        /// The scene's name.
+        scene: String,
+        /// The broken rules.
+        source: FormatError,
+    },
+    /// The recorder of an episode failed.
+    #[error("the episode of the scene `{scene}` cannot be recorded")]
+    Recorder {
+        /// The scene's name.
+        scene: String,
+        /// What went wrong.
+        source: RecordError,
     },
 }

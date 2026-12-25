@@ -1,7 +1,7 @@
 # motion-drive
 
-Drives the doll with clips: it loads a scene with its body and clips and says what the doll should be
-doing at any time of an episode. It never depends on a viewer.
+Drives the doll with clips: it loads a scene with its body and clips, says what the doll should be
+doing at any time of an episode, and runs the scene. It never depends on a viewer.
 
 ## The parts
 
@@ -10,6 +10,10 @@ doing at any time of an episode. It never depends on a viewer.
 | `clips` | reads the clips of a scene from the data folder, with the SHA-256 of every file |
 | `Stage` | a scene with its body and clips; nothing but `Stage::load` and `Stage::of_scene` reads files |
 | `Track` | the pose at an episode time: the base clip, placed in the scene by `motion_clips::PlacedClip`, with every later clip laid over it |
+| `helper` | the wrench on the pelvis from the settings of the scene |
+| `Shoves` | the pushes of a step |
+| `Driver` | the three together as the `Controls` of a step, and the states a world starts with |
+| `episode` | runs a stage to an `Episode` and its `Reference`, and to a recorder if there is one |
 
 ```rust,ignore
 let stage = Stage::load(scene_file, root, data)?;
@@ -26,6 +30,22 @@ A later clip (a punch over a walk) moves every joint but the legs and aims the c
 clip, within the limits of the spine; it blends in and out over 0.25 s
 ([`scene.md`](../../docs/contracts/scene.md), "A clip over another"). `Track::layer_times` says when
 each one plays. One that is cyclic or plays for less than 0.5 s is refused.
+
+## Running a scene
+
+```rust,ignore
+let setup = Setup { settings: &settings, commit, conditions: None };
+let played = episode::run(&stage, &setup, None)?;     // the episode and its reference
+let again = episode::reference(played.episode.header(), data)?; // from the clips, by their hashes
+```
+
+- In step `n` the motors follow the track at `(n+1)·dt` and the helper answers to the states and the
+  track at `n·dt`. The reference of the step is the track at `(n+1)·dt`.
+- An episode ends with `Stopped` at the first step the metrics count as broken, with `Fell` at the
+  first fall, and else with `Finished`. The step that ends it is part of it.
+- Rapier hides some absurd inputs: a single shove of 1e30 N gives no NaN but stops the part for a
+  step, since the length of its velocity overflows.
+- On bumpy ground only the start is raised by `height`; the track and the reference stay level.
 
 ## What P10 may replace
 

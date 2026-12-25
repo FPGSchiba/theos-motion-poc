@@ -27,8 +27,7 @@ impl fmt::Display for BrokenAt {
 }
 
 /// The first place in `episode` with a number that cannot be measured: the `start` first, then
-/// the steps in order. Read are `parts`, the `helper` and `contacts`; `targets` and `rewards` are
-/// not. A rotation is broken when its length differs from 1 by more than 1e-2.
+/// the steps in order, by the rule of [`is_broken`].
 #[must_use]
 pub fn first_broken(episode: &Episode) -> Option<BrokenAt> {
     if episode.header().start.iter().any(part_is_broken) {
@@ -37,11 +36,15 @@ pub fn first_broken(episode: &Episode) -> Option<BrokenAt> {
     episode
         .steps()
         .iter()
-        .find(|step| step_is_broken(step))
+        .find(|step| is_broken(step))
         .map(|step| BrokenAt::Step(step.step))
 }
 
-fn step_is_broken(step: &Step) -> bool {
+/// Whether `step` holds a number that cannot be measured. Read are `parts`, the `helper` and
+/// `contacts`; `targets` and `rewards` are not. A rotation is broken when its length differs from 1
+/// by more than 1e-2.
+#[must_use]
+pub fn is_broken(step: &Step) -> bool {
     step.parts.iter().any(part_is_broken)
         || !all_finite(&step.helper.force)
         || !all_finite(&step.helper.torque)

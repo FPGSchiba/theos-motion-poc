@@ -8,6 +8,7 @@ use std::sync::Arc;
 use motion_clips::ClipSampler;
 use motion_formats::body::Body;
 use motion_formats::clip;
+use motion_formats::episode::ClipHash;
 use motion_formats::scene::Scene;
 use sha2::{Digest, Sha256};
 
@@ -28,12 +29,34 @@ pub struct LoadedClip {
 /// [`DriveError::ClipMissing`] for a file that is not there, and the other clip errors for a file
 /// that cannot be read, is not a valid clip or was made for another body.
 pub fn load(scene: &Scene, body: &Body, data: &Path) -> Result<Vec<LoadedClip>, DriveError> {
-    scene
-        .clips
+    let files = read_all(scene, data)?;
+    files.into_iter().map(|file| file.parse(body)).collect()
+}
+
+/// [`load`] for clips that must be the ones with these `hashes`, one for each clip of the scene. All
+/// hashes are compared before any clip is parsed.
+///
+/// # Errors
+/// Those of [`load`], and [`DriveError::ClipChanged`] for a file with another hash.
+pub(crate) fn load_same(
+    scene: &Scene,
+    body: &Body,
+    data: &Path,
+    hashes: &[ClipHash],
+) -> Result<Vec<LoadedClip>, DriveError> {
+    let files = read_all(scene, data)?;
+    let changed = files
         .iter()
-        .flatten()
-        .map(|entry| load_one(&below(data, &entry.file), body))
-        .collect()
+        .zip(hashes)
+        .find(|(file, hash)| file.sha256 != hash.sha256);
+    if let Some((file, hash)) = changed {
+        return Err(DriveError::ClipChanged {
+            path: file.path.clone(),
+            expected: hash.sha256.clone(),
+            found: file.sha256.clone(),
+        });
+    }
+    files.into_iter().map(|file| file.parse(body)).collect()
 }
 
 /// The path of `relative`, written with `/`, below `base`, joined part by part.
@@ -43,31 +66,54 @@ pub(crate) fn below(base: &Path, relative: &str) -> PathBuf {
         .fold(base.to_path_buf(), |path, part| path.join(part))
 }
 
-fn load_one(path: &Path, body: &Body) -> Result<LoadedClip, DriveError> {
-    let bytes = std::fs::read(path).map_err(|source| match source.kind() {
-        ErrorKind::NotFound => DriveError::ClipMissing {
-            path: path.to_path_buf(),
-        },
-        _ => DriveError::ClipRead {
-            path: path.to_path_buf(),
+/// A clip file as it was read, not parsed yet.
+struct ClipFile {
+    path: PathBuf,
+    bytes: Vec<u8>,
+    sha256: String,
+}
+
+fn read_all(scene: &Scene, data: &Path) -> Result<Vec<ClipFile>, DriveError> {
+    scene
+        .clips
+        .iter()
+        .flatten()
+        .map(|entry| ClipFile::read(below(data, &entry.file)))
+        .collect()
+}
+
+impl ClipFile {
+    fn read(path: PathBuf) -> Result<Self, DriveError> {
+        match std::fs::read(&path) {
+            Ok(bytes) => Ok(Self {
+                sha256: sha256_hex(&bytes),
+                path,
+                bytes,
+            }),
+            Err(source) if source.kind() == ErrorKind::NotFound => {
+                Err(DriveError::ClipMissing { path })
+            }
+            Err(source) => Err(DriveError::ClipRead { path, source }),
+        }
+    }
+
+    fn parse(self, body: &Body) -> Result<LoadedClip, DriveError> {
+        let text = String::from_utf8_lossy(&self.bytes);
+        let parsed = clip::load(&text).map_err(|source| DriveError::ClipInvalid {
+            path: self.path.clone(),
             source,
-        },
-    })?;
-    let text = String::from_utf8_lossy(&bytes);
-    let parsed = clip::load(&text).map_err(|source| DriveError::ClipInvalid {
-        path: path.to_path_buf(),
-        source,
-    })?;
-    let sampler = ClipSampler::new(&parsed, body).map_err(|source| DriveError::ClipBody {
-        path: path.to_path_buf(),
-        body: body.name.clone(),
-        source,
-    })?;
-    tracing::debug!(clip = %path.display(), "clip loaded");
-    Ok(LoadedClip {
-        sampler: Arc::new(sampler),
-        sha256: sha256_hex(&bytes),
-    })
+        })?;
+        let sampler = ClipSampler::new(&parsed, body).map_err(|source| DriveError::ClipBody {
+            path: self.path.clone(),
+            body: body.name.clone(),
+            source,
+        })?;
+        tracing::debug!(clip = %self.path.display(), "clip loaded");
+        Ok(LoadedClip {
+            sampler: Arc::new(sampler),
+            sha256: self.sha256,
+        })
+    }
 }
 
 /// The SHA-256 of `bytes` as lower-case hex.

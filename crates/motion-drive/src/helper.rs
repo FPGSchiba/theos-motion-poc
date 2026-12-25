@@ -6,6 +6,12 @@ use motion_clips::rotation::{array3, log, quat, vec3};
 use motion_formats::episode::{HelperWrench, PartState};
 use motion_formats::scene::HelperSettings;
 
+/// The wrench of no helper.
+pub(crate) const NONE: HelperWrench = HelperWrench {
+    force: [0.0; 3],
+    torque: [0.0; 3],
+};
+
 /// The wrench of §5.3, from the pelvis at the start of a step and the goal at the same time.
 ///
 /// All the geometry is in `f64`, in world axes. The three limits are independent. Zeros when a
@@ -13,10 +19,7 @@ use motion_formats::scene::HelperSettings;
 #[must_use]
 pub fn wrench(settings: &HelperSettings, goal: &RootState, pelvis: &PartState) -> HelperWrench {
     if !is_finite(pelvis) {
-        return HelperWrench {
-            force: [0.0; 3],
-            torque: [0.0; 3],
-        };
+        return NONE;
     }
     let up = lift(settings, pelvis);
     let side = sideways(settings, goal, pelvis);
