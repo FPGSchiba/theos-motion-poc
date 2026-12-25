@@ -43,16 +43,14 @@ fn bumpy(seed: u64) -> Ground {
 }
 
 fn shoves(list: &[(u32, f32, f32)]) -> Vec<Shove> {
-    {
-        list.iter()
-            .map(|&(start_step, x, z)| Shove {
-                part: "chest".to_owned(),
-                start_step,
-                steps: 6,
-                force: [x, 0.0, z],
-            })
-            .collect()
-    }
+    list.iter()
+        .map(|&(start_step, x, z)| Shove {
+            part: "chest".to_owned(),
+            start_step,
+            steps: 6,
+            force: [x, 0.0, z],
+        })
+        .collect()
 }
 
 /// What the table of §5.8 says of a scene.

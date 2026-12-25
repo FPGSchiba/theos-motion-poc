@@ -55,6 +55,13 @@ pub fn run(args: Args) -> anyhow::Result<()> {
         strikes,
         pgs,
     } = args;
+    for folder in [&recordings, &strikes].into_iter().flatten() {
+        files::check_folder(folder)?;
+    }
+    // Paths are compared as absolute paths, so that `./runs/x` and `runs/x` are one.
+    let out = absolute(&out)?;
+    let recordings = recordings.as_deref().map(absolute).transpose()?;
+    let strikes = strikes.as_deref().map(absolute).transpose()?;
     // The folders that the command creates may hold the results file.
     let created = [recordings.as_deref(), strikes.as_deref()]
         .into_iter()
@@ -198,4 +205,9 @@ impl Recordings {
             }
         }
     }
+}
+
+/// `path` made absolute without touching the file system; `.` components are gone.
+fn absolute(path: &Path) -> anyhow::Result<PathBuf> {
+    std::path::absolute(path).with_context(|| format!("cannot make {} absolute", path.display()))
 }

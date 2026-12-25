@@ -398,3 +398,24 @@ fn strikes_with_only_broken_episodes_leaves_an_empty_folder() {
     assert_eq!(listing.count(), 0);
     load(&out);
 }
+
+// AC: MP-07.4
+#[test]
+fn a_strikes_folder_that_is_a_file_or_below_one_is_refused_before_measuring() {
+    let (inputs, [flat, walk]) = inputs();
+    let outputs = Folder::new();
+    outputs.write("blocked", "a file");
+    let out = outputs.path().join("measure.json");
+    for folder in ["blocked", "blocked/sub"] {
+        let reports = outputs.path().join(folder);
+        let before = [snapshot(inputs.path()), snapshot(outputs.path())];
+        let args = run_args(&[&flat, &walk], inputs.path(), &out, &reports);
+        let output = motion(&args);
+        refused(
+            &output,
+            "is a file",
+            &[inputs.path(), outputs.path()],
+            &before,
+        );
+    }
+}

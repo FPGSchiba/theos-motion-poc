@@ -45,6 +45,9 @@ pub fn run(args: Args) -> anyhow::Result<()> {
     } = args;
     // The reports are checked when their names are known, before the first write.
     files::check_out(&out, strikes.as_deref())?;
+    if let Some(folder) = &strikes {
+        files::check_folder(folder)?;
+    }
     let provenance = motion_provenance::of_process().context("cannot read the provenance")?;
     let request = Request {
         scenes: &scenes,

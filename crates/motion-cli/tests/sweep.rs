@@ -348,3 +348,31 @@ fn a_results_file_that_cannot_be_written_leaves_nothing_behind() {
         tree(repo.root())
     );
 }
+
+#[test]
+fn a_recordings_or_strikes_folder_that_is_a_file_or_below_one_is_refused_before_the_run() {
+    let repo = repository();
+    repo.write("runs/blocked", "a file");
+    for option in ["--recordings", "--strikes"] {
+        for folder in ["runs/blocked", "runs/blocked/sub"] {
+            let mut args = BASE.to_vec();
+            args.extend([option, folder]);
+            refused(&repo, &args, "is a file");
+        }
+    }
+}
+
+#[test]
+fn an_out_written_differently_from_a_recording_is_refused_before_the_run() {
+    let repo = repository();
+    fs::create_dir_all(repo.root().join("runs/rec")).expect("a folder");
+    let args = [
+        "--plan",
+        "scenes/small.sweep.ron",
+        "--out",
+        "./runs/rec/flat.episode.msgpack",
+        "--recordings",
+        "runs/rec",
+    ];
+    refused(&repo, &args, "is also a file of this run");
+}
