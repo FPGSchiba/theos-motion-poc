@@ -11,6 +11,7 @@ pub use blend::BLEND_SECONDS;
 use blend::angular_velocity;
 pub use layer::LayerTimes;
 use layer::Layers;
+pub(crate) use layer::TOLERANCE;
 
 use crate::error::DriveError;
 use crate::stage::Stage;

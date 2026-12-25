@@ -1,14 +1,17 @@
 //! What a sweep refuses before it runs. Every clip and scene is synthetic.
 
+use motion_drive::DriveError;
 use motion_drive::sweep::{Plan, Sweep};
+use motion_formats::clip::Clip;
 use motion_formats::physics::PhysicsSettings;
 use motion_formats::scene::{Pose, Scene};
 use motion_sim::settings::standard;
 
+use crate::stages::cut;
 use crate::sweeps::{
     COMMIT, Files, PUNCH_FILE, punching, scene_file, scenes, shoved, small, walking,
 };
-use crate::synthetic::WALK_FILE;
+use crate::synthetic::{WALK_FILE, human, punch};
 
 fn chain(error: &(dyn std::error::Error + 'static)) -> String {
     std::iter::successors(Some(error), |e| e.source())
@@ -21,7 +24,12 @@ fn chain(error: &(dyn std::error::Error + 'static)) -> String {
 fn refusal(plan: Plan, change: impl Fn(&Files)) -> String {
     let files = Files::holding(&scenes());
     change(&files);
-    chain(&files.prepare(plan).expect_err("the sweep is refused"))
+    chain(
+        &files
+            .prepare(plan)
+            .map(drop)
+            .expect_err("the sweep is refused"),
+    )
 }
 
 fn assert_says(message: &str, words: &[&str]) {
@@ -150,7 +158,7 @@ fn a_plan_or_settings_that_cannot_run_are_refused() {
             settings,
             commit.to_owned(),
         );
-        chain(&sweep.expect_err("the sweep is refused"))
+        chain(&sweep.map(drop).expect_err("the sweep is refused"))
     };
     let other = PhysicsSettings {
         rapier_version: "0.0.1".to_owned(),
@@ -163,4 +171,51 @@ fn a_plan_or_settings_that_cannot_run_are_refused() {
         ..standard()
     };
     assert_says(&refused(weightless, COMMIT), &["weight"]);
+}
+
+/// Why the small sweep is refused with `clip` as its punch, at `rate` steps per second.
+fn refused_punch(clip: &Clip, rate: u32) -> DriveError {
+    let files = Files::holding(&scenes());
+    files.write_punch(clip);
+    let settings = PhysicsSettings {
+        steps_per_second: rate,
+        ..standard()
+    };
+    let commit = COMMIT.to_owned();
+    Sweep::prepare(small(), files.root(), &files.data(), settings, commit)
+        .map(drop)
+        .expect_err("the sweep is refused")
+}
+
+#[test]
+fn a_punch_without_a_step_between_its_blends_is_refused() {
+    // 0.5 s are just the two blends. They meet after 0.25 s, where no step ends at 50 steps/s.
+    let error = refused_punch(&cut(&punch(&human()), 31), 50);
+    assert!(matches!(error, DriveError::PunchShort { start: 60, .. }));
+    assert_says(&error.to_string(), &["`punch`", "step 60", "too short"]);
+}
+
+#[test]
+fn a_punch_clip_that_never_strikes_is_refused() {
+    let mut still = punch(&human());
+    let rotations = still.joints.iter_mut().map(|track| &mut track.rotations);
+    for list in rotations.chain([&mut still.root.rotations]) {
+        let first = list[0];
+        list.fill(first);
+    }
+    let error = refused_punch(&still, 60);
+    assert!(matches!(error, DriveError::ClipPeak { .. }), "{error}");
+    assert_says(&error.to_string(), &["`punch`", "`right_hand`"]);
+}
+
+#[test]
+fn a_punch_clip_that_falls_is_refused() {
+    // The pelvis drops to 0.3 m at 1.1 s, after the attempt, so the strike itself is still found.
+    let mut falling = punch(&human());
+    for position in &mut falling.root.positions[66..] {
+        position[1] = 0.3;
+    }
+    let error = refused_punch(&falling, 60);
+    assert!(matches!(error, DriveError::ClipFalls { .. }), "{error}");
+    assert_says(&error.to_string(), &["`punch`", "fall", "step 65"]);
 }

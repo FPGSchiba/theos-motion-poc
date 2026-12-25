@@ -20,8 +20,8 @@ use crate::stage::Stage;
 const SHORTEST: f64 = 2.0 * BLEND_SECONDS;
 
 /// How far past an end a time still counts, in s, as in the sampler: a sum of steps is not exactly
-/// the end of a clip, and `from` is an `f32` in the scene.
-const TOLERANCE: f64 = 1e-6;
+/// the end of a clip, and `from` is an `f32` in the scene. The attempts of a sweep use it too.
+pub(crate) const TOLERANCE: f64 = 1e-6;
 
 /// When a later clip plays, in episode time (s); it has its full weight from `full_from` to
 /// `full_to`.

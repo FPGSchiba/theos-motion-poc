@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use motion_drive::DriveError;
 use motion_drive::sweep::{Grid, Outcome, Plan, PunchPlan, Sweep};
-use motion_formats::clip;
+use motion_formats::clip::{self, Clip};
 use motion_formats::conditions::{ConditionValue, Conditions};
 use motion_formats::ground::Ground;
 use motion_formats::results::Measure;
@@ -70,6 +70,12 @@ impl Files {
             &scene_file(name),
             &scene::save(scene).expect("a valid scene"),
         );
+    }
+
+    /// Puts `clip` in the place of the synthetic punch.
+    pub fn write_punch(&self, clip: &Clip) {
+        let text = clip::save(clip).expect("a valid clip");
+        self.write(&format!("data/{PUNCH_FILE}"), &text);
     }
 
     pub fn prepare(&self, plan: Plan) -> Result<Sweep, DriveError> {

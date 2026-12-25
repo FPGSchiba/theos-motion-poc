@@ -9,8 +9,9 @@ use motion_formats::body::Body;
 use motion_formats::scene::{Scene, SceneClip};
 use motion_formats::strike::{self, Attempt};
 
+use crate::stages::cut;
 use crate::sweeps::{Files, of_scene, plan, punching, value, walking, without_help};
-use crate::synthetic::human;
+use crate::synthetic::{human, punch};
 
 /// A grid scene that costs next to nothing: these tests are about the punches.
 fn short() -> Scene {
@@ -66,6 +67,13 @@ fn a_run_ends_with_its_punch() {
     );
 }
 
+/// The punch scene with its punch played from `from` s on.
+fn punching_from(from: f32) -> Scene {
+    let mut scene = punching();
+    scene.clips.as_mut().expect("clips")[1].from = Some(from);
+    scene
+}
+
 #[test]
 fn the_attempt_lies_between_the_blends() {
     // Start 60 is 1.0 s, so the punch has its full weight from 1.25 s to 1.95 s. Step 74 ends at
@@ -74,14 +82,20 @@ fn the_attempt_lies_between_the_blends() {
     assert_eq!((attempts[0].first_step, attempts[0].last_step), (74, 116));
 
     // From 0.25 s on the clip plays for 0.95 s: full from 1.25 s to 1.7 s, which step 101 ends at.
-    let mut scene = punching();
-    let clips = scene.clips.as_mut().expect("clips");
-    clips[1].from = Some(0.25);
-    let outcome = run(scene, (60, 1), &[500.0]);
-    let attempts = outcome.reports[0].1.attempts.as_ref().expect("attempts");
-    assert_eq!((attempts[0].first_step, attempts[0].last_step), (74, 101));
-    let seconds = value(&of_scene(&outcome, "punch-starts"), "measured_time").expect("a time");
-    assert!((seconds - 117.0 / 60.0).abs() < 1e-9, "{seconds}");
+    // From 0.3 s on it is 0.9 s and 1.65 s; the `f32` nearest to 0.3 is a little more, which must
+    // not cost the last step.
+    for (from, last, steps) in [(0.25, 101, 117.0), (0.3, 98, 114.0)] {
+        let outcome = run(punching_from(from), (60, 1), &[500.0]);
+        let attempts = outcome.reports[0].1.attempts.as_ref().expect("attempts");
+        let got = (attempts[0].first_step, attempts[0].last_step);
+        assert_eq!(got, (74, last), "from {from}");
+        let values = of_scene(&outcome, "punch-starts");
+        let seconds = value(&values, "measured_time").expect("a time");
+        assert!(
+            (seconds - steps / 60.0).abs() < 1e-9,
+            "from {from}: {seconds}"
+        );
+    }
 }
 
 #[test]
@@ -135,13 +149,43 @@ fn hand(body: &Body, t: f64) -> DVec3 {
         .sum()
 }
 
+/// The speed of the hand from the pelvis at `t` s of the synthetic punch, in m/s.
+fn hand_speed(body: &Body, t: f64) -> f64 {
+    (hand(body, t + 1e-4) - hand(body, t - 1e-4)).length() / 2e-4
+}
+
+#[test]
+fn the_peak_of_the_clip_alone_is_never_in_a_blend() {
+    let body = human();
+    // The hand is fastest at 0.6 s of the clip. From 0.40625 s on that is in the first blend, and in
+    // the clip cut at 0.75 s it is in the last one.
+    let cases = [
+        (0.40625, punch(&body), 14..=31),
+        (0.0, cut(&punch(&body), 46), 14..=29),
+    ];
+    for (from, clip, attempt) in cases {
+        let files = Files::holding(&[short(), punching_from(from)]);
+        files.write_punch(&clip);
+        let sweep = files.prepare(plan(&["short"], &[], 60, 1, &[500.0]));
+        let outcome = sweep.expect("a sweep").run(None).expect("an outcome");
+        let given = &outcome.reports[0].1.attempts.as_ref().expect("attempts")[0];
+        assert_eq!(given.first_step - 60..=given.last_step - 60, attempt);
+        let speed = |step: u32| hand_speed(&body, f64::from(from) + f64::from(step + 1) / 60.0);
+        let expected = attempt.map(speed).fold(0.0, f64::max);
+        assert!(expected < 0.9 * hand_speed(&body, 0.6), "{expected}");
+        let values = of_scene(&outcome, "punch-starts");
+        let peak = value(&values, "clip_peak_limb_speed").expect("the clip's peak");
+        assert!(
+            (peak / expected - 1.0).abs() < 0.03,
+            "{peak}, not {expected}"
+        );
+    }
+}
+
 #[test]
 fn the_peak_of_the_clip_alone_is_the_speed_of_its_hand() {
     let body = human();
-    let speed = |step: u32| {
-        let t = f64::from(step + 1) / 60.0;
-        (hand(&body, t + 1e-4) - hand(&body, t - 1e-4)).length() / 2e-4
-    };
+    let speed = |step: u32| hand_speed(&body, f64::from(step + 1) / 60.0);
     let expected = (14..=56).map(speed).fold(0.0, f64::max);
     assert!((5.0..9.0).contains(&expected), "{expected} m/s");
     let values = of_scene(&HUNDRED, "punch-starts");

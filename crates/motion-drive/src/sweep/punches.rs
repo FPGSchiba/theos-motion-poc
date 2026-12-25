@@ -2,30 +2,29 @@
 //! with one attempt, and the peak of that clip alone.
 
 use motion_clips::{ClipError, part_states};
-use motion_formats::body::{Body, Role};
 use motion_formats::conditions::Conditions;
 use motion_formats::episode::{EndReason, Step};
 use motion_formats::scene::{self, Pose, Scene, SceneClip};
 use motion_formats::strike::{Attempt, Strikes};
-use motion_metrics::{DETECTION, Episode, Input, MetricsError, StrikeMode, Totals, report};
+use motion_metrics::{
+    DETECTION, Episode, Input, Measured, MetricsError, StrikeMode, Totals, is_striker, report,
+};
 use motion_sim::world::empty_step;
 
 use super::plan::PunchPlan;
+use super::setting::Setting;
 use super::values;
 use crate::driver::Driver;
 use crate::episode::{self, Setup};
 use crate::error::DriveError;
 use crate::stage::Stage;
-use crate::track::LayerTimes;
-
-/// How far a time may be past an end and still count as at it, in s: a sum of steps is not exact.
-const TOLERANCE: f64 = 1e-9;
+use crate::track::{LayerTimes, TOLERANCE};
 
 /// One run of the punch scene.
 #[derive(Debug, Clone)]
 pub(super) struct Punch {
     /// The punch scene with its last clip at the start of this run; it ends with that clip.
-    pub stage: Stage,
+    stage: Stage,
     /// Where the strike may be: between the blends of the clip.
     attempt: Attempt,
     /// `<punch scene>-<start>`, which the names of its files start with.
@@ -54,7 +53,8 @@ pub(super) fn of_plan(
     if stage.clips.len() < 2 {
         return Err(DriveError::PunchClips { scene: scene() });
     }
-    if !is_striker(&stage.body, &plan.part) {
+    let mut parts = stage.body.parts.iter();
+    if !parts.any(|part| part.name == plan.part && is_striker(part)) {
         return Err(DriveError::PunchPart {
             scene: scene(),
             part: plan.part.clone(),
@@ -64,15 +64,6 @@ pub(super) fn of_plan(
         .zip(0..plan.starts)
         .map(|(start, _)| Punch::starting_at(stage, &plan.part, start, setup))
         .collect()
-}
-
-fn is_striker(body: &Body, part: &str) -> bool {
-    body.parts.iter().any(|p| {
-        p.name == part
-            && p.roles
-                .as_ref()
-                .is_some_and(|roles| roles.contains(&Role::Striker))
-    })
 }
 
 impl Punch {
@@ -120,15 +111,15 @@ impl Punch {
         format!("{}.episode.msgpack", self.name)
     }
 
-    /// Runs `stage`, that of this punch at the setting to run it with, and judges its attempt.
+    /// Runs this punch with the helper at `setting` and judges its attempt.
     ///
     /// # Errors
     /// Those of [`episode::run`] and of the metrics. A broken episode is no error: it counts in the
     /// totals and has no report.
-    pub fn judge(&self, stage: &Stage, setup: &Setup<'_>) -> Result<Judged, DriveError> {
-        let played = episode::run(stage, setup, None)?;
+    pub fn judge(&self, setting: &Setting, setup: &Setup<'_>) -> Result<Judged, DriveError> {
+        let played = episode::run(&setting.applied_to(&self.stage), setup, None)?;
         let attempts = std::slice::from_ref(&self.attempt);
-        let unmeasurable = |source| values::unmeasurable(&stage.scene, source);
+        let unmeasurable = |source| values::unmeasurable(&self.stage.scene, source);
         let totals = Totals::of(&Input {
             episode: &played.episode,
             strikes: StrikeMode::Attempts(attempts),
@@ -153,7 +144,8 @@ impl Punch {
 /// the clip starts at does not matter.
 ///
 /// # Errors
-/// [`DriveError::ClipPeak`] for a clip without a strike, and those of the metrics.
+/// [`DriveError::ClipFalls`] for a clip that the metrics would cut at a fall,
+/// [`DriveError::ClipPeak`] for one without a strike, and those of the metrics.
 pub(super) fn clip_peak(stage: &Stage, part: &str, setup: &Setup<'_>) -> Result<f64, DriveError> {
     let times = last_layer(&Driver::new(stage, setup.settings)?, &stage.scene)?;
     let alone = last_clip_alone(stage);
@@ -168,6 +160,12 @@ pub(super) fn clip_peak(stage: &Stage, part: &str, setup: &Setup<'_>) -> Result<
     let steps = steps_until(&driver, times.end - times.start);
     let episode = as_animated(&alone, &driver, steps, setup)?;
     let unmeasurable = |source| values::unmeasurable(&stage.scene, source);
+    if let Some(step) = Measured::of(&episode).map_err(unmeasurable)?.fall() {
+        return Err(DriveError::ClipFalls {
+            scene: stage.scene.name.clone(),
+            step,
+        });
+    }
     let totals = Totals::of(&Input {
         episode: &episode,
         strikes: StrikeMode::Attempts(&[attempt]),

@@ -186,14 +186,14 @@ impl Sweep {
             .collect();
         let totals = jobs
             .into_par_iter()
-            .map(|(setting, stage)| self.search(&at_setting(stage, setting), None, None))
+            .map(|(setting, stage)| self.search(&setting.applied_to(stage), None, None))
             .collect::<Result<Vec<_>, _>>()?;
         self.settings
             .iter()
             .zip(totals.chunks(self.grid.len()))
             .map(|(setting, scenes)| {
                 values::of_totals(&sum(scenes.iter().cloned()), setting, None)
-                    .map_err(|source| values::unmeasurable(&self.punch.scene, source))
+                    .map_err(|source| values::unmeasurable(&self.grid[0].scene, source))
             })
             .collect()
     }
@@ -203,7 +203,7 @@ impl Sweep {
         let judged = self
             .punches
             .par_iter()
-            .map(|punch| punch.judge(&at_setting(&punch.stage, setting), &self.setup(None)))
+            .map(|punch| punch.judge(setting, &self.setup(None)))
             .collect::<Result<Vec<_>, _>>()?;
         let (totals, reports): (Vec<_>, Vec<_>) = judged
             .into_iter()
@@ -239,7 +239,7 @@ impl Sweep {
                 });
                 let record = open.as_ref().map(|open| open as OpenRecorder<'_>);
                 let totals =
-                    self.search(&at_setting(stage, setting), Some(point.clone()), record)?;
+                    self.search(&setting.applied_to(stage), Some(point.clone()), record)?;
                 values::of_totals(&totals, setting, Some(&stage.scene.name))
                     .map_err(|source| values::unmeasurable(&stage.scene, source))
             })
@@ -290,13 +290,6 @@ fn check_stage(stage: &Stage, settings: &PhysicsSettings) -> Result<(), DriveErr
     }
     check_strikers(&stage.body).map_err(|source| values::unmeasurable(&stage.scene, source))?;
     episode::set_up(stage, settings).map(drop)
-}
-
-/// `stage` with its helper at `setting`.
-fn at_setting(stage: &Stage, setting: &Setting) -> Stage {
-    let mut changed = stage.clone();
-    changed.scene.helper = stage.scene.helper.map(|helper| setting.helper(&helper));
-    changed
 }
 
 fn recording_name(stage: &Stage) -> String {

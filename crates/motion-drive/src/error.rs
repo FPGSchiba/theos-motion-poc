@@ -276,6 +276,17 @@ pub enum DriveError {
         /// The part of the plan.
         part: String,
     },
+    /// The punch clip alone counts as a fall, so its peak would come from a part of it only.
+    #[error(
+        "the last clip of the punch scene `{scene}` alone counts as a fall in step {step}, so it \
+         cannot be compared with"
+    )]
+    ClipFalls {
+        /// The scene's name.
+        scene: String,
+        /// The step of the fall, counted from the start of the clip.
+        step: u32,
+    },
     /// The metrics of an episode cannot be computed.
     #[error("the episodes of the scene `{scene}` cannot be measured")]
     Metrics {

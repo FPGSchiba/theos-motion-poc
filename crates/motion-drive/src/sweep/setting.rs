@@ -5,6 +5,8 @@ use std::collections::BTreeMap;
 use motion_formats::conditions::ConditionValue;
 use motion_formats::scene::HelperSettings;
 
+use crate::stage::Stage;
+
 /// The six numbers of the helper that a sweep changes; the other springs come from the scene.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Setting {
@@ -38,6 +40,13 @@ impl Setting {
             max_upright_torque: narrow(self.max_upright_torque),
             ..*scene
         }
+    }
+
+    /// `stage` with the helper of its scene at this setting; one without a helper stays as it is.
+    pub(super) fn applied_to(&self, stage: &Stage) -> Stage {
+        let mut changed = stage.clone();
+        changed.scene.helper = stage.scene.helper.map(|helper| self.helper(&helper));
+        changed
     }
 
     /// The five settings of a point of the sweep, as conditions of its values. The damping is not

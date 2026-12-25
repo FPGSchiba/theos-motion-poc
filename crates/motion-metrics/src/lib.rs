@@ -30,5 +30,5 @@ pub use error::MetricsError;
 pub use fall::FallRule;
 pub use joint_error::{PartPose, Reference};
 pub use measured::Measured;
-pub use strikes::{DETECTION, check_strikers, report};
+pub use strikes::{DETECTION, check_strikers, is_striker, report};
 pub use totals::{Input, StrikeMode, Totals};
