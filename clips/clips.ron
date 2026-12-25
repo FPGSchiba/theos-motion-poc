@@ -1,0 +1,39 @@
+// The clips that `motion fetch-clips` makes (section 5.5 of the P03 spec). No motion is in here.
+// Every entry needs a licence that G8 of the umbrella spec allows; `sha256` is that of the download.
+// Frames count from 0 and both ends are included. The heading of a clip that plays once is the
+// direction in the file, in degrees about Y (0 is +Z, 90 is +X), that becomes +Z.
+(
+    version: 1,
+    body: "bodies/human.body.ron",
+    clips: [
+        (
+            name: "walk",
+            title: "Open Motion Project, Male 2, B3 Walk",
+            author: "ACCAD, The Ohio State University",
+            url: "https://accad.osu.edu/sites/accad.osu.edu/files/Male2_bvh.zip",
+            licence: "CC-BY-3.0",
+            sha256: "f30dc56f8557d4b9f1bd6b8b0c4218c076471de0a9c1a20f3bc4a8b776cc14b1",
+            member: "Male2_B3_Walk.bvh",
+            unit: 0.01,
+            map: "clips/accad-male2.map.ron",
+            // One cycle of two steps at 120 frames/s.
+            first: 46,
+            last: 169,
+            play: Cycle,
+        ),
+        (
+            name: "cross_right",
+            title: "Open Motion Project, Male 2, E4 Cross Right",
+            author: "ACCAD, The Ohio State University",
+            url: "https://accad.osu.edu/sites/accad.osu.edu/files/Male2_bvh.zip",
+            licence: "CC-BY-3.0",
+            sha256: "f30dc56f8557d4b9f1bd6b8b0c4218c076471de0a9c1a20f3bc4a8b776cc14b1",
+            member: "Male2_E4_CrossRight.bvh",
+            unit: 0.01,
+            map: "clips/accad-male2.map.ron",
+            // Where the right fist goes at its peak speed; measured by the test
+            // `the_heading_of_the_punch` in `crates/motion-import/tests/real.rs`.
+            play: Once(heading: 9.10),
+        ),
+    ],
+)

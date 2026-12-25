@@ -1,0 +1,33 @@
+# The toy task of the trainer's tests, with the settings of the smoke test (spec §8).
+name = "pendulum"
+seed = 0
+device = "cpu"
+torch_threads = 1
+
+[env]
+factory = "trainer_toy:make"
+num_envs = 16
+
+[env.args]
+
+[train]
+iterations = 100
+steps_per_env = 128
+checkpoint_every = 20
+reward_scale = 0.1
+
+[ppo]
+gamma = 0.9
+lam = 0.95
+clip = 0.2
+epochs = 10
+minibatches = 8
+learning_rate = 1e-3
+desired_kl = 0.01
+entropy_coef = 0.0
+value_coef = 1.0
+max_grad_norm = 1.0
+
+[network]
+hidden = [64, 64]
+activation = "elu"
