@@ -60,6 +60,14 @@ pub enum DriveError {
         /// The broken rules.
         source: FormatError,
     },
+    /// A shove names a part the body does not have.
+    #[error("the scene `{scene}` shoves the part `{part}`, which its body does not have")]
+    ShovedPart {
+        /// The scene's name.
+        scene: String,
+        /// The part.
+        part: String,
+    },
     /// A clip file is not there.
     #[error(
         "the clip file {} is not there; run `motion fetch-clips` to fetch the clips",

@@ -4,9 +4,11 @@
 
 #![cfg(test)]
 
+mod helper;
 mod layer_bodies;
 mod layer_times;
 mod layers;
+mod shoves;
 mod stage;
 mod stages;
 mod synthetic;

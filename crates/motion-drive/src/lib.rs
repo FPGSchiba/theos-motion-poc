@@ -7,10 +7,13 @@
 
 pub mod clips;
 mod error;
+pub mod helper;
+mod shoves;
 mod stage;
 mod track;
 
 pub use clips::LoadedClip;
 pub use error::DriveError;
+pub use shoves::Shoves;
 pub use stage::Stage;
 pub use track::{BLEND_SECONDS, LayerTimes, Track};

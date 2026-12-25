@@ -11,6 +11,7 @@ license.workspace = true
 glam = { workspace = true, features = ["f64"] }
 motion-clips.workspace = true
 motion-formats.workspace = true
+motion-sim.workspace = true
 sha2.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
