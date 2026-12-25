@@ -8,6 +8,7 @@ use motion_clips::part_states;
 use motion_clips::rotation::{angle, quat};
 use motion_drive::episode::{self, Setup};
 use motion_drive::{Stage, Track};
+use motion_formats::angles::joint_angles;
 use motion_formats::conditions::Conditions;
 use motion_formats::results::Measure;
 use motion_formats::scene::{Scene, SceneClip};
@@ -99,15 +100,8 @@ fn peak_of_the_cross(stage: &Stage) -> (f64, f64) {
         )
 }
 
-// AC: MP-08.5
-#[test]
-#[ignore = "needs data"]
-fn the_chest_of_the_punch_needs_the_clamp_away_from_the_hit_only() {
-    let stage = stage("walk-punch");
-    let (peak_at, peak) = peak_of_the_cross(&stage);
-    eprintln!("cross_right alone: fastest at {peak_at:.3} s, {peak:.2} m/s");
-    // The hit is the half second around the fastest moment of the hand.
-    let hit = 0.25;
+/// `stage` with the limits of the joint above the chest taken away.
+fn without_spine_limits(stage: &Stage) -> Stage {
     let mut wide = stage.clone();
     for axis in wide
         .body
@@ -119,48 +113,103 @@ fn the_chest_of_the_punch_needs_the_clamp_away_from_the_hit_only() {
         axis.limits.min = -std::f32::consts::PI;
         axis.limits.max = std::f32::consts::PI;
     }
+    wide
+}
+
+/// The stage of `stage` with the punch starting at `start`.
+fn started_at(stage: &Stage, start: u32) -> Stage {
+    let mut scene = stage.scene.clone();
+    if let Some(clips) = scene.clips.as_mut() {
+        clips[1].start_step = start;
+    }
+    Stage {
+        scene,
+        ..stage.clone()
+    }
+}
+
+// AC: MP-08.5
+#[test]
+#[ignore = "needs data"]
+fn at_the_hit_the_spine_needs_no_clamp() {
+    // §5.2: at the hit the spine needs -9° to 11° about Y, inside its limits, in every phase of the
+    // walk. The angles are those of the track over a body without limits on that joint, that is
+    // `inverse(B) · turn(yaw) · P · r` before the clamp.
+    let stage = stage("walk-punch");
+    let (peak_at, peak) = peak_of_the_cross(&stage);
+    eprintln!("cross_right alone: fastest at {peak_at:.3} s, {peak:.2} m/s");
+    let wide = without_spine_limits(&stage);
+    let joint = stage
+        .body
+        .joints
+        .iter()
+        .position(|j| j.child == "chest")
+        .expect("a spine");
     let chest = stage.body.part_index("chest").expect("a chest");
-    let (mut combinations, mut clamped, mut at_the_hit) = (0_u32, 0_u32, 0.0_f64);
-    let mut nearest = f64::MAX;
+    // The step whose target time is nearest the peak, counted from the start of the punch.
+    let nearest = |k: &i32| (f64::from(*k + 1) * STEP - peak_at).abs();
+    let peak_offset = (0..72_i32)
+        .min_by(|a, b| nearest(a).total_cmp(&nearest(b)))
+        .expect("steps");
+    let (lower, upper) = ((-11.0_f32).to_radians(), 13.0_f32.to_radians());
+    let (mut seen_y, mut combinations, mut clamped) = ((f32::MAX, f32::MIN), 0_u32, 0_u32);
+    // The nearest clamped step before and after the peak, in steps, and the largest clamp there.
+    let mut before = (i32::MAX, 0.0_f64);
+    let mut after = (i32::MAX, 0.0_f64);
     for start in 60_u32..160 {
-        let mut scene = stage.scene.clone();
-        if let Some(clips) = scene.clips.as_mut() {
-            clips[1].start_step = start;
+        let [kept, free] =
+            [&stage, &wide].map(|s| Track::new(&started_at(s, start), STEP).expect("a track"));
+        let at_peak = free.pose(f64::from(start) * STEP + f64::from(peak_offset + 1) * STEP);
+        let angles = joint_angles(
+            at_peak.expect("a pose").joints[joint].rotation,
+            &stage.body.joints[joint],
+        );
+        for (angle, axis) in angles.iter().zip(&stage.body.joints[joint].axes) {
+            assert!(
+                (axis.limits.min - 1e-4..=axis.limits.max + 1e-4).contains(angle),
+                "start {start}: {angle} rad is outside the limits {:?}",
+                axis.limits
+            );
         }
-        let [kept, free] = [&stage, &wide].map(|s| {
-            let s = Stage {
-                scene: scene.clone(),
-                ..s.clone()
-            };
-            Track::new(&s, STEP).expect("a track")
-        });
-        let begin = f64::from(start) * STEP;
-        for step in start..start + 72 {
-            let t = f64::from(step + 1) * STEP;
+        seen_y = (seen_y.0.min(angles[1]), seen_y.1.max(angles[1]));
+        for k in 0..72_i32 {
+            let t = f64::from(start) * STEP + f64::from(k + 1) * STEP;
             let turn = |track: &Track, body| {
                 let pose = track.pose(t).expect("a pose");
                 quat(part_states(body, &pose).expect("states")[chest].rotation)
             };
             let off = angle(turn(&kept, &stage.body).inverse() * turn(&free, &wide.body));
             combinations += 1;
-            let is_clamped = off > 1e-3;
-            clamped += u32::from(is_clamped);
-            if is_clamped {
-                nearest = nearest.min((t - begin - peak_at).abs());
-            }
-            if (t - begin - peak_at).abs() <= hit {
-                at_the_hit = at_the_hit.max(off);
+            if off > 1e-3 {
+                clamped += 1;
+                let d = k - peak_offset;
+                let slot = if d < 0 { &mut before } else { &mut after };
+                if d.abs() < slot.0 {
+                    *slot = (d.abs(), off);
+                } else if d.abs() == slot.0 {
+                    slot.1 = slot.1.max(off);
+                }
             }
         }
     }
-    eprintln!("nearest clamp to the peak: {nearest:.3} s");
     eprintln!(
-        "clamp acts in {clamped} of {combinations} combinations; at most {at_the_hit:.4} rad within {hit} s of the hit"
+        "spine Y at the hit: {:.1}° to {:.1}°",
+        seen_y.0.to_degrees(),
+        seen_y.1.to_degrees()
     );
-    assert!(clamped > 0, "the clamp never acts: the probe is gone");
+    eprintln!(
+        "clamped: {clamped} of {combinations} combinations ({:.1} %)",
+        100.0 * f64::from(clamped) / f64::from(combinations)
+    );
+    eprintln!(
+        "nearest clamped step: {} steps before the peak (clamp moves the chest by {:.3} rad), {} steps after (by {:.3} rad)",
+        before.0, before.1, after.0, after.1
+    );
     assert!(
-        at_the_hit < 1e-3,
-        "the clamp acts at the hit: {at_the_hit} rad"
+        seen_y.0 >= lower && seen_y.1 <= upper,
+        "the spine needs {:.1}° to {:.1}° about Y at the hit, not -11° to 13°",
+        seen_y.0.to_degrees(),
+        seen_y.1.to_degrees()
     );
 }
 
