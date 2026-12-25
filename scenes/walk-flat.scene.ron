@@ -1,0 +1,32 @@
+// The walk on flat ground for 30 s.
+// These ten scenes are the fixed scenes of R1, R3 and MP-11.1. They and the grid of the sweep
+// do not change after the first full run (P08 spec, 5.8).
+(
+    format: "scene",
+    version: 2,
+    name: "walk-flat",
+    body: "bodies/human.body.ron",
+    ground: Flat(friction: 0.8),
+    start: (
+        position: (0.0, -25.0),
+        yaw: 0.0,
+        pose: Clip,
+    ),
+    clips: [
+        (file: "clips/walk.clip.json", start_step: 0),
+    ],
+    helper: (
+        hip_height: 0.95,
+        stiffness: 10000.0,
+        damping: 1000.0,
+        side_stiffness: 2000.0,
+        side_damping: 200.0,
+        upright_stiffness: 1000.0,
+        upright_damping: 20.0,
+        max_up_force: 500.0,
+        max_side_force: 400.0,
+        max_upright_torque: 400.0,
+    ),
+    seed: 0,
+    steps: 1800,
+)

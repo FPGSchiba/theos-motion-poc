@@ -53,6 +53,17 @@ let again = episode::reference(played.episode.header(), data)?; // from the clip
 - A punch run lasts from step 0 to the end of its last clip, whatever `steps` the scene has. Its
   attempt lies between the two blends.
 
+## The sweep
+
+`motion sweep --plan scenes/r1.sweep.ron --out <results file>` runs the grid of helper settings, the
+100 punches and the fixed scenes of [`scenes/`](../../scenes/README.md) (spec §5.6). Run it from the
+root of the repository.
+
+**Safe damping of the helper.** The upright torque chatters when `upright_damping` is too high for the
+body: with the human body and `upright_stiffness` 1000 N·m/rad, 10 to 50 N·m·s/rad was calm, and at 100
+the torque flipped by 645 N·m from step to step (spec §5.3, §3.1). A scene is not refused for it; all
+fixed scenes use 20.
+
 ## What P10 may replace
 
 P10 takes `Track` for its reward and adds the policy to the targets; `Stage` stays the way a scene is
