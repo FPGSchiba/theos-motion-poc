@@ -209,7 +209,7 @@ pub fn walk_scene() -> Scene {
          start: (position: (0.0, 0.0), yaw: 0.0, pose: Clip), \
          clips: [(file: \"{WALK_FILE}\", start_step: 0)], \
          helper: (hip_height: 0.95, stiffness: 10000.0, damping: 1000.0, \
-         side_stiffness: 5000.0, side_damping: 500.0, upright_stiffness: 1000.0, \
+         side_stiffness: 2000.0, side_damping: 200.0, upright_stiffness: 1000.0, \
          upright_damping: 20.0, max_up_force: 500.0, max_side_force: 400.0, \
          max_upright_torque: 400.0), seed: 1, steps: 600)"
     );
