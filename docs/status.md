@@ -9,7 +9,7 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
 | P00 | Foundation and gate | 0 | done | #2 | #3 |
 | P01 | Contracts | 0 | done | #6 | #7 |
 | P02 | Doll and world | 1 | done | #14 | #29 |
-| P03 | Clip pipeline | 1 | pr-open | #11 | #22 |
+| P03 | Clip pipeline | 1 | done | #11 | #22 |
 | P04 | Recorder and viewer | 1 | spec-pr | #12 | |
 | P05 | Training bridge | 1 | pr-open | #15 | #21 |
 | P06 | PPO trainer | 1 | done | #16 | #25 |
@@ -25,7 +25,6 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
 | Phase | Worktree | Branch | Owns | Uses |
 |---|---|---|---|---|
 | P05 (build) | `.worktrees/P05-training-bridge` | `phase/P05-training-bridge` | `crates/motion-env/**`, `crates/motion-bridge/**`, `crates/motion-bridge-standin/**`, `tests/bridge/**`; shared with P06: root `pyproject.toml`, `uv.lock` | `motion_formats::layout`, `::physics`, `::results`; `crates/motion-provenance` (P04) |
-| P03 (build) | `.worktrees/P03-clip-pipeline` | `phase/P03-clip-pipeline` | `crates/motion-clips/**`, `crates/motion-import/**`, `crates/motion-cli/src/commands/fetch_clips.rs`, `clips/**`, `data/LICENSES.md` | contracts `clip`, `body`, `scene`; `bodies/human.body.ron` (P02); the skeleton of `crates/motion-cli` (P04) |
 | P04 (refinement) | `.worktrees/P04-recorder-viewer-spec` | `spec/P04-recorder-viewer` | `docs/specs/phases/P04-recorder-and-viewer.md`, decision 0009, the advisory exceptions in `deny.toml` (own PR); planned for the build: `crates/motion-record/**`, `crates/motion-viewer/**`, `crates/motion-cli/src/commands/replay.rs` | contracts `episode`, `body`, `scene`; `part_poses` (P03); the skeleton of `crates/motion-cli` |
 
 ## Result questions
