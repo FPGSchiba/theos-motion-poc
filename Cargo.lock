@@ -2601,6 +2601,9 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "clap",
+ "glam 0.33.12",
+ "motion-clips",
+ "motion-drive",
  "motion-formats",
  "motion-import",
  "motion-metrics",

@@ -6,12 +6,11 @@ use anyhow::Context;
 use clap::Args as ClapArgs;
 use motion_formats::body;
 use motion_formats::envelope::{FormatName, FormatVersion};
-use motion_formats::physics::PhysicsSettings;
 use motion_formats::results::{self, Physics, Results};
 use motion_sim::bench::{GROUND_SEED, Plan, measures, run as time};
-use motion_sim::settings::standard;
 
 use super::files::{self, NewFile};
+use super::pgs::PgsIterations;
 
 /// The body file, relative to the root of the repository like every path of the contracts.
 const BODY_FILE: &str = "bodies/human.body.ron";
@@ -28,9 +27,8 @@ pub struct Args {
     /// The steps timed for each number of dolls.
     #[arg(long, default_value_t = 600)]
     steps: u32,
-    /// Rapier's `num_internal_pgs_iterations`, at least 1; the standard settings without it.
-    #[arg(long, value_parser = clap::value_parser!(u32).range(1..))]
-    internal_pgs_iterations: Option<u32>,
+    #[command(flatten)]
+    pgs: PgsIterations,
 }
 
 /// Measures and writes the results file.
@@ -43,7 +41,7 @@ pub fn run(args: Args) -> anyhow::Result<()> {
         out,
         dolls,
         steps,
-        internal_pgs_iterations,
+        pgs,
     } = args;
     let plan = Plan::new(&dolls, steps).context("the bench plan makes no sense")?;
     files::check_out(&out, None)?;
@@ -52,11 +50,7 @@ pub fn run(args: Args) -> anyhow::Result<()> {
     let text = std::fs::read_to_string(BODY_FILE)
         .with_context(|| format!("cannot read {BODY_FILE}; run from the root of the checkout"))?;
     let body = body::load(&text).with_context(|| format!("{BODY_FILE} is not a valid body"))?;
-    let settings = PhysicsSettings {
-        internal_pgs_iterations: internal_pgs_iterations
-            .unwrap_or(standard().internal_pgs_iterations),
-        ..standard()
-    };
+    let settings = pgs.settings();
     let times = time(&body, &plan, &settings).context("the bench failed")?;
     let results = Results {
         format: FormatName::default(),
