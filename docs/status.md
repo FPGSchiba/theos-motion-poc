@@ -10,7 +10,7 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
 | P01 | Contracts | 0 | done | #6 | #7 |
 | P02 | Doll and world | 1 | done | #14 | #29 |
 | P03 | Clip pipeline | 1 | done | #11 | #22 |
-| P04 | Recorder and viewer | 1 | spec-pr | #12 | |
+| P04 | Recorder and viewer | 1 | pr-open | #12 | #31 |
 | P05 | Training bridge | 1 | done | #15 | #21 |
 | P06 | PPO trainer | 1 | done | #16 | #25 |
 | P07 | Metrics | 1 | done | #10 | #24 |
@@ -24,7 +24,7 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
 
 | Phase | Worktree | Branch | Owns | Uses |
 |---|---|---|---|---|
-| P04 (refinement) | `.worktrees/P04-recorder-viewer-spec` | `spec/P04-recorder-viewer` | `docs/specs/phases/P04-recorder-and-viewer.md`, decision 0009, the advisory exceptions in `deny.toml` (own PR); planned for the build: `crates/motion-record/**`, `crates/motion-viewer/**`, `crates/motion-cli/src/commands/replay.rs` | contracts `episode`, `body`, `scene`; `part_poses` (P03); the skeleton of `crates/motion-cli` |
+| P04 (build) | `.worktrees/P04-recorder-viewer` | `phase/P04-recorder-viewer` | `crates/motion-record/**`, `crates/motion-viewer/**`, `crates/motion-cli/src/commands/replay.rs` | contracts `episode`, `body`, `scene`; `part_poses` (P03) |
 
 ## Result questions
 
@@ -92,3 +92,6 @@ pass  github
   `cargo run --release -p motion-cli -- fetch-clips`, then `cargo xtask gate`. The first run downloads
   7 MB and must leave `data/LICENSES.md` unchanged; every machine needs it once before P08 or P10
   plays the clips.
+- P04: the gate and the viewer have not run on a Windows machine. To check both: `cargo xtask gate`,
+  and `cargo run -p motion-cli -- replay docs/contracts/examples/fall.episode.msgpack`, which opens a
+  window (it needs `uv`) and ends when the window is closed.

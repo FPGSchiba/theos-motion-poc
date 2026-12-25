@@ -64,12 +64,18 @@ motion-formats = { path = "crates/motion-formats" }
 motion-metrics = { path = "crates/motion-metrics" }
 motion-policy = { path = "crates/motion-policy" }
 motion-provenance = { path = "crates/motion-provenance" }
+motion-record = { path = "crates/motion-record" }
 motion-sim = { path = "crates/motion-sim" }
+motion-viewer = { path = "crates/motion-viewer" }
 numpy = "0.30.0"
 pyo3 = { version = "0.30.1", features = ["abi3-py314"] }
 pyo3-build-config = "0.30.1"
 rapier3d = "=0.36.1"
 rayon = "1.12"
+# The decoder of `.rrd` files, for tests. Always the version of rerun.
+re_log_encoding = { version = "=0.47.0", default-features = false, features = ["decoder"] }
+# The viewer of P04. Its API changes with every release, so it moves by hand.
+rerun = { version = "=0.47.0", default-features = false, features = ["sdk"] }
 rmp-serde = "1.3.1"
 ron = "0.12.3"
 # The parser of ruff. Its crates promise no stable API, so all move together, by hand.

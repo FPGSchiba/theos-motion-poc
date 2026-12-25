@@ -43,3 +43,13 @@ file is written), a missing folder for `--out`, `--out` named like a report and 
 measurement end the command with exit code 1 and leave no new file. Notes (skipped episodes,
 strikes that cannot be searched) go to stderr. Run it in a git checkout: the commit comes from the
 current folder.
+
+## `motion replay`
+
+```text
+motion replay <EPISODE> [SECOND] [--save <FILE.rrd>]
+```
+
+Shows one or two recorded episodes next to each other in the rerun viewer (it needs
+[uv](https://docs.astral.sh/uv/)), or, with `--save`, writes the recording to an `.rrd` file and
+opens no viewer. An episode that is cut off is shown as far as it goes, with a warning.

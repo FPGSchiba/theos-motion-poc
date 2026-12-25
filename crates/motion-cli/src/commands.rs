@@ -8,6 +8,7 @@ mod bench;
 mod fetch_clips;
 mod files;
 mod measure;
+mod replay;
 
 use clap::Subcommand;
 
@@ -23,6 +24,8 @@ pub enum Command {
     FetchClips(fetch_clips::Args),
     /// Measure recorded episodes and write a results file.
     Measure(measure::Args),
+    /// Show recorded episodes in the viewer, or save them as a recording.
+    Replay(replay::Args),
 }
 
 impl Command {
@@ -35,6 +38,7 @@ impl Command {
             Self::Bench(args) => bench::run(args),
             Self::FetchClips(args) => fetch_clips::run(args),
             Self::Measure(args) => measure::run(args),
+            Self::Replay(args) => replay::run(args),
         }
     }
 }
