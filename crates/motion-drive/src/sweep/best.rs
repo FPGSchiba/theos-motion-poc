@@ -1,10 +1,5 @@
 //! The best setting of a grid (§5.6): the one that stays up and keeps pace with the least help.
 
-#![expect(
-    dead_code,
-    reason = "the sweep run of the next task is the first caller; it removes this attribute"
-)]
-
 use motion_formats::results::Measure;
 
 /// The pelvis may drift this far from the clip's, in cm, over the scenes of a setting.
@@ -19,8 +14,10 @@ pub(crate) struct Best {
     pub usable: usize,
 }
 
-fn value(point: &[Measure], name: &str) -> Option<f64> {
-    point.iter().find(|m| m.name == name).map(|m| m.value)
+/// The value called `name`; one that is NaN counts as absent, since nothing compares with it.
+pub(super) fn value(point: &[Measure], name: &str) -> Option<f64> {
+    let found = point.iter().find(|m| m.name == name);
+    found.map(|m| m.value).filter(|value| !value.is_nan())
 }
 
 /// The `helper_share` of a point that stays up (no fall, no broken episode) and keeps pace
@@ -176,5 +173,21 @@ mod tests {
     #[test]
     fn no_points_give_none() {
         assert_eq!(best(&[]), None);
+    }
+
+    #[test]
+    fn a_value_that_is_nan_counts_as_absent() {
+        // First in the list, a NaN would never be beaten.
+        let points = [good(f64::NAN), good(20.0), good(12.0)];
+        assert_eq!(
+            best(&points),
+            Some(Best {
+                index: 2,
+                usable: 2
+            })
+        );
+        let fallen = |time| point(1.0, 0.0, Some(10.0), 1.0, time);
+        let points = [fallen(f64::NAN), fallen(20.0), fallen(90.0)];
+        assert_eq!(best(&points).map(|b| b.index), Some(2));
     }
 }

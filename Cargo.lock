@@ -2633,6 +2633,7 @@ dependencies = [
  "motion-metrics",
  "motion-record",
  "motion-sim",
+ "rayon",
  "ron",
  "serde",
  "serde_path_to_error",

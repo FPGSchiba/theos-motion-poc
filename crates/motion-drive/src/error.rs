@@ -4,6 +4,7 @@ use std::path::PathBuf;
 
 use motion_clips::ClipError;
 use motion_formats::FormatError;
+use motion_metrics::MetricsError;
 use motion_record::RecordError;
 use motion_sim::SimError;
 
@@ -183,5 +184,104 @@ pub enum DriveError {
     Plan {
         /// Every broken rule, each with the key it is about.
         problems: Vec<String>,
+    },
+    /// The name of a scene of a sweep cannot be the name of a file.
+    #[error(
+        "the name `{scene}` of the scene in {file} cannot be a file name, which a sweep makes of \
+         it: {reason}"
+    )]
+    SceneName {
+        /// The scene's name.
+        scene: String,
+        /// The scene file, as the plan names it.
+        file: String,
+        /// What is wrong with the name.
+        reason: &'static str,
+    },
+    /// Two scenes of a sweep have one name, apart from upper and lower case.
+    #[error(
+        "the scene `{scene}` in {file} has the name of the one in {first}: every scene of a sweep \
+         needs a name of its own"
+    )]
+    SceneTwice {
+        /// The later scene's name.
+        scene: String,
+        /// Its file, as the plan names it.
+        file: String,
+        /// The file of the scene that came first.
+        first: String,
+    },
+    /// A scene of a sweep has the name that the values of the punches use.
+    #[error("the scene `{scene}` in {file} has the name of the values of the punches: rename it")]
+    SceneOfPunches {
+        /// The scene's name.
+        scene: String,
+        /// Its file, as the plan names it.
+        file: String,
+    },
+    /// A scene of a sweep has no helper whose settings could be changed.
+    #[error("the scene `{scene}` has no `helper`, and a sweep changes its settings")]
+    NoHelper {
+        /// The scene's name.
+        scene: String,
+    },
+    /// The punch scene has no clip over its base.
+    #[error(
+        "the punch scene `{scene}` needs at least two clips: the base and the punch, its last clip"
+    )]
+    PunchClips {
+        /// The scene's name.
+        scene: String,
+    },
+    /// The part that should strike is no striker of the body.
+    #[error("the body of the punch scene `{scene}` has no striker `{part}`")]
+    PunchPart {
+        /// The scene's name.
+        scene: String,
+        /// The part of the plan.
+        part: String,
+    },
+    /// The punch scene is not valid when its last clip starts at another step.
+    #[error(
+        "the punch scene `{scene}` is not valid when its last clip starts at step {start} and the \
+         run ends with that clip"
+    )]
+    PunchStart {
+        /// The scene's name.
+        scene: String,
+        /// The step the last clip starts at.
+        start: u32,
+        /// The broken rules.
+        source: FormatError,
+    },
+    /// No step ends between the two blends of the punch.
+    #[error(
+        "the punch of the scene `{scene}` that starts at step {start} is too short: no step ends \
+         between its blends"
+    )]
+    PunchShort {
+        /// The scene's name.
+        scene: String,
+        /// The step the last clip starts at.
+        start: u32,
+    },
+    /// The punch clip alone, without physics, has no strike to compare the doll with.
+    #[error(
+        "the last clip of the punch scene `{scene}` has no strike of `{part}`: the part never moves \
+         away from its shoulder between the blends"
+    )]
+    ClipPeak {
+        /// The scene's name.
+        scene: String,
+        /// The part of the plan.
+        part: String,
+    },
+    /// The metrics of an episode cannot be computed.
+    #[error("the episodes of the scene `{scene}` cannot be measured")]
+    Metrics {
+        /// The scene's name.
+        scene: String,
+        /// What went wrong.
+        source: MetricsError,
     },
 }

@@ -64,13 +64,7 @@ pub fn run(
         scene: stage.scene.name.clone(),
         source,
     };
-    let driver = Driver::new(stage, setup.settings)?;
-    let start = driver.start()?;
-    let mut world = World::new(&stage.body, &stage.scene, setup.settings, start.as_deref())
-        .map_err(|source| DriveError::Simulation {
-            scene: stage.scene.name.clone(),
-            source,
-        })?;
+    let (driver, mut world) = set_up(stage, setup.settings)?;
     let header = header(stage, setup, world.start());
     header.validate().map_err(format_error)?;
     let rule = FallRule::new(&stage.body, &stage.scene.ground).map_err(format_error)?;
@@ -86,6 +80,27 @@ pub fn run(
     tracing::debug!(scene = %stage.scene.name, steps = steps.len(), ?reason, "episode done");
     let episode = Episode::new(header, steps, reason).map_err(format_error)?;
     Ok(Played { episode, reference })
+}
+
+/// The driver of `stage` and the world it drives, before the first step.
+///
+/// # Errors
+/// Those of [`run`] for a stage that cannot be driven, and for settings and a scene that break a
+/// rule.
+pub(crate) fn set_up(
+    stage: &Stage,
+    settings: &PhysicsSettings,
+) -> Result<(Driver, World), DriveError> {
+    let driver = Driver::new(stage, settings)?;
+    let start = driver.start()?;
+    let world =
+        World::new(&stage.body, &stage.scene, settings, start.as_deref()).map_err(|source| {
+            DriveError::Simulation {
+                scene: stage.scene.name.clone(),
+                source,
+            }
+        })?;
+    Ok((driver, world))
 }
 
 /// The reference of a recorded episode, from the clips in `data`; none for a scene without clips.
@@ -113,7 +128,8 @@ fn invalid(scene: &str, source: FormatError) -> DriveError {
     }
 }
 
-fn header(stage: &Stage, setup: &Setup<'_>, start: &[PartState]) -> Header {
+/// The header of an episode of `stage` that begins with the states `start`.
+pub(crate) fn header(stage: &Stage, setup: &Setup<'_>, start: &[PartState]) -> Header {
     Header {
         format: FormatName::default(),
         version: FormatVersion::default(),

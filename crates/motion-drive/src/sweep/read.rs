@@ -12,7 +12,7 @@ pub(super) fn read<T: DeserializeOwned>(text: &str) -> Result<T, String> {
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     let options = ron::Options::default().with_default_extension(Extensions::IMPLICIT_SOME);
     let mut de = ron::Deserializer::from_str_with_options(text, &options)
-        .map_err(|e| message(&String::new(), e.span.start.line, &e.code.to_string()))?;
+        .map_err(|e| message("", e.span.start.line, &e.code.to_string()))?;
     let value = serde_path_to_error::deserialize(&mut de).map_err(|e| {
         let path = if e.path().iter().next().is_none() {
             String::new()
@@ -24,16 +24,12 @@ pub(super) fn read<T: DeserializeOwned>(text: &str) -> Result<T, String> {
     })?;
     de.end().map_err(|e| {
         let spanned = de.span_error(e);
-        message(
-            &String::new(),
-            spanned.span.start.line,
-            &spanned.code.to_string(),
-        )
+        message("", spanned.span.start.line, &spanned.code.to_string())
     })?;
     Ok(value)
 }
 
-fn message(path: &String, line: usize, what: &str) -> String {
+fn message(path: &str, line: usize, what: &str) -> String {
     let line = if line > 0 {
         format!("line {line}: ")
     } else {

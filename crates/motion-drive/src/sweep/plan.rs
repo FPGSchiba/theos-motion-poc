@@ -36,7 +36,7 @@ pub struct PunchPlan {
     pub scene: String,
     /// The part that strikes.
     pub part: String,
-    /// The step the second clip starts at in the first run.
+    /// The step the last clip of the scene starts at in the first run.
     pub first_start: u32,
     /// The number of runs; each starts one step later than the one before.
     pub starts: u32,

@@ -14,6 +14,7 @@ doing at any time of an episode, and runs the scene. It never depends on a viewe
 | `Shoves` | the pushes of a step |
 | `Driver` | the three together as the `Controls` of a step, and the states a world starts with |
 | `episode` | runs a stage to an `Episode` and its `Reference`, and to a recorder if there is one |
+| `sweep` | the plan file, the grid of helper settings, the punches, and the values of R1 (`Sweep`) |
 
 ```rust,ignore
 let stage = Stage::load(scene_file, root, data)?;
@@ -46,6 +47,11 @@ let again = episode::reference(played.episode.header(), data)?; // from the clip
 - Rapier hides some absurd inputs: a single shove of 1e30 N gives no NaN but stops the part for a
   step, since the length of its velocity overflows.
 - On bumpy ground only the start is raised by `height`; the track and the reference stay level.
+- `Sweep::prepare` finds every problem that can be known without simulating; `Sweep::run` then runs
+  one `rayon` job per episode and keeps only its totals. The totals are added in the order of the
+  jobs, so the outcome is the same for any number of threads.
+- A punch run lasts from step 0 to the end of its last clip, whatever `steps` the scene has. Its
+  attempt lies between the two blends.
 
 ## What P10 may replace
 
