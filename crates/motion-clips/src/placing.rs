@@ -74,15 +74,27 @@ impl PlacedClip {
     /// [`ClipSampler::sample`]).
     #[must_use]
     pub fn sample(&self, seconds: f64) -> Option<Pose> {
-        let pose = self.sampler.sample_exact(self.clip_time(seconds))?;
-        Some(Pose::from(&self.place(&pose)))
+        self.sample_exact(seconds).map(|pose| Pose::from(&pose))
     }
 
     /// The pose at `seconds`, held at rest where [`PlacedClip::sample`] gives none.
     #[must_use]
     pub fn sample_held(&self, seconds: f64) -> Pose {
+        Pose::from(&self.sample_held_exact(seconds))
+    }
+
+    /// [`PlacedClip::sample`] in `f64`.
+    #[must_use]
+    pub fn sample_exact(&self, seconds: f64) -> Option<ExactPose> {
+        let pose = self.sampler.sample_exact(self.clip_time(seconds))?;
+        Some(self.place(&pose))
+    }
+
+    /// [`PlacedClip::sample_held`] in `f64`: every velocity is 0 where the clip has no pose.
+    #[must_use]
+    pub fn sample_held_exact(&self, seconds: f64) -> ExactPose {
         let pose = self.sampler.sample_held_exact(self.clip_time(seconds));
-        Pose::from(&self.place(&pose))
+        self.place(&pose)
     }
 
     fn clip_time(&self, seconds: f64) -> f64 {
