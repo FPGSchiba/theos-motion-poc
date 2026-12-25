@@ -84,6 +84,10 @@ impl Side {
 /// rerun hides most of its errors, so a viewer or file that failed is noticed only at the end, by
 /// [`finish`](Recorder::finish) or [`finish_cut_off`](Self::finish_cut_off). The stream must be
 /// built with `enabled(true)`; otherwise the environment variable `RERUN=off` drops everything.
+///
+/// Do not record a running episode into a stream made with rerun's own `.save()`: when the disk is
+/// full, closing that stream can hang forever. Write it with `motion_record::FileRecorder` and
+/// replay the file with [`write_rrd`](crate::replay::write_rrd).
 #[derive(Debug)]
 pub struct RerunRecorder {
     painter: Painter,

@@ -14,6 +14,10 @@ other, with the plot of the helper share below. The camera of each 3D view follo
 episode. The layout replaces the one a running viewer has from an earlier replay, changes made by
 hand included.
 
+Do not record a running episode into a stream made with rerun's own `.save()`: when the disk is
+full, closing that stream can hang forever. Write it with the `FileRecorder` of `motion-record` and
+replay the file.
+
 `write_rrd` replays one or two episode files into an `.rrd`, which appears only when it is complete.
 `open_viewer` opens one with `uvx`, in the version of the SDK, and waits until the viewer is closed.
 When a viewer is already open, rerun hands the recording to it and returns at once; everything is
