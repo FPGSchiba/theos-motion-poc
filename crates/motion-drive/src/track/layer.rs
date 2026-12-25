@@ -88,7 +88,7 @@ impl Layers {
             .collect::<Result<_, _>>()?;
         Ok(Self {
             clips,
-            joints: sorted_joints(&stage.body),
+            joints: classified_joints(&stage.body),
             turn: about_y(f64::from(stage.scene.start.yaw)),
         })
     }
@@ -190,7 +190,7 @@ impl Layer {
 
 /// The joints of `body` with what a later clip does with them. A leg joint is one on the way from
 /// a part with the role `Foot` up to the pelvis.
-fn sorted_joints(body: &Body) -> Vec<(Joint, JointRule)> {
+fn classified_joints(body: &Body) -> Vec<(Joint, JointRule)> {
     let is_foot = |roles: &Option<Vec<Role>>| roles.iter().flatten().any(|r| *r == Role::Foot);
     let legs: HashSet<&str> = body
         .parts

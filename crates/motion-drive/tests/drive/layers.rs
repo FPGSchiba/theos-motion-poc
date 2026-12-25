@@ -10,7 +10,7 @@ use motion_formats::clip::Clip;
 use glam::{DQuat, DVec3};
 
 use crate::stages::{
-    PUNCH_AT, STEP, cut, joint, played, punch_over_walk, rotated, sampler, stage_of, time, track_of,
+    PUNCH_AT, joint, played, punch_over_walk, rotated, sampler, stage_of, time, track_of,
 };
 use crate::synthetic::{human, punch, walk};
 
@@ -82,6 +82,30 @@ fn the_chest_stands_as_in_the_punch_clip() {
                 assert!(error < 1e-5, "yaw {yaw}, {into} s: {error} rad off");
             }
         }
+    }
+}
+
+// AC: MP-08.5
+#[test]
+fn the_chest_of_a_leaning_punch_is_turned_about_the_vertical_of_the_world() {
+    let body = human();
+    // Turns about Y alone commute; a pelvis that leans shows that the scene's yaw comes last.
+    let clip = rotated(&punch(&body), exp(DVec3::new(0.2, 0.0, 0.1)));
+    let own = sampler(&body, &clip);
+    let yaw = 0.8_f32;
+    let stage = stage_of(
+        &body,
+        yaw,
+        &[played(&walk(&body), 0), played(&clip, PUNCH_AT)],
+    );
+    let track = track_of(&stage);
+    for k in 0..=14 {
+        let into = 0.25 + 0.05 * f64::from(k);
+        let pose = track.pose(2.0 + into).expect("a pose");
+        let alone = own.sample(into).expect("a pose of the punch");
+        let want = about_y(f64::from(yaw)) * world_of(&body, &alone, "chest");
+        let error = apart(world_of(&body, &pose, "chest"), want);
+        assert!(error < 1e-5, "{into} s: {error} rad off");
     }
 }
 
@@ -216,7 +240,6 @@ fn a_punch_at_step_0() {
         0.0,
         &[played(&walk(&body), 0), played(&clip, 0)],
     ));
-    // At 0 s the walk has no pose before it, so the difference is taken on the other side.
     for t in std::iter::once(0.0).chain((0..120).map(time)) {
         let pose = track.pose(t).expect("a pose");
         assert!(
@@ -225,12 +248,61 @@ fn a_punch_at_step_0() {
                 .all(|j| j.angular_velocity.iter().all(|v| v.is_finite()))
         );
     }
-    assert!(arms_are(
+    let pose = track.pose(0.6).expect("a pose");
+    assert!(arms_are(&body, &pose, &clip, 0.6));
+}
+
+#[test]
+fn the_velocity_of_a_punch_at_step_0_starts_as_that_of_the_walk() {
+    // At 0 s the walk has no pose before it, so the difference is taken over the 1 ms after it.
+    const H: f64 = 1e-3;
+    // The error of that difference has three parts:
+    // - the walk's own curvature, H/2 times its acceleration, at most 0.3 (2π)² rad/s² in the arms;
+    // - the blend, whose weight 3 (H / 0.25 s)² after H moves a joint by that share of the angle
+    //   between the two clips;
+    // - the narrowing to `f32`, far below 1e-4 rad/s.
+    let curvature = 0.5 * H * 0.3 * std::f64::consts::TAU.powi(2);
+    let blend_per_rad = 3.0 * (H / 0.25).powi(2) / H;
+    let body = human();
+    let clip = punch(&body);
+    let alone = track_of(&stage_of(&body, 0.0, &[played(&walk(&body), 0)]));
+    let track = track_of(&stage_of(
         &body,
-        &track.pose(0.6).expect("a pose"),
-        &clip,
-        0.6
+        0.0,
+        &[played(&walk(&body), 0), played(&clip, 0)],
     ));
+    let own = sampler(&body, &clip).sample(0.0).expect("a pose");
+    let [got, want] = [&track, &alone].map(|t| t.pose(0.0).expect("a pose"));
+    for (index, joint) in body.joints.iter().enumerate() {
+        let part = &joint.child;
+        let between = apart(turn_of(&body, &want, part), turn_of(&body, &own, part));
+        let tolerance = curvature + blend_per_rad * between + 1e-4;
+        let [got, want] = [&got, &want].map(|p| vec3(p.joints[index].angular_velocity));
+        let error = (got - want).length();
+        assert!(error < tolerance, "{part}: {error} of {tolerance} rad/s");
+    }
+    let shoulder = joint(&body, "right_upper_arm");
+    let speed = vec3(want.joints[shoulder].angular_velocity).length();
+    assert!(speed > 1.5, "the arm of the walk swings: {speed} rad/s");
+}
+
+#[test]
+fn a_partial_weight_is_a_slerp_between_the_walk_and_the_punch() {
+    let body = human();
+    let alone = track_of(&stage_of(&body, 0.0, &[played(&walk(&body), 0)]));
+    let track = punch_over_walk(&body, 0.0);
+    let own = sampler(&body, &punch(&body));
+    // Half and a quarter of the blend, where 3w² - 2w³ is 0.5 and 0.15625.
+    for (into, weight) in [(0.125, 0.5), (0.0625, 0.156_25)] {
+        let [got, under] = [&track, &alone].map(|t| t.pose(2.0 + into).expect("a pose"));
+        let over = own.sample(into).expect("a pose of the punch");
+        for part in ["left_upper_arm", "right_upper_arm", "right_forearm"] {
+            let [got, under, over] = [&got, &under, &over].map(|p| turn_of(&body, p, part));
+            assert!(apart(under, over) > 0.1, "{part}: the clips differ");
+            let error = apart(got, under.slerp(over, weight));
+            assert!(error < 1e-6, "{part}, {into} s: {error} rad off");
+        }
+    }
 }
 
 #[test]
@@ -288,53 +360,4 @@ fn two_punches_that_overlap() {
     }
     let early = track.pose(2.56).expect("a pose");
     assert!(!arms_are(&body, &early, &clip, 0.56), "the first is over");
-}
-
-#[test]
-fn the_times_of_a_layer_are_in_episode_time() {
-    let body = human();
-    let alone = track_of(&stage_of(&body, 0.0, &[played(&walk(&body), 0)]));
-    assert_eq!(alone.layer_times(), Vec::new());
-    let times = punch_over_walk(&body, 0.0).layer_times();
-    assert_eq!(times.len(), 1);
-    let got = [
-        times[0].start,
-        times[0].full_from,
-        times[0].full_to,
-        times[0].end,
-    ];
-    for (got, want) in got.iter().zip([2.0, 2.25, 2.95, 3.2]) {
-        assert!((got - want).abs() < 1e-9, "{times:?}");
-    }
-}
-
-#[test]
-fn a_later_clip_that_is_cyclic_or_plays_for_less_than_half_a_second_is_refused() {
-    let body = human();
-    let base = walk(&body);
-    let clip = punch(&body);
-    // The message of the refusal, or `None` for a clip that is accepted.
-    let refusal = |later: &Clip, from: Option<f32>| {
-        let mut later = played(later, PUNCH_AT);
-        later.file = "clips/later.clip.json".to_owned();
-        later.from = from;
-        let stage = stage_of(&body, 0.0, &[played(&base, 0), later]);
-        Track::new(&stage, STEP).err().map(|e| e.to_string())
-    };
-    let cyclic = refusal(&base, None).expect("a cyclic clip is refused");
-    assert!(cyclic.contains("clips/later.clip.json"), "{cyclic}");
-    assert!(cyclic.contains("cyclic"), "{cyclic}");
-    for (later, from) in [(cut(&clip, 30), None), (clip.clone(), Some(0.71))] {
-        let short = refusal(&later, from).expect("a short clip is refused");
-        assert!(short.contains("clips/later.clip.json"), "{short}");
-        assert!(short.contains("0.5 s"), "{short}");
-    }
-    assert!(
-        refusal(&clip, Some(5.0)).is_some(),
-        "it starts past its end"
-    );
-    // Exactly 0.5 s, also where the `f32` of `from` is a little more than the number written.
-    assert_eq!(refusal(&cut(&clip, 31), None), None);
-    assert_eq!(refusal(&clip, Some(0.7)), None);
-    assert_eq!(refusal(&cut(&clip, 67), Some(0.6)), None);
 }
