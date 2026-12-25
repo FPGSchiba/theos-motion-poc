@@ -420,7 +420,7 @@ impl Write for Log {
 }
 
 #[test]
-fn shoves_and_helper_of_the_scene_are_logged_and_not_applied() {
+fn shoves_and_helper_of_the_scene_are_not_applied() {
     let body = doll();
     let mut busy = scene(FLAT);
     busy.shoves = Some(vec![shove("chest"), shove("head")]);
@@ -441,16 +441,11 @@ fn shoves_and_helper_of_the_scene_are_logged_and_not_applied() {
     let logger = tracing_subscriber::fmt()
         .with_writer(move || writer.clone())
         .finish();
-    let (mut busy, mut plain) = tracing::subscriber::with_default(logger, || {
-        (world(&body, &busy), world(&body, &scene(FLAT)))
-    });
-    let bytes = log.0.lock().expect("the log").clone();
-    let text = String::from_utf8(bytes).expect("a log of text");
-    let lines: Vec<&str> = text.lines().collect();
-    assert_eq!(lines.len(), 2, "{text}");
-    assert!(lines.iter().all(|line| line.contains("WARN")), "{text}");
-    assert!(lines[0].contains("shoves"), "{text}");
-    assert!(lines[1].contains("helper"), "{text}");
+    let guard = tracing_subscriber::util::SubscriberInitExt::set_default(logger);
+    let (mut busy, mut plain) = (world(&body, &busy), world(&body, &scene(FLAT)));
+    drop(guard);
+    let text = String::from_utf8(log.0.lock().expect("the log").clone()).expect("a log of text");
+    assert_eq!(text, "", "nothing is logged");
 
     let controls = Controls::rest(&body);
     for _ in 0..5 {
