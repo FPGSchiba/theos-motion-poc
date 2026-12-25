@@ -1,5 +1,5 @@
-//! The punches of a sweep: one scene run from many starts of its last clip, and the peak of that clip
-//! alone. Every clip and scene is synthetic.
+//! The punches of a sweep: one scene run from many starts of its last clip, and the peak of that
+//! clip alone. Every clip and scene is synthetic.
 
 use std::sync::LazyLock;
 
@@ -121,8 +121,8 @@ fn smooth(x: f64) -> f64 {
     x * x * (3.0 - 2.0 * x)
 }
 
-/// Where the centre of the right hand is from the pelvis at `t` s of the synthetic punch, worked out
-/// from the formulas of `synthetic::punch` and the rest pose of the body alone.
+/// Where the centre of the right hand is from the pelvis at `t` s of the synthetic punch, worked
+/// out from the formulas of `synthetic::punch` and the rest pose of the body alone.
 fn hand(body: &Body, t: f64) -> DVec3 {
     let point = |p: [f32; 3]| DVec3::from_array(p.map(f64::from));
     let part = |name: &str| point(body.parts[body.part_index(name).expect("a part")].position);
@@ -157,8 +157,8 @@ fn hand_speed(body: &Body, t: f64) -> f64 {
 #[test]
 fn the_peak_of_the_clip_alone_is_never_in_a_blend() {
     let body = human();
-    // The hand is fastest at 0.6 s of the clip. From 0.40625 s on that is in the first blend, and in
-    // the clip cut at 0.75 s it is in the last one.
+    // The hand is fastest at 0.6 s of the clip. From 0.40625 s on that is in the first blend, and
+    // in the clip cut at 0.75 s it is in the last one.
     let cases = [
         (0.40625, punch(&body), 14..=31),
         (0.0, cut(&punch(&body), 46), 14..=29),

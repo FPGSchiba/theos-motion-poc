@@ -2,8 +2,8 @@
 
 use glam::{DQuat, DVec3};
 use motion_clips::RootState;
-use motion_clips::rotation::{about_y, array, exp};
-use motion_drive::helper;
+use motion_clips::rotation::{array, exp};
+use motion_drive::helper::wrench;
 use motion_formats::episode::{HelperWrench, PartState};
 use motion_formats::scene::HelperSettings;
 
@@ -52,10 +52,6 @@ fn near(a: [f32; 3], b: [f32; 3]) -> bool {
 
 fn length(v: [f32; 3]) -> f32 {
     v.iter().map(|x| x * x).sum::<f32>().sqrt()
-}
-
-fn wrench(settings: &HelperSettings, goal: &RootState, pelvis: &PartState) -> HelperWrench {
-    helper::wrench(settings, goal, pelvis)
 }
 
 // AC: MP-08.2
@@ -303,7 +299,7 @@ fn the_wrench_is_in_world_axes_when_the_goal_and_body_are_turned() {
         angular_velocity: [0.0; 3],
     };
     // The body is tilted 0.2 rad about its own X, which is the world's -Z.
-    let tilt = about_y(0.0) * exp(DVec3::X * 0.2);
+    let tilt = exp(DVec3::X * 0.2);
     let pelvis = PartState {
         rotation: array(quarter * tilt),
         ..pelvis()

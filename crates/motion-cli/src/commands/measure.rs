@@ -3,8 +3,9 @@
 //!
 //! The work is `motion_metrics::measure::run`; this supplies the poses of the clips
 //! (`motion_drive::episode::reference`) and, without `--episodes`, the simulated episodes, and adds
-//! the provenance, the log lines and the files. All texts are made before the first file is written, the results file is written last,
-//! and a failing write leaves nothing of this run behind.
+//! the provenance, the log lines and the files. All texts are made before the first file is
+//! written, the results file is written last, and a failing write leaves nothing of this run
+//! behind.
 
 use std::path::{Path, PathBuf};
 
@@ -29,9 +30,9 @@ pub struct Args {
     #[arg(required = true)]
     scenes: Vec<PathBuf>,
     /// The folder with the recorded episodes (`*.episode.msgpack`). Without it, every scene is
-    /// simulated once with its own helper (a scene without a helper, without one) and the
-    /// standard physics settings, the commit is that of this program, there are no conditions, and
-    /// the bodies are read relative to the current folder, which must be the root of the repository.
+    /// simulated once with the standard physics settings and its own helper, if it has one. The
+    /// commit is that of this program and there are no conditions. The bodies are read relative to
+    /// the current folder, so run the command from the root of the repository.
     #[arg(long)]
     episodes: Option<PathBuf>,
     /// The folder with the clips, to compare the episodes of scenes with clips with.

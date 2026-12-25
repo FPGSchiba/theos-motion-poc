@@ -1,5 +1,5 @@
-//! A small repository for the sweep to run in: the human body, synthetic scenes, a synthetic walk and
-//! a synthetic punch, all below a temporary folder with a space in its name.
+//! A small repository for the sweep to run in: the human body, synthetic scenes, a synthetic walk
+//! and a synthetic punch, all below a temporary folder with a space in its name.
 
 use std::path::{Path, PathBuf};
 

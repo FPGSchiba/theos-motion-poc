@@ -53,7 +53,8 @@ pub struct Played {
 ///
 /// # Errors
 /// A [`DriveError`] when the stage cannot be driven, the settings, the scene or the header break a
-/// rule, or the recorder fails; the recording then has no end. A simulation that breaks is no error.
+/// rule, or the recorder fails; the recording then has no end. A simulation that breaks is no
+/// error.
 pub fn run(
     stage: &Stage,
     setup: &Setup<'_>,
@@ -106,9 +107,9 @@ pub(crate) fn set_up(
 /// The reference of a recorded episode, from the clips in `data`; none for a scene without clips.
 ///
 /// # Errors
-/// [`DriveError::ClipChanged`] for a clip file whose hash is not that of the header, before any clip
-/// is parsed; [`DriveError::Episode`] for a header that breaks a rule; and those of loading clips
-/// and of [`Driver::new`].
+/// [`DriveError::ClipChanged`] for a clip file whose hash is not that of the header, before any
+/// clip is parsed; [`DriveError::Episode`] for a header that breaks a rule; and those of loading
+/// clips and of [`Driver::new`].
 pub fn reference(header: &Header, data: &Path) -> Result<Option<Reference>, DriveError> {
     header
         .validate()

@@ -1,10 +1,10 @@
-//! `motion sweep`: runs the grid of helper settings, the punches and the fixed scenes, and writes the
-//! results file of R1 (spec §5.6).
+//! `motion sweep`: runs the grid of helper settings, the punches and the fixed scenes, and writes
+//! the results file of R1 (spec §5.6).
 //!
 //! The work is `motion_drive::sweep`; this adds the provenance, the checks of the files before the
-//! first step, and the files. Recordings are written while the scenes run, so when the command fails
-//! afterwards it removes those it made and the folder if it created it; the strike reports and the
-//! results file are written together at the end, the results file last.
+//! first step, and the files. Recordings are written while the scenes run, so when the command
+//! fails afterwards it removes those it made and the folder if it created it; the strike reports
+//! and the results file are written together at the end, the results file last.
 
 use std::path::{Path, PathBuf};
 
@@ -44,8 +44,9 @@ pub struct Args {
 /// Runs the sweep and writes its files.
 ///
 /// # Errors
-/// A plan, scene, body or clip that cannot be used, a file that exists already, an error of the run,
-/// or a file that cannot be written. Everything that can be known is checked before the first step.
+/// A plan, scene, body or clip that cannot be used, a file that exists already, an error of the
+/// run, or a file that cannot be written. Everything that can be known is checked before the first
+/// step.
 pub fn run(args: Args) -> anyhow::Result<()> {
     let Args {
         plan,

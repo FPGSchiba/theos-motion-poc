@@ -32,8 +32,8 @@ pub fn check_out(out: &Path, created: Option<&Path>) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Fails before a long run for a folder that [`write_all`] could not create: `folder` or the nearest
-/// folder above it that exists must not be a file. A folder that is missing is fine.
+/// Fails before a long run for a folder that [`write_all`] could not create: `folder` or the
+/// nearest folder above it that exists must not be a file. A folder that is missing is fine.
 ///
 /// # Errors
 /// A file where the folder is, or on the way to it.

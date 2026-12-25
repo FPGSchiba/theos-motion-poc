@@ -1,4 +1,5 @@
-//! The rules of the plan file (§5.6 of the phase spec). Every broken rule is reported, with its key.
+//! The rules of the plan file (§5.6 of the phase spec). Every broken rule is reported, with its
+//! key.
 
 use std::collections::HashSet;
 
@@ -121,7 +122,8 @@ fn values_of(name: &str, values: &[f64], problems: &mut Vec<String>) {
     }
 }
 
-/// Why a grid value cannot be used: it is negative, not finite, or too big for the `f32` of a scene.
+/// Why a grid value cannot be used: it is negative, not finite, or too big for the `f32` of a
+/// scene.
 fn value_problem(value: f64) -> Option<&'static str> {
     if !value.is_finite() {
         Some("must be finite")

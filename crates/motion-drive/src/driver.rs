@@ -6,7 +6,7 @@ use motion_formats::episode::{HelperWrench, PartState};
 use motion_formats::ground::Ground;
 use motion_formats::physics::PhysicsSettings;
 use motion_formats::scene::{Pose as StartPose, Scene};
-use motion_sim::Controls;
+use motion_sim::{Controls, NO_HELPER};
 
 use crate::error::DriveError;
 use crate::helper;
@@ -69,7 +69,8 @@ impl Driver {
     }
 
     /// The states the world starts with: with the pose `Clip` those of the track at time 0, raised
-    /// by the `height` of a bumpy ground. `None` with the pose `Rest`, which the world makes itself.
+    /// by the `height` of a bumpy ground. `None` with the pose `Rest`, which the world makes
+    /// itself.
     ///
     /// Only the start is raised; the track stays level.
     ///
@@ -113,7 +114,7 @@ impl Driver {
 
     fn wrench(&self, step: u32, states: &[PartState]) -> HelperWrench {
         let (Some(settings), Some(pelvis)) = (&self.scene.helper, states.get(self.pelvis)) else {
-            return helper::NONE;
+            return NO_HELPER;
         };
         let start = f64::from(step) * self.step_seconds;
         helper::wrench(settings, &self.track.pose_held(start).root, pelvis)

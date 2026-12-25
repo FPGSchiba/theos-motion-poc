@@ -44,8 +44,8 @@ pub struct Sweep {
 /// What a sweep gave.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Outcome {
-    /// The values: of every setting of the grid, of the grid as a whole, of every fixed scene at the
-    /// best setting, and of the punches.
+    /// The values: of every setting of the grid, of the grid as a whole, of every fixed scene at
+    /// the best setting, and of the punches.
     pub values: Vec<Measure>,
     /// The seeds of the scenes, sorted, each once.
     pub seeds: Vec<u64>,
@@ -62,8 +62,8 @@ pub struct Outcome {
 impl Sweep {
     /// Loads and checks everything the run needs; nothing is simulated.
     ///
-    /// The scenes and bodies of `plan` are below `root`, the clips below `data`. `commit` is the full
-    /// git commit of the code that runs.
+    /// The scenes and bodies of `plan` are below `root`, the clips below `data`. `commit` is the
+    /// full git commit of the code that runs.
     ///
     /// # Errors
     /// A [`DriveError`] for a plan, file, scene or setting that the run could not use.
@@ -122,15 +122,15 @@ impl Sweep {
         self.punches.iter().map(Punch::report_name).collect()
     }
 
-    /// Runs the grid, then the punches and the fixed scenes at the best setting. `recordings` is the
-    /// folder for the fixed scenes; without it nothing is written.
+    /// Runs the grid, then the punches and the fixed scenes at the best setting. `recordings` is
+    /// the folder for the fixed scenes; without it nothing is written.
     ///
     /// The episodes run in parallel on the threads of the current `rayon` pool, and the outcome is
     /// the same for any number of them.
     ///
     /// # Errors
-    /// A [`DriveError`] for an episode that cannot be run, measured or recorded, as when a recording
-    /// exists already. Recordings made before the error stay.
+    /// A [`DriveError`] for an episode that cannot be run, measured or recorded, as when a
+    /// recording exists already. Recordings made before the error stay.
     pub fn run(&self, recordings: Option<&Path>) -> Result<Outcome, DriveError> {
         let fixed: Vec<&Stage> = self.fixed().collect();
         let in_grid = self.settings.len() * self.grid.len();
@@ -219,8 +219,8 @@ impl Sweep {
         })
     }
 
-    /// The values of each of the `fixed` scenes at `setting`, recorded in the folder `recordings` if
-    /// there is one.
+    /// The values of each of the `fixed` scenes at `setting`, recorded in the folder `recordings`
+    /// if there is one.
     fn run_fixed(
         &self,
         fixed: &[&Stage],

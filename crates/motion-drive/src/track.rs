@@ -34,8 +34,9 @@ impl Track {
     ///
     /// # Errors
     /// [`DriveError::Track`] for a step that is not a positive, finite number or a clip that
-    /// cannot be placed, [`DriveError::LayerCyclic`] and [`DriveError::LayerShort`] for a later clip
-    /// that cannot be laid over the base, and [`DriveError::NoPelvis`] for a body without a pelvis.
+    /// cannot be placed, [`DriveError::LayerCyclic`] and [`DriveError::LayerShort`] for a later
+    /// clip that cannot be laid over the base, and [`DriveError::NoPelvis`] for a body without a
+    /// pelvis.
     pub fn new(stage: &Stage, step_seconds: f64) -> Result<Self, DriveError> {
         let scene = &stage.scene;
         let track_error = |source: ClipError| DriveError::Track {
@@ -73,8 +74,8 @@ impl Track {
         Some(Pose::from(&self.layered(base, pose, seconds)))
     }
 
-    /// The pose the motors and the helper follow: where [`Track::pose`] gives none, the base is held
-    /// at rest, and the later clips still play over it.
+    /// The pose the motors and the helper follow: where [`Track::pose`] gives none, the base is
+    /// held at rest, and the later clips still play over it.
     #[must_use]
     pub fn pose_held(&self, seconds: f64) -> Pose {
         self.base.as_ref().map_or_else(

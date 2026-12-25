@@ -23,9 +23,9 @@ let reference = track.pose(seconds);   // None past the end of a clip that is no
 let target = track.pose_held(seconds); // held at rest there; the pose the motors follow
 ```
 
-A scene without clips has no reference pose, and its held pose is the rest pose of the body above the
-start. A missing clip is reported with the path and `motion fetch-clips`; a missing body with its path
-and the advice to run from the root of the repository.
+A scene without clips has no reference pose, and its held pose is the rest pose of the body above
+the start. A missing clip is reported with the path and `motion fetch-clips`; a missing body with
+its path and the advice to run from the root of the repository.
 
 A later clip (a punch over a walk) moves every joint but the legs and aims the chest as in its own
 clip, within the limits of the spine; it blends in and out over 0.25 s
@@ -59,15 +59,15 @@ let again = episode::reference(played.episode.header(), data)?; // from the clip
 100 punches and the fixed scenes of [`scenes/`](../../scenes/README.md) (spec §5.6). Run it from the
 root of the repository.
 
-**Safe damping of the helper.** The upright torque chatters when `upright_damping` is too high for the
-body: with the human body and `upright_stiffness` 1000 N·m/rad, 10 to 50 N·m·s/rad was calm, and at 100
-the torque flipped by 645 N·m from step to step (spec §5.3, §3.1). A scene is not refused for it; all
-fixed scenes use 20.
+**Safe damping of the helper.** The upright torque chatters when `upright_damping` is too high for
+the body: with the human body and `upright_stiffness` 1000 N·m/rad, 10 to 50 N·m·s/rad was calm,
+and at 100 the torque flipped by 645 N·m from step to step (spec §5.3, §3.1). A scene is not
+refused for it; all fixed scenes use 20.
 
 ## What P10 may replace
 
-P10 takes `Track` for its reward and adds the policy to the targets; `Stage` stays the way a scene is
-read.
+P10 takes `Track` for its reward and adds the policy to the targets; `Stage` stays the way a
+scene is read.
 
 ## Tests
 

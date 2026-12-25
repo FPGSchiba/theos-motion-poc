@@ -97,13 +97,17 @@ fn the_bench_refuses_the_settings_that_the_world_refuses() {
     no_pgs.internal_pgs_iterations = 0;
     let mut no_rate = standard();
     no_rate.steps_per_second = 0;
-    for settings in [other_version, no_pgs, no_rate] {
+    // Whether the world must refuse the settings: it does for another Rapier version; the others
+    // are only checked to be treated as the world treats them, whatever that is.
+    let cases = [(other_version, true), (no_pgs, false), (no_rate, false)];
+    for (settings, must_refuse) in cases {
+        let refused = world_error(&settings);
+        if must_refuse {
+            assert!(refused.is_some(), "the world accepts {settings:?}");
+        }
         let got = run(&human(), &plan, &settings).err().map(|e| e.to_string());
-        assert_eq!(got, world_error(&settings), "{settings:?}");
+        assert_eq!(got, refused, "{settings:?}");
     }
-    let mut other_version = standard();
-    other_version.rapier_version = "0.0.1".to_owned();
-    assert!(world_error(&other_version).is_some());
 }
 
 #[test]

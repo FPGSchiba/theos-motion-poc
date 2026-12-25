@@ -1,5 +1,5 @@
-//! The punches of a sweep (§5.6): the punch scene run once for every start of its last clip, each run
-//! with one attempt, and the peak of that clip alone.
+//! The punches of a sweep (§5.6): the punch scene run once for every start of its last clip, each
+//! run with one attempt, and the peak of that clip alone.
 
 use motion_clips::{ClipError, part_states};
 use motion_formats::conditions::Conditions;
@@ -230,7 +230,8 @@ fn steps_until(driver: &Driver, end: f64) -> u32 {
     first_step(|step| driver.end_of(step) > end + TOLERANCE)
 }
 
-/// The attempt of `part` in the steps that end from `from` to `to`; none when there is no such step.
+/// The attempt of `part` in the steps that end from `from` to `to`; none when there is no such
+/// step.
 fn attempt(driver: &Driver, part: &str, from: f64, to: f64) -> Option<Attempt> {
     let first = first_step(|step| driver.end_of(step) >= from - TOLERANCE);
     let last = steps_until(driver, to).checked_sub(1)?;

@@ -78,7 +78,8 @@ impl Plan {
         }
     }
 
-    /// The fixed scenes, as the plan names them: the scenes of the grid, the others, the punch scene.
+    /// The fixed scenes, as the plan names them: the scenes of the grid, the others, the punch
+    /// scene.
     #[must_use]
     pub fn scenes(&self) -> Vec<&str> {
         self.grid_scenes

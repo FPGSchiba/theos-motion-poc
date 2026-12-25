@@ -33,8 +33,8 @@ pub fn load(scene: &Scene, body: &Body, data: &Path) -> Result<Vec<LoadedClip>, 
     files.into_iter().map(|file| file.parse(body)).collect()
 }
 
-/// [`load`] for clips that must be the ones with these `hashes`, one for each clip of the scene. All
-/// hashes are compared before any clip is parsed.
+/// [`load`] for clips that must be the ones with these `hashes`, one for each clip of the scene.
+/// All hashes are compared before any clip is parsed.
 ///
 /// # Errors
 /// Those of [`load`], and [`DriveError::ClipChanged`] for a file with another hash.

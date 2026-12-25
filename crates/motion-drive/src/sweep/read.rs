@@ -1,5 +1,5 @@
-//! Reading the plan's RON text. The file is written by hand, so `Some` is left out, unknown keys are
-//! refused by the types, and an error names the key and the line.
+//! Reading the plan's RON text. The file is written by hand, so `Some` is left out, unknown keys
+//! are refused by the types, and an error names the key and the line.
 //!
 //! The same few lines are in `motion-import`; this crate does not depend on it.
 

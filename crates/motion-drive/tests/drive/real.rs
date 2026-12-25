@@ -1,5 +1,5 @@
-//! The fixed scenes with the real clips (`motion fetch-clips`). The data folder is `MOTION_DATA`, or
-//! `data` in the repository. Run them with `cargo nextest run --run-ignored only real::`.
+//! The fixed scenes with the real clips (`motion fetch-clips`). The data folder is `MOTION_DATA`,
+//! or `data` in the repository. Run them with `cargo nextest run --run-ignored only real::`.
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;

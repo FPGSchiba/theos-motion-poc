@@ -5,12 +5,7 @@ use motion_clips::RootState;
 use motion_clips::rotation::{array3, log, quat, vec3};
 use motion_formats::episode::{HelperWrench, PartState};
 use motion_formats::scene::HelperSettings;
-
-/// The wrench of no helper.
-pub(crate) const NONE: HelperWrench = HelperWrench {
-    force: [0.0; 3],
-    torque: [0.0; 3],
-};
+use motion_sim::NO_HELPER;
 
 /// The wrench of §5.3, from the pelvis at the start of a step and the goal at the same time.
 ///
@@ -19,7 +14,7 @@ pub(crate) const NONE: HelperWrench = HelperWrench {
 #[must_use]
 pub fn wrench(settings: &HelperSettings, goal: &RootState, pelvis: &PartState) -> HelperWrench {
     if !is_finite(pelvis) {
-        return NONE;
+        return NO_HELPER;
     }
     let up = lift(settings, pelvis);
     let side = sideways(settings, goal, pelvis);
