@@ -10,7 +10,7 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
 | P01 | Contracts | 0 | done | #6 | #7 |
 | P02 | Doll and world | 1 | done | #14 | #29 |
 | P03 | Clip pipeline | 1 | spec-pr | #11 | |
-| P04 | Recorder and viewer | 1 | in-progress | #12 | |
+| P04 | Recorder and viewer | 1 | pr-open | #12 | |
 | P05 | Training bridge | 1 | pr-open | #15 | #21 |
 | P06 | PPO trainer | 1 | done | #16 | #25 |
 | P07 | Metrics | 1 | done | #10 | #24 |
