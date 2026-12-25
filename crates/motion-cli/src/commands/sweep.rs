@@ -60,15 +60,15 @@ pub fn run(args: Args) -> anyhow::Result<()> {
         files::check_folder(folder)?;
     }
     // Paths are compared as absolute paths, so that `./runs/x` and `runs/x` are one.
-    let out = absolute(&out)?;
-    let recordings = recordings.as_deref().map(absolute).transpose()?;
-    let strikes = strikes.as_deref().map(absolute).transpose()?;
+    let out = files::absolute(&out)?;
+    let recordings = recordings.as_deref().map(files::absolute).transpose()?;
+    let strikes = strikes.as_deref().map(files::absolute).transpose()?;
     // The folders that the command creates may hold the results file.
-    let created = [recordings.as_deref(), strikes.as_deref()]
+    let created: Vec<&Path> = [recordings.as_deref(), strikes.as_deref()]
         .into_iter()
         .flatten()
-        .find(|folder| out.starts_with(folder));
-    files::check_out(&out, created)?;
+        .collect();
+    files::check_out(&out, &created)?;
     let provenance =
         motion_provenance::of_process().context("cannot tell where the run is from")?;
     let text = std::fs::read_to_string(&plan).with_context(|| {
@@ -208,7 +208,41 @@ impl Recordings {
     }
 }
 
-/// `path` made absolute without touching the file system; `.` components are gone.
-fn absolute(path: &Path) -> anyhow::Result<PathBuf> {
-    std::path::absolute(path).with_context(|| format!("cannot make {} absolute", path.display()))
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    type TestResult = Result<(), Box<dyn std::error::Error>>;
+
+    // The late failure of a run (a write that fails after the recorders ran) cannot be made the
+    // same way on every system, so the clean-up it runs is tested on its own.
+    #[test]
+    fn the_cleanup_removes_the_files_and_the_folders_that_the_run_made() -> TestResult {
+        let root = tempfile::tempdir()?;
+        let folder = root.path().join("runs").join("rec");
+        let made = Recordings::before(Some(&folder));
+        std::fs::create_dir_all(&folder)?;
+        let file = folder.join("flat.episode.msgpack");
+        std::fs::write(&file, "x")?;
+        made.remove(&[file]);
+        assert!(!root.path().join("runs").exists());
+        Ok(())
+    }
+
+    #[test]
+    fn the_cleanup_keeps_a_folder_that_was_there_and_what_is_in_it() -> TestResult {
+        let root = tempfile::tempdir()?;
+        let runs = root.path().join("runs");
+        std::fs::create_dir(&runs)?;
+        std::fs::write(runs.join("old.json"), "old")?;
+        let folder = runs.join("rec");
+        let made = Recordings::before(Some(&folder));
+        std::fs::create_dir(&folder)?;
+        let file = folder.join("flat.episode.msgpack");
+        std::fs::write(&file, "x")?;
+        made.remove(&[file]);
+        assert!(!folder.exists());
+        assert_eq!(std::fs::read_to_string(runs.join("old.json"))?, "old");
+        Ok(())
+    }
 }

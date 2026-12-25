@@ -14,15 +14,17 @@ pub struct NewFile {
 }
 
 /// Fails before a long run for what would fail after it: an `out` that exists, and a folder for it
-/// that is missing, unless `created`, a folder that the command creates, holds it.
+/// that is missing. The folder of `out` may be missing only when the command creates it: it is one
+/// of the `created` folders or above one of them, since only those and the folders above them are
+/// made.
 ///
 /// # Errors
 /// An `out` that exists or has no folder.
-pub fn check_out(out: &Path, created: Option<&Path>) -> anyhow::Result<()> {
+pub fn check_out(out: &Path, created: &[&Path]) -> anyhow::Result<()> {
     refuse_existing(out)?;
-    let in_created = created.is_some_and(|folder| out.starts_with(folder));
+    let is_made = |parent: &Path| created.iter().any(|folder| folder.starts_with(parent));
     let parent = out.parent().filter(|p| !p.as_os_str().is_empty());
-    if let Some(parent) = parent.filter(|p| !p.is_dir() && !in_created) {
+    if let Some(parent) = parent.filter(|p| !p.is_dir() && !is_made(p)) {
         bail!(
             "cannot write {}: the folder {} does not exist",
             out.display(),
@@ -30,6 +32,15 @@ pub fn check_out(out: &Path, created: Option<&Path>) -> anyhow::Result<()> {
         );
     }
     Ok(())
+}
+
+/// `path` made absolute without touching the file system; `.` components are gone. Paths are
+/// compared in this form, so that `./runs/x` and `runs/x` are one.
+///
+/// # Errors
+/// A path that cannot be made absolute, such as an empty one.
+pub fn absolute(path: &Path) -> anyhow::Result<PathBuf> {
+    std::path::absolute(path).with_context(|| format!("cannot make {} absolute", path.display()))
 }
 
 /// Fails before a long run for a folder that [`write_all`] could not create: `folder` or the
@@ -259,6 +270,36 @@ mod tests {
             assert!(text.contains("reports"), "{text}");
         }
         assert_eq!(fs::read_to_string(&file)?, "a file");
+        Ok(())
+    }
+
+    #[test]
+    fn an_out_below_a_created_folder_needs_that_folder_not_deeper_ones() -> TestResult {
+        let root = tempfile::tempdir()?;
+        let created = root.path().join("rec");
+        let created = created.as_path();
+        // The created folder itself, and one above it that is made on the way.
+        check_out(&created.join("out.json"), &[created])?;
+        check_out(
+            &root.path().join("x").join("out.json"),
+            &[&root.path().join("x").join("y")],
+        )?;
+        // A folder below the created one is never made.
+        let error = check_out(&created.join("sub").join("out.json"), &[created])
+            .expect_err("sub is not made");
+        assert!(format!("{error:#}").contains("sub"), "{error:#}");
+        // Nothing is created: a missing folder is refused.
+        assert!(check_out(&created.join("out.json"), &[]).is_err());
+        // Either of two created folders will do.
+        let other = root.path().join("other");
+        check_out(&other.join("out.json"), &[created, &other])?;
+        Ok(())
+    }
+
+    #[test]
+    fn paths_are_made_absolute_without_dots() -> TestResult {
+        assert_eq!(absolute(Path::new("./a/b"))?, absolute(Path::new("a/b"))?);
+        assert!(absolute(Path::new("a"))?.is_absolute());
         Ok(())
     }
 }

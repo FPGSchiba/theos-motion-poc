@@ -58,8 +58,11 @@ pub fn run(args: Args) -> anyhow::Result<()> {
         out,
         strikes,
     } = args;
+    // Paths are compared as absolute paths, so that `./x/o.json` and `x/o.json` are one.
+    let out = files::absolute(&out)?;
+    let strikes = strikes.as_deref().map(files::absolute).transpose()?;
     // The reports are checked when their names are known, before the first write.
-    files::check_out(&out, strikes.as_deref())?;
+    files::check_out(&out, strikes.as_deref().as_slice())?;
     if let Some(folder) = &strikes {
         files::check_folder(folder)?;
     }

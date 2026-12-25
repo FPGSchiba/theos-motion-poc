@@ -324,29 +324,40 @@ fn a_plan_with_an_unknown_key_is_refused() {
 }
 
 #[test]
-fn a_results_file_that_cannot_be_written_leaves_nothing_behind() {
+fn an_out_deeper_than_a_folder_the_command_creates_is_refused_before_the_run() {
     let repo = repository();
-    // The folder `sub` of the results file is never made, so the write fails after the whole run.
+    // Only `runs/rec` and `runs/strikes` are made, never `sub` below them.
+    for (option, folder) in [("--recordings", "runs/rec"), ("--strikes", "runs/strikes")] {
+        let out = format!("{folder}/sub/r1.json");
+        let args = [
+            "--plan",
+            "scenes/small.sweep.ron",
+            option,
+            folder,
+            "--out",
+            out.as_str(),
+        ];
+        refused(&repo, &args, "does not exist");
+    }
+    assert!(!repo.root().join("runs").exists());
+}
+
+#[test]
+fn an_out_in_a_folder_the_command_creates_is_accepted() {
+    let repo = repository();
     let output = sweep(
         &repo,
         &[
             "--plan",
             "scenes/small.sweep.ron",
             "--out",
-            "runs/strikes/sub/r1.json",
+            "runs/rec/r1.json",
             "--recordings",
             "runs/rec",
-            "--strikes",
-            "runs/strikes",
         ],
     );
-    assert_eq!(output.status.code(), Some(1), "{}", stderr(&output));
-    assert!(stderr(&output).contains("r1.json"), "{}", stderr(&output));
-    assert!(
-        !repo.root().join("runs").exists(),
-        "{:?}",
-        tree(repo.root())
-    );
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    assert!(repo.root().join("runs/rec/r1.json").exists());
 }
 
 #[test]

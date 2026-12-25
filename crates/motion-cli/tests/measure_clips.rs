@@ -304,3 +304,66 @@ fn the_help_says_what_happens_without_episodes() {
         assert!(text.contains(word), "`{word}` is not in: {text}");
     }
 }
+
+/// Writes the scene of `scenes/walk.scene.ron` under the name `name` into `file`.
+fn renamed(repo: &Files, file: &str, name: &str) {
+    let text = fs::read_to_string(repo.root().join("scenes/walk.scene.ron")).expect("a scene");
+    let renamed = text.replacen("\"walk\"", &format!("{name:?}"), 1);
+    assert_ne!(text, renamed, "the scene file has no name `walk`");
+    repo.write(file, &renamed);
+}
+
+// AC: MP-08.4
+#[test]
+fn a_scene_name_that_is_no_file_name_is_refused_before_anything_runs_or_is_written() {
+    let repo = repository();
+    renamed(&repo, "more/escaped.scene.ron", "../escaped");
+    renamed(&repo, "more/slash.scene.ron", "walk/punch");
+    renamed(&repo, "more/upper.scene.ron", "Walk");
+    let before = tree(repo.root());
+    for (file, named) in [
+        ("more/escaped.scene.ron", "../escaped"),
+        ("more/slash.scene.ron", "walk/punch"),
+        ("more/upper.scene.ron", "Walk"),
+    ] {
+        let output = measure(
+            &repo,
+            &[
+                "scenes/walk.scene.ron",
+                file,
+                "--out",
+                "o.json",
+                "--strikes",
+                "e/rep",
+            ],
+        );
+        let message = stderr(&output);
+        assert_eq!(output.status.code(), Some(1), "{message}");
+        assert!(
+            message.contains(named) && message.contains(file),
+            "{message}"
+        );
+        assert!(!message.contains("panicked"), "{message}");
+        assert_eq!(tree(repo.root()), before, "{named}");
+    }
+}
+
+// AC: MP-08.4
+#[test]
+fn out_and_strikes_are_compared_as_absolute_paths() {
+    let repo = repository();
+    // `--out` is below `--strikes`, written in two ways: the folder is the one that is created,
+    // not a missing one.
+    let output = measure(
+        &repo,
+        &[
+            "scenes/walk.scene.ron",
+            "--strikes",
+            "rv",
+            "--out",
+            "./rv/o.json",
+        ],
+    );
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    assert!(repo.root().join("rv/o.json").exists());
+}

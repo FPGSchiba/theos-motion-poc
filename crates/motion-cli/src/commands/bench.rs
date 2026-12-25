@@ -44,7 +44,7 @@ pub fn run(args: Args) -> anyhow::Result<()> {
         pgs,
     } = args;
     let plan = Plan::new(&dolls, steps).context("the bench plan makes no sense")?;
-    files::check_out(&out, None)?;
+    files::check_out(&out, &[])?;
     let provenance =
         motion_provenance::of_process().context("cannot tell where the run is from")?;
     let text = std::fs::read_to_string(BODY_FILE)
