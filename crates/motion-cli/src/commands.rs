@@ -5,6 +5,7 @@
 //! [`Command::run`]. What commands share about the files they write is in `commands/files.rs`.
 
 mod bench;
+mod fetch_clips;
 mod files;
 mod measure;
 
@@ -15,6 +16,11 @@ use clap::Subcommand;
 pub enum Command {
     /// Time a step of the simulation with several dolls and write a results file.
     Bench(bench::Args),
+    /// Fetch the motion clips of the clip list into the data folder and record their licences.
+    ///
+    /// Run it from the root of the repository: every path, also those in the clip list, is
+    /// relative to the current folder.
+    FetchClips(fetch_clips::Args),
     /// Measure recorded episodes and write a results file.
     Measure(measure::Args),
 }
@@ -27,6 +33,7 @@ impl Command {
     pub fn run(self) -> anyhow::Result<()> {
         match self {
             Self::Bench(args) => bench::run(args),
+            Self::FetchClips(args) => fetch_clips::run(args),
             Self::Measure(args) => measure::run(args),
         }
     }

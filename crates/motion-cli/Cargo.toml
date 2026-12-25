@@ -15,6 +15,7 @@ path = "src/main.rs"
 anyhow.workspace = true
 clap.workspace = true
 motion-formats.workspace = true
+motion-import.workspace = true
 motion-metrics.workspace = true
 motion-provenance.workspace = true
 motion-sim.workspace = true

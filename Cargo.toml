@@ -43,15 +43,23 @@ mem_forget = "deny"
 [workspace.dependencies]
 anstream = { version = "1.0", default-features = false }
 anyhow = "1.0"
+baozi-core = "=0.2.2"
+baozi-format-bvh = "=0.2.2"
+baozi-import = { version = "=0.2.2", default-features = false }
 cargo_metadata = "0.23"
 clap = { version = "4.6", features = ["derive"] }
 git-conventional = "0.12"
+# `zip` inflates with this crate but chooses no backend: its default feature, `rust_backend`, is one.
+flate2 = "1"
 glam = { version = "0.33", default-features = false, features = ["std"] }
 globset = "0.4"
+libm = "0.2"
 proc-macro2 = { version = "1.0", features = ["span-locations"] }
 pulldown-cmark = { version = "0.13", default-features = false }
 motion-bridge = { path = "crates/motion-bridge" }
+motion-clips = { path = "crates/motion-clips" }
 motion-env = { path = "crates/motion-env" }
+motion-import = { path = "crates/motion-import" }
 motion-formats = { path = "crates/motion-formats" }
 motion-metrics = { path = "crates/motion-metrics" }
 motion-policy = { path = "crates/motion-policy" }
@@ -69,6 +77,7 @@ ruff_python_ast = "=0.0.25"
 ruff_python_parser = "=0.0.25"
 ruff_source_file = "=0.0.25"
 ruff_text_size = "=0.0.25"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_path_to_error = "0.1.20"
 serde_json = { version = "1.0", features = ["float_roundtrip"] }
@@ -77,13 +86,17 @@ sysinfo = { version = "0.40", default-features = false, features = ["system"] }
 syn = { version = "2.0", features = ["full", "visit", "extra-traits"] }
 tempfile = "3.27"
 thiserror = "2.0"
+time = "0.3"
 toml = "1.1"
 tract-onnx = "=0.23.12"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 unicode-normalization = "0.1"
+ureq = { version = "3.6", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots"] }
 wait-timeout = "0.2"
+xtask = { path = "xtask" }
 yaml-rust2 = "0.13"
+zip = { version = "9.10", default-features = false, features = ["deflate-flate2"] }
 
 # Third-party crates are optimised also in the dev profile, which `cargo test` and nextest use.
 # Workspace crates keep the dev profile, so debugging sees their code as written.
