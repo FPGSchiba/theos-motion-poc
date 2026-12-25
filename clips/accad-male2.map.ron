@@ -1,0 +1,34 @@
+// Joint map of the ACCAD Open Motion Project "Male 2" skeleton (BVH) onto the human body.
+// `x` and `y` are the directions of the part's X and Y axes in the T-pose, written in the bone's own
+// axes (section 5.2 of the P03 spec). The values come from bone directions, the axes the elbows and
+// knees bend about, and the standing actor of `Male2_A1_Stand`; the tests in
+// `crates/motion-import/tests/real.rs` derive them again from the files.
+//
+// Not so the `y` of both forearms and both hands: it is the prototype's and is not checked, because
+// the twist of the forearm scatters the derived roll (in nine of ten files 5 to 31 degrees from these
+// values on the left, 16 to 48 on the right). It decides how much twist `motion fetch-clips` reports as
+// dropped and hardly touches the motion: 20 degrees more turned no joint of the two clips of the
+// list by more than 1.6 degrees. The hands use the values of the forearms.
+//
+// `ankle_height` is the height of the source's ankle above the ground when standing, in m.
+(
+    version: 1,
+    ankle_height: 0.073,
+    parts: [
+        (part: "pelvis", bone: "Hips", x: (0.009, -0.024, -1.000), y: (0.938, 0.346, 0.000)),
+        (part: "chest", bone: "Spine1", x: (0.011, -0.026, 1.000), y: (0.967, 0.253, -0.004)),
+        (part: "head", bone: "Head", x: (0.035, -0.986, 0.163), y: (0.993, 0.052, 0.104)),
+        (part: "left_upper_arm", bone: "LeftArm", x: (1.000, -0.002, -0.006), y: (0.002, 1.000, 0.006)),
+        (part: "left_forearm", bone: "LeftForeArm", x: (1.000, 0.000, 0.012), y: (0.007, 0.839, -0.544)),
+        (part: "left_hand", bone: "LeftHand", x: (1.000, 0.000, 0.012), y: (0.007, 0.839, -0.544)),
+        (part: "left_thigh", bone: "LeftUpLeg", x: (0.998, 0.057, 0.021), y: (-0.060, 0.981, 0.187)),
+        (part: "left_shin", bone: "LeftLeg", x: (0.964, 0.095, -0.247), y: (-0.074, 0.993, 0.092)),
+        (part: "left_foot", bone: "LeftFoot", x: (0.999, -0.034, -0.022), y: (0.034, 0.999, 0.039)),
+        (part: "right_upper_arm", bone: "RightArm", x: (-0.999, 0.002, -0.042), y: (0.002, 1.000, -0.012)),
+        (part: "right_forearm", bone: "RightForeArm", x: (-1.000, 0.000, 0.004), y: (0.003, 0.731, 0.682)),
+        (part: "right_hand", bone: "RightHand", x: (-1.000, 0.000, 0.004), y: (0.003, 0.731, 0.682)),
+        (part: "right_thigh", bone: "RightUpLeg", x: (0.998, -0.056, -0.025), y: (0.060, 0.981, 0.185)),
+        (part: "right_shin", bone: "RightLeg", x: (0.996, -0.076, 0.042), y: (0.072, 0.993, 0.094)),
+        (part: "right_foot", bone: "RightFoot", x: (0.996, 0.061, -0.062), y: (-0.059, 0.998, 0.031)),
+    ],
+)

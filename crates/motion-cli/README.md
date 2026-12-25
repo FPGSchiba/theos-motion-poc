@@ -17,6 +17,16 @@ from the current folder. `--out` must not exist, and its folder must; both are c
 anything is measured. Build with `--release`: the times of a debug build say little, and the file
 records which build it was. Nothing else should run on the machine meanwhile.
 
+## `motion fetch-clips`
+
+```text
+motion fetch-clips [--list clips/clips.ron] [--data data]
+```
+
+Fetches the clips of the list, retargets them to the body and records them in `data/LICENSES.md`. Run
+it from the root of the repository. It prints per clip what the joints' axes dropped, what goes beyond
+joint limits, how low the feet get and how fast the hands are, and fails when a clip failed.
+
 ## `motion measure`
 
 ```text
