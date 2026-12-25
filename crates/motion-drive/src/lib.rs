@@ -13,6 +13,7 @@ mod error;
 pub mod helper;
 mod shoves;
 mod stage;
+pub mod sweep;
 mod track;
 
 pub use clips::LoadedClip;

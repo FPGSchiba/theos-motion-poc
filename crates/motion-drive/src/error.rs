@@ -178,4 +178,10 @@ pub enum DriveError {
         /// What went wrong.
         source: RecordError,
     },
+    /// A sweep plan is not valid.
+    #[error("the sweep plan is not valid: {}", problems.join("; "))]
+    Plan {
+        /// Every broken rule, each with the key it is about.
+        problems: Vec<String>,
+    },
 }
