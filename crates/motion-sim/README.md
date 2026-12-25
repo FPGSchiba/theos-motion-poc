@@ -33,7 +33,7 @@ and can call `World::states` before every step.
 ## What the world leaves to its caller
 
 - It applies neither the shoves nor the helper of a scene and plays no clips: whoever drives it
-  turns them into `Controls` (P08). It logs a warning when a scene has shoves or a helper.
+  turns them into `Controls` (P08).
 - It does not end at `scene.steps`, and it judges nothing. A broken simulation gives NaN, or absurd
   finite numbers; the caller ends the episode.
 - A new episode needs a new `World`. There is no reset.
