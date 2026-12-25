@@ -127,6 +127,30 @@ fn a_deleted_or_changed_bvh_is_fetched_again_and_the_rows_keep_their_dates() {
 
 // AC: MP-03.4
 #[test]
+fn another_address_with_the_same_member_name_replaces_the_bvh_and_its_row() {
+    let (a, b) = (
+        zip_of(&[("w.bvh", bvh_text(20).as_bytes())]),
+        zip_of(&[("w.bvh", bvh_text(10).as_bytes())]),
+    );
+    let server = Server::start(&[("/a.zip", Reply::ok(&a)), ("/b.zip", Reply::ok(&b))]);
+    let first = Entry::new("walk", Some("w.bvh"), server.url("/a.zip"), &a);
+    let world = World::new(std::slice::from_ref(&first));
+    world.run_well(24);
+    let file = "made-up/w.bvh";
+    assert_eq!(world.read(&format!("data/{file}")), bvh_text(20));
+    let second = Entry::new("walk", Some("w.bvh"), server.url("/b.zip"), &b);
+    world.list(std::slice::from_ref(&second));
+    world.run_well(25);
+    assert_eq!(server.requests(), 2);
+    assert_eq!(world.read(&format!("data/{file}")), bvh_text(10));
+    let row = world.row(file).expect("a row");
+    assert_eq!(row.url, second.url);
+    assert_eq!(row.sha256, sha256_hex(bvh_text(10).as_bytes()));
+    world.assert_licences_pass();
+}
+
+// AC: MP-03.4
+#[test]
 fn a_new_title_changes_the_row_of_the_bvh_but_not_its_date() {
     let (server, [punch, _]) = two_clips();
     let world = World::new(std::slice::from_ref(&punch));

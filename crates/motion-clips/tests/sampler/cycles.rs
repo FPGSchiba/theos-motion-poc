@@ -192,6 +192,47 @@ fn nothing_jumps_at_the_seam() {
 
 // AC: MP-03.3
 #[test]
+fn a_loop_that_is_not_quite_closed_has_no_jump_at_the_seam() {
+    let mut clip = cyclic_clip();
+    let last = clip.frames() - 1;
+    // The last root frame is 0.9 mm too high, the last frame of one joint is turned by 0.0018 rad:
+    // both are within what the contract accepts for a closed loop.
+    clip.root.positions[last][1] += 0.0009;
+    let track = clip
+        .joints
+        .iter_mut()
+        .find(|track| track.joint == "left_thigh")
+        .expect("a tracked joint");
+    let turned =
+        motion_clips::rotation::exp(DVec3::new(0.0018, 0.0, 0.0)) * quat(track.rotations[last]);
+    track.rotations[last] = motion_clips::rotation::array(turned);
+    let sampler = ClipSampler::new(&clip, &standin()).expect("a fitting clip");
+    let duration = sampler.duration();
+    for n in 1..4 {
+        let t = f64::from(n) * duration;
+        let (a, b) = (
+            sampler.sample_exact(t - 1e-7).expect("a pose"),
+            sampler.sample_exact(t + 1e-7).expect("a pose"),
+        );
+        assert!(
+            (a.root.position - b.root.position).length() < 1e-5,
+            "seam {n}: position"
+        );
+        assert!(
+            angle(a.root.rotation.inverse() * b.root.rotation) < 1e-5,
+            "seam {n}: root"
+        );
+        for (x, y) in a.joints.iter().zip(&b.joints) {
+            assert!(
+                angle(x.rotation.inverse() * y.rotation) < 1e-5,
+                "seam {n}: joint"
+            );
+        }
+    }
+}
+
+// AC: MP-03.3
+#[test]
 fn a_cyclic_clip_of_two_frames_turns_and_moves_on() {
     let body = standin();
     let motion = Motion {
