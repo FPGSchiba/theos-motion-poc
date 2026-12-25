@@ -218,3 +218,44 @@ fn pose_at_end(
     });
     Ok(Some(places.collect()))
 }
+
+#[cfg(test)]
+mod tests {
+    use motion_formats::body::{self, Body};
+    use motion_formats::episode::{Contact, ContactOther};
+    use motion_formats::ground::Ground;
+
+    use super::*;
+
+    fn human() -> Body {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../bodies/human.body.ron");
+        body::load(&std::fs::read_to_string(path).expect("the body")).expect("a valid body")
+    }
+
+    #[test]
+    fn a_step_that_is_broken_and_a_fall_stops_the_episode() {
+        let body = human();
+        let rule = FallRule::new(&body, &Ground::Flat { friction: 0.8 }).expect("a rule");
+        let chest = body.part_index("chest").expect("a chest");
+        let state = |position| PartState {
+            position,
+            rotation: [0.0, 0.0, 0.0, 1.0],
+            velocity: [0.0; 3],
+            angular_velocity: [0.0; 3],
+        };
+        let mut step = empty_step();
+        step.parts = body.parts.iter().map(|p| state(p.position)).collect();
+        assert_eq!(end_at(&step, &rule), None);
+        step.contacts.push(Contact {
+            part: u32::try_from(chest).expect("a small index"),
+            other: ContactOther::Ground,
+            point: [0.0; 3],
+            normal: [0.0, 1.0, 0.0],
+            impulse: 1.0,
+        });
+        assert_eq!(end_at(&step, &rule), Some(EndReason::Fell));
+        step.parts[chest].velocity[0] = f32::NAN;
+        assert!(rule.is_fallen(&step));
+        assert_eq!(end_at(&step, &rule), Some(EndReason::Stopped));
+    }
+}

@@ -32,8 +32,15 @@ impl Driver {
     /// The driver of `stage` in a world that runs with `settings`.
     ///
     /// # Errors
-    /// Those of [`Track::new`] and [`Shoves::new`].
+    /// [`DriveError::Simulation`] for settings that break a rule, and those of [`Track::new`] and
+    /// [`Shoves::new`].
     pub fn new(stage: &Stage, settings: &PhysicsSettings) -> Result<Self, DriveError> {
+        settings
+            .validate()
+            .map_err(|source| DriveError::Simulation {
+                scene: stage.scene.name.clone(),
+                source: source.into(),
+            })?;
         let step_seconds = 1.0 / f64::from(settings.steps_per_second);
         let pelvis = stage.body.pelvis().ok_or_else(|| DriveError::NoPelvis {
             body: stage.body.name.clone(),

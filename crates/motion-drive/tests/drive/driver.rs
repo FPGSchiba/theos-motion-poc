@@ -1,12 +1,16 @@
 //! What the driver puts into the controls of a step: targets, helper and pushes. Everything is
 //! synthetic.
 
+use std::error::Error;
+
 use motion_clips::part_states;
 use motion_clips::rotation::{array, exp, quat, vec3};
-use motion_drive::{Driver, Shoves, Stage, helper};
+use motion_drive::episode::{self, Setup};
+use motion_drive::{DriveError, Driver, Shoves, Stage, Track, helper};
 use motion_formats::body::Body;
 use motion_formats::episode::{HelperWrench, PartState};
 use motion_formats::ground::Ground;
+use motion_formats::physics::PhysicsSettings;
 use motion_formats::scene::{HelperSettings, Pose as StartPose, Shove};
 use motion_sim::settings::standard;
 use motion_sim::{Controls, Push};
@@ -104,6 +108,34 @@ fn the_wrench_is_that_of_the_states_and_the_track_at_the_start_of_the_step() {
         let late = track.pose_held(time(step)).root;
         let wrong = helper::wrench(settings_of(&free), &late, &states[pelvis]);
         assert_ne!(expected, wrong, "step {step}");
+    }
+}
+
+// AC: MP-08.1, MP-08.2
+#[test]
+fn the_times_of_a_step_follow_the_steps_per_second() {
+    let stage = with_helper(&stage(&human()), |helper| {
+        helper.max_up_force = 1e6;
+        helper.max_side_force = 1e6;
+        helper.max_upright_torque = 1e6;
+    });
+    let settings = PhysicsSettings {
+        steps_per_second: 120,
+        ..standard()
+    };
+    let dt = 1.0 / 120.0;
+    let track = Track::new(&stage, dt).expect("a track");
+    let driver = Driver::new(&stage, &settings).expect("a driver");
+    let pelvis = stage.body.pelvis().expect("a pelvis");
+    let mut controls = Controls::rest(&stage.body);
+    for step in [1, 121, 200] {
+        let states = far_off(&stage, step);
+        driver.drive(step, &states, &mut controls);
+        let end = track.pose_held(f64::from(step + 1) * dt);
+        assert_eq!(controls.targets, end.targets(&stage.body), "step {step}");
+        let goal = track.pose_held(f64::from(step) * dt).root;
+        let wrench = helper::wrench(settings_of(&stage), &goal, &states[pelvis]);
+        assert_eq!(controls.helper, wrench, "step {step}");
     }
 }
 
@@ -233,4 +265,25 @@ fn the_start_is_the_track_at_time_0_and_none_in_the_rest_pose() {
 
     stage.scene.start.pose = StartPose::Rest;
     assert_eq!(start(&stage), None);
+}
+
+#[test]
+fn a_step_of_no_length_is_refused_by_the_name_of_the_setting() {
+    let stage = stage(&human());
+    let settings = PhysicsSettings {
+        steps_per_second: 0,
+        ..standard()
+    };
+    let setup = Setup {
+        settings: &settings,
+        commit: "",
+        conditions: None,
+    };
+    let run = episode::run(&stage, &setup, None).expect_err("an error");
+    let driver = Driver::new(&stage, &settings).expect_err("an error");
+    for error in [run, driver] {
+        assert!(matches!(error, DriveError::Simulation { .. }), "{error}");
+        let cause = error.source().expect("a cause").to_string();
+        assert!(cause.contains("steps_per_second"), "{cause}");
+    }
 }

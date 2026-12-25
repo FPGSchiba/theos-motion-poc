@@ -7,7 +7,7 @@ use std::path::PathBuf;
 
 use motion_clips::part_states;
 use motion_drive::episode::{self, CONTROLLER, OpenRecorder, Played, Setup};
-use motion_drive::{DriveError, Stage, helper};
+use motion_drive::{DriveError, Stage, Track, helper};
 use motion_formats::clip::Clip;
 use motion_formats::conditions::{ConditionValue, Conditions};
 use motion_formats::episode::{EndReason, EpisodeReader, EpisodeWriter, Header, Step};
@@ -147,32 +147,40 @@ fn the_wrench_of_a_recorded_step_is_that_of_the_states_before_it() {
     }
 }
 
-#[test]
-fn the_reference_is_the_clip_at_the_end_of_every_step_and_ends_with_it() {
-    // A punch as the base lasts 1.2 s, so 72 steps; the ground does not raise it.
-    let mut scene = scene(90);
-    scene.ground = bumpy(20.0);
-    let (_data, stage) = load(scene, &punch(&human()));
-    let track = track_of(&stage);
-    let poses: Vec<Option<Vec<PartPose>>> = (0..90)
+/// The parts of the track of `stage` at the end of each of `steps` steps of `dt` s.
+fn poses_at_step_ends(stage: &Stage, dt: f64, steps: u32) -> Vec<Option<Vec<PartPose>>> {
+    let track = Track::new(stage, dt).expect("a track");
+    (0..steps)
         .map(|step| {
-            let pose = track.pose(time(step))?;
+            let pose = track.pose(f64::from(step + 1) * dt)?;
             let joints: Vec<[f32; 4]> = pose.joints.iter().map(|j| j.rotation).collect();
             let parts = part_poses(&stage.body, pose.root.position, pose.root.rotation, &joints);
-            let parts = parts.expect("one tree").into_iter();
-            Some(
-                parts
-                    .map(|p| PartPose {
-                        position: p.position,
-                        rotation: p.rotation,
-                    })
-                    .collect(),
-            )
+            let place = |p: motion_formats::kinematics::PartPose| PartPose {
+                position: p.position,
+                rotation: p.rotation,
+            };
+            Some(parts.expect("one tree").into_iter().map(place).collect())
         })
-        .collect();
-    assert_eq!(poses.iter().filter(|p| p.is_some()).count(), 72);
-    assert!(poses[71].is_some());
-    assert_eq!(run(&stage).reference, Some(Reference::new(poses)));
+        .collect()
+}
+
+#[test]
+fn the_reference_is_the_clip_at_the_end_of_every_step_and_ends_with_it() {
+    // A punch as the base lasts 1.2 s; the ground does not raise it.
+    let mut scene = scene(150);
+    scene.ground = bumpy(20.0);
+    let (_data, stage) = load(scene, &punch(&human()));
+    for (rate, with_pose) in [(60, 72), (120, 144)] {
+        let settings = PhysicsSettings {
+            steps_per_second: rate,
+            ..standard()
+        };
+        let poses = poses_at_step_ends(&stage, 1.0 / f64::from(rate), 150);
+        assert_eq!(poses.iter().filter(|p| p.is_some()).count(), with_pose);
+        assert!(poses[with_pose - 1].is_some());
+        let played = episode::run(&stage, &setup(&settings), None).expect("an episode");
+        assert_eq!(played.reference, Some(Reference::new(poses)), "{rate}/s");
+    }
 }
 
 #[test]
@@ -260,19 +268,24 @@ fn two_runs_are_equal_bit_for_bit() {
 }
 
 #[test]
-fn a_recorder_gets_the_whole_episode() {
-    let (data, stage) = load(scene(30), &walk(&human()));
-    let path = data.path().join("run.episode.msgpack");
-    let open = |header: &Header| -> Result<Box<dyn Recorder>, RecordError> {
-        Ok(Box::new(FileRecorder::create(&path, header)?))
-    };
-    let settings = standard();
-    let played = episode::run(&stage, &setup(&settings), Some(&open)).expect("an episode");
-    let file = BufReader::new(File::open(&path).expect("the file"));
-    let read = Episode::read(EpisodeReader::new(file).expect("a header")).expect("an episode");
-    assert_eq!(bytes(&read), bytes(&played.episode));
-    assert_eq!(bytes(&read), std::fs::read(&path).expect("the bytes"));
-    assert_eq!(bytes(&read), bytes(&run(&stage).episode));
+fn a_recorder_gets_the_whole_episode_however_it_ends() {
+    let mut falling = scene(180);
+    falling.helper = None;
+    for (scene, reason) in [(scene(30), EndReason::Finished), (falling, EndReason::Fell)] {
+        let (data, stage) = load(scene, &walk(&human()));
+        let path = data.path().join("run.episode.msgpack");
+        let open = |header: &Header| -> Result<Box<dyn Recorder>, RecordError> {
+            Ok(Box::new(FileRecorder::create(&path, header)?))
+        };
+        let played = episode::run(&stage, &setup(&standard()), Some(&open)).expect("an episode");
+        let file = BufReader::new(File::open(&path).expect("the file"));
+        let read = Episode::read(EpisodeReader::new(file).expect("a header")).expect("an episode");
+        assert_eq!(read.end().reason, reason);
+        assert_eq!(read.steps().last(), played.episode.steps().last());
+        assert_eq!(bytes(&read), bytes(&played.episode));
+        assert_eq!(bytes(&read), std::fs::read(&path).expect("the bytes"));
+        assert_eq!(bytes(&read), bytes(&run(&stage).episode));
+    }
 }
 
 /// A recorder that fails at `step`, or at the end.

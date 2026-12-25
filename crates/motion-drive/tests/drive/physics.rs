@@ -14,6 +14,7 @@ use motion_formats::episode::{PartState, Step};
 use motion_formats::ground::Ground;
 use motion_formats::physics::PhysicsSettings;
 use motion_formats::scene::{HelperSettings, Pose as StartPose, Shove};
+use motion_metrics::FallRule;
 use motion_sim::settings::standard;
 use motion_sim::world::empty_step;
 use motion_sim::{Controls, World};
@@ -206,6 +207,9 @@ fn the_springs_of_our_scenes_do_not_chatter() {
     let start = driver.start().expect("a start");
     let mut world = World::new(&body, &stage.scene, &settings, start.as_deref()).expect("a world");
     let steps = play(&mut world, &driver, 300, |_| ());
+    let rule = FallRule::new(&body, &stage.scene.ground).expect("a rule");
+    let fall = steps.iter().position(|step| rule.is_fallen(step));
+    assert_eq!(fall, None, "the doll walks");
     let torques: Vec<DVec3> = steps[SETTLING..]
         .iter()
         .map(|step| vec3(step.helper.torque))
