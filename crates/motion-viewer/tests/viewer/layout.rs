@@ -110,7 +110,7 @@ fn one_episode_gets_one_view() {
 }
 
 #[test]
-fn the_layout_becomes_the_default_once_it_is_complete() {
+fn the_layout_becomes_active_and_the_default_once_it_is_complete() {
     let (stream, storage) = memory();
     send_layout(&stream, &[(Side::A, "x".to_owned())]).expect("sent");
     let messages: Vec<LogMsg> = storage
@@ -125,6 +125,7 @@ fn the_layout_becomes_the_default_once_it_is_complete() {
     let Some(LogMsg::BlueprintActivationCommand(last)) = messages.last() else {
         panic!("the activation is not the last message");
     };
-    assert!(last.make_default && !last.make_active);
+    // A viewer that shows an older recording keeps its active layout when only the default changes.
+    assert!(last.make_active && last.make_default);
     assert!(messages.iter().all(|m| *m.store_id() == last.blueprint_id));
 }

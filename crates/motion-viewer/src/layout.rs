@@ -29,8 +29,9 @@ const CAMERA: &str = "EyeControls3D";
 /// Sends the layout for episodes shown side by side, each with the name of its view.
 ///
 /// Every episode has a 3D view that follows its own body; the helper shares are in one plot below.
-/// It becomes the default layout of the application. With `RERUN=off` in the environment rerun
-/// cannot make a layout: then there is only a warning.
+/// It becomes the active layout of the application and its default. The default alone is not enough:
+/// a viewer that has shown another recording keeps the active layout of that one. With `RERUN=off`
+/// in the environment rerun cannot make a layout: then there is only a warning.
 ///
 /// # Errors
 /// When rerun cannot start the streams in which the layout is made.
@@ -54,7 +55,7 @@ pub fn send_layout(
         .enabled(true)
         .memory()?;
     let activation = BlueprintActivation {
-        make_active: false,
+        make_active: true,
         make_default: true,
     };
     blueprint.send(&memory, activation)?;

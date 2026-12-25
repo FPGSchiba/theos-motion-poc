@@ -17,7 +17,7 @@ use crate::layout::send_layout;
 use crate::rerun_recorder::{RerunRecorder, Side};
 use unfinished::{Unfinished, Writer};
 
-/// The name under which rerun keeps what a user changes in the views.
+/// The name under which rerun keeps the layout; every replay replaces the one before.
 const APPLICATION: &str = "motion-replay";
 
 /// An episode that was written into a recording.
