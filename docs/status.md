@@ -9,7 +9,7 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
 | P00 | Foundation and gate | 0 | done | #2 | #3 |
 | P01 | Contracts | 0 | done | #6 | #7 |
 | P02 | Doll and world | 1 | done | #14 | #29 |
-| P03 | Clip pipeline | 1 | spec-pr | #11 | |
+| P03 | Clip pipeline | 1 | pr-open | #11 | #22 |
 | P04 | Recorder and viewer | 1 | spec-pr | #12 | |
 | P05 | Training bridge | 1 | done | #15 | #21 |
 | P06 | PPO trainer | 1 | done | #16 | #25 |
@@ -24,7 +24,7 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
 
 | Phase | Worktree | Branch | Owns | Uses |
 |---|---|---|---|---|
-| P03 (refinement) | `.worktrees/P03-clip-pipeline-spec` | `spec/P03-clip-pipeline` | `docs/specs/phases/P03-clip-pipeline.md`, decision 0008; planned for the build: `crates/motion-clips/**`, `crates/motion-import/**`, `crates/motion-cli/src/commands/fetch_clips.rs`, `clips/**`, `data/LICENSES.md`, forward kinematics in `crates/motion-formats` (own PR) | contracts `clip`, `body`, `scene`; `bodies/human.body.ron` (P02) |
+| P03 (build) | `.worktrees/P03-clip-pipeline` | `phase/P03-clip-pipeline` | `crates/motion-clips/**`, `crates/motion-import/**`, `crates/motion-cli/src/commands/fetch_clips.rs`, `clips/**`, `data/LICENSES.md` | contracts `clip`, `body`, `scene`; `bodies/human.body.ron` (P02); the skeleton of `crates/motion-cli` (P04) |
 | P04 (refinement) | `.worktrees/P04-recorder-viewer-spec` | `spec/P04-recorder-viewer` | `docs/specs/phases/P04-recorder-and-viewer.md`, decision 0009, the advisory exceptions in `deny.toml` (own PR); planned for the build: `crates/motion-record/**`, `crates/motion-viewer/**`, `crates/motion-cli/src/commands/replay.rs` | contracts `episode`, `body`, `scene`; `part_poses` (P03); the skeleton of `crates/motion-cli` |
 
 ## Result questions
@@ -87,3 +87,9 @@ pass  github
 - P05: no results of the bench are committed for macOS either: the machine was never quiet enough
   while a session ran. The same command with `bridge-macos.json`, if the numbers are wanted; no
   criterion needs them.
+- P03: `motion fetch-clips` and the gate have not run on a Windows machine; the `windows` job of
+  `platforms` stands in, whose tests run the command's whole path against a local server and check that a
+  clip is the same file as on macOS and Linux. To run it, from the root of the repository:
+  `cargo run --release -p motion-cli -- fetch-clips`, then `cargo xtask gate`. The first run downloads
+  7 MB and must leave `data/LICENSES.md` unchanged; every machine needs it once before P08 or P10
+  plays the clips.
