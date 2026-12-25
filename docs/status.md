@@ -11,7 +11,7 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
 | P02 | Doll and world | 1 | pr-open | #14 | #29 |
 | P03 | Clip pipeline | 1 | spec-pr | #11 | |
 | P04 | Recorder and viewer | 1 | spec-pr | #12 | |
-| P05 | Training bridge | 1 | in-progress | #15 | |
+| P05 | Training bridge | 1 | pr-open | #15 | #21 |
 | P06 | PPO trainer | 1 | done | #16 | #25 |
 | P07 | Metrics | 1 | done | #10 | #24 |
 | P08 | Driven doll | 2 | todo | | |
@@ -77,3 +77,8 @@ pass  github
 - P02: the gate and `motion bench` have not run on a Windows machine; the `windows` job of `platforms`
   stands in, whose tests run the command. To run them: `cargo xtask gate`, then
   `cargo run --release -p motion-cli -- bench --out bench.json` (delete the file afterwards).
+- P05: the gate and the bench of the bridge have not run on a Windows machine; the `windows` job of
+  `platforms` stands in, whose tests build and step the bridge. To run them on `main`:
+  `cargo xtask gate`, then
+  `uv run python tests/bridge/bench.py --out docs/results/bridge-windows.json` with nothing else
+  running (about 0.1 ms of work per environment and step, 1 to all threads).
