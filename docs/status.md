@@ -14,7 +14,7 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
 | P05 | Training bridge | 1 | done | #15 | #21 |
 | P06 | PPO trainer | 1 | done | #16 | #25 |
 | P07 | Metrics | 1 | done | #10 | #24 |
-| P08 | Driven doll | 2 | spec-pr | #36 | |
+| P08 | Driven doll | 2 | pr-open | #36 | #38 |
 | P09 | Standing task | 2 | todo | | |
 | P10 | Imitation | 3 | todo | | |
 | P11 | Comparison and answer | 4 | todo | | |
@@ -24,7 +24,7 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
 
 | Phase | Worktree | Branch | Owns | Uses |
 |---|---|---|---|---|
-| P08 (refinement) | `.worktrees/P08-driven-doll-spec` | `spec/P08-driven-doll` | `docs/specs/phases/P08-driven-doll.md`, `docs/decisions/0013-driving-the-doll.md`; in the build: the scene contract (version 2), `crates/motion-drive`, `scenes/`, `motion sweep`, `motion measure` | `motion-sim`, `motion-clips`, `motion-metrics`, `motion-record`, the other contracts |
+| P08 | `.worktrees/P08-driven-doll` | `phase/P08-driven-doll` | `crates/motion-drive`, `scenes/`, `motion sweep`, `motion measure`, `motion-metrics::measure`, `PlacedClip` of `motion-clips`, the bench of `motion-sim`; the scene contract (version 2, merged with #37) | `motion-sim`, `motion-clips`, `motion-metrics`, `motion-record`, the other contracts |
 
 ## Result questions
 
@@ -95,3 +95,32 @@ pass  github
 - P04: the gate and the viewer have not run on a Windows machine. To check both: `cargo xtask gate`,
   and `cargo run -p motion-cli -- replay docs/contracts/examples/fall.episode.msgpack`, which opens a
   window (it needs `uv`) and ends when the window is closed.
+- P08: `internal_pgs_iterations` has to be decided before P09 trains, since it is part of every policy
+  (phase spec §5.7). Measured on macOS (Apple silicon) with `scenes/pgs.sweep.ron` and `motion bench`,
+  nothing else running; the elbow is that of P02, whose body file asks for 0.20 rad:
+
+  | Iterations | Step, 1 doll | Joint error on bumps | Helper share | Peak fist speed over the clip's | Spread | Elbow under load |
+  |---|---|---|---|---|---|---|
+  | 1 (now) | 0.095 ms | 11.1 cm | 69.9 % | 125 % | 7.2 % | 0.81 rad |
+  | 2 | 0.118 ms | 11.0 cm | 70.6 % | 111 % | 3.7 % | not measured |
+  | 4 | 0.166 ms | 14.0 cm | 71.0 % | 103 % | 3.9 % | 0.39 rad |
+  | 8 | 0.265 ms | 14.9 cm | 71.1 % | 99 % | 3.8 % | not measured |
+
+  The spec expected 4 at a fifth more time. The numbers do not confirm that: 4 costs 75 % more and follows
+  the walk worse. Recommendation: 2, which takes most of the gain in the punch for 24 % more time and no
+  loss in the walk. R1 is run after this decision.
+- P08: the rule for the best setting of R1 (lowest helper share among those that stay up and keep pace,
+  decision 0013) picks a doll that does not walk. In the first full sweep it is 0.90 m, 2000 N/m, 450 N
+  up: the share is 61 %, "good" by R1, but the hips sink to about 0.70 m, the feet trail behind and slide
+  2.4 m per footstep, and the helper pulls sideways with 48 % of the weight. The fall rule only sees hips
+  below 0.49 m. At the setting of §5.7 (0.95 m, 10000 N/m, 500 N) the hips stay at 0.88 m, the share is
+  70 % and the feet slide 0.5 m, still without a step in front of the body. It is no error of the driving:
+  with the feet in the air the legs follow the clip. Nothing was tuned. To decide: whether P10 starts from
+  this setting and R3 compares with it, or whether "keeps pace" also needs a limit, for example on the
+  joint error. Recommendation: keep R1 and its rule as they are and report the values beside it, and let
+  P10's spec choose its start from the 33 usable settings.
+- P08: the gate, `motion sweep` and `motion measure` have not run on a Windows machine; the `windows` job
+  of `platforms` stands in, whose tests run both commands on synthetic clips. To run them from the root
+  of the repository, after `motion fetch-clips`: `cargo xtask gate`, then
+  `cargo run --release -p motion-cli -- sweep --plan scenes/r1.sweep.ron --out r1-windows.json` (some
+  seconds after the build; a check only, delete the file afterwards).

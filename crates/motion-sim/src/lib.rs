@@ -16,6 +16,6 @@ pub mod settings;
 mod start;
 pub mod world;
 
-pub use controls::{Controls, Push};
+pub use controls::{Controls, NO_HELPER, Push};
 pub use error::SimError;
 pub use world::World;

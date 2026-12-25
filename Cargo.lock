@@ -2601,6 +2601,9 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "clap",
+ "glam 0.33.12",
+ "motion-clips",
+ "motion-drive",
  "motion-formats",
  "motion-import",
  "motion-metrics",
@@ -2621,6 +2624,26 @@ dependencies = [
  "libm",
  "motion-formats",
  "thiserror",
+]
+
+[[package]]
+name = "motion-drive"
+version = "0.1.0"
+dependencies = [
+ "glam 0.33.12",
+ "motion-clips",
+ "motion-formats",
+ "motion-metrics",
+ "motion-record",
+ "motion-sim",
+ "rayon",
+ "ron",
+ "serde",
+ "serde_path_to_error",
+ "sha2 0.11.3",
+ "tempfile",
+ "thiserror",
+ "tracing",
 ]
 
 [[package]]
@@ -2724,7 +2747,6 @@ dependencies = [
  "motion-formats",
  "rapier3d",
  "thiserror",
- "tracing",
  "tracing-subscriber",
 ]
 

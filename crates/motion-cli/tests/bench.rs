@@ -196,3 +196,42 @@ fn outside_a_checkout_there_is_an_error() -> TestResult {
     assert!(!out.exists());
     Ok(())
 }
+
+#[test]
+fn the_internal_pgs_iterations_are_written_to_the_file() -> TestResult {
+    let dir = TempDir::new()?;
+    let out = dir.path().join("b.json");
+    let output = bench(&[
+        "--out",
+        &out.to_string_lossy(),
+        "--steps",
+        "3",
+        "--dolls",
+        "1",
+        "--internal-pgs-iterations",
+        "4",
+    ])?;
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    let found = results::load(&std::fs::read_to_string(&out)?)?;
+    let mut expected = motion_sim::settings::standard();
+    expected.internal_pgs_iterations = 4;
+    assert_eq!(found.physics, Physics::Rapier(expected));
+    Ok(())
+}
+
+#[test]
+fn zero_internal_pgs_iterations_are_a_usage_error() -> TestResult {
+    let dir = TempDir::new()?;
+    let out = dir.path().join("b.json");
+    let output = refused_bench(&[
+        "--out",
+        &out.to_string_lossy(),
+        "--steps",
+        ENDLESS,
+        "--internal-pgs-iterations",
+        "0",
+    ])?;
+    assert_eq!(output.status.code(), Some(2), "{}", stderr(&output));
+    assert!(!out.exists());
+    Ok(())
+}

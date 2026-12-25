@@ -5,6 +5,7 @@ use std::time::{Duration, Instant};
 use motion_formats::body::{Body, Role};
 use motion_formats::episode::PartState;
 use motion_formats::ground::Ground;
+use motion_formats::physics::PhysicsSettings;
 use rapier3d::prelude::PhysicsWorld;
 
 use super::GROUND_SEED;
@@ -41,15 +42,18 @@ pub(super) struct Crowd {
 
 impl Crowd {
     /// `count` dolls of the body, each above its place in the grid, standing on bumpy ground.
-    pub(super) fn new(body: &Body, count: u32) -> Result<Self, SimError> {
+    pub(super) fn new(
+        body: &Body,
+        count: u32,
+        settings: &PhysicsSettings,
+    ) -> Result<Self, SimError> {
         let chest = chest_index(body).ok_or(SimError::BenchPlan {
             reason: "the body has no part with the role Chest",
         })?;
         let pelvis = body.parts[pelvis_index(body)?].position;
-        let settings = settings::standard();
         // The push acts during the first step only: its force is the impulse over that step.
         let push_force = PUSH_IMPULSE_NS / settings.dt();
-        let mut physics = settings::physics_world(&settings)?;
+        let mut physics = settings::physics_world(settings)?;
         ground::insert(&mut physics, &ground_for(count))?;
         let mut filter = PairFilter::default();
         let mut dolls = Vec::new();

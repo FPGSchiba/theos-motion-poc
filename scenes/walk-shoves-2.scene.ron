@@ -1,0 +1,45 @@
+// The walk on bumpy ground (ground seed 7) for 30 s, with 5 shoves on the chest of 6 steps each.
+// These ten scenes are the fixed scenes of R1, R3 and MP-11.1. They and the grid of the sweep
+// do not change after the first full run (P08 spec, 5.8).
+(
+    format: "scene",
+    version: 2,
+    name: "walk-shoves-2",
+    body: "bodies/human.body.ron",
+    ground: Bumpy(
+        friction: 0.8,
+        height: 0.05,
+        cell: 0.25,
+        size: 80.0,
+        seed: 7,
+    ),
+    start: (
+        position: (0.0, -25.0),
+        yaw: 0.0,
+        pose: Clip,
+    ),
+    clips: [
+        (file: "clips/walk.clip.json", start_step: 0),
+    ],
+    shoves: [
+        (part: "chest", start_step: 467, steps: 6, force: (350.0, 0.0, 940.0)),
+        (part: "chest", start_step: 672, steps: 6, force: (-910.0, 0.0, -80.0)),
+        (part: "chest", start_step: 1053, steps: 6, force: (-290.0, 0.0, -370.0)),
+        (part: "chest", start_step: 1415, steps: 6, force: (580.0, 0.0, 380.0)),
+        (part: "chest", start_step: 1724, steps: 6, force: (-530.0, 0.0, -90.0)),
+    ],
+    helper: (
+        hip_height: 0.95,
+        stiffness: 10000.0,
+        damping: 1000.0,
+        side_stiffness: 2000.0,
+        side_damping: 200.0,
+        upright_stiffness: 1000.0,
+        upright_damping: 20.0,
+        max_up_force: 500.0,
+        max_side_force: 400.0,
+        max_upright_torque: 400.0,
+    ),
+    seed: 7,
+    steps: 1800,
+)

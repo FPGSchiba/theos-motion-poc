@@ -103,3 +103,42 @@ fn without_a_measured_step_the_share_is_left_out() {
     });
     assert_eq!(share(&episode), None);
 }
+
+fn side_share(episode: &motion_metrics::Episode) -> Option<f64> {
+    value(&measures(episode), "helper_side_share")
+}
+
+#[test]
+fn the_sideways_share_is_the_length_of_x_and_z_over_the_weight() {
+    let episode = episode(30, pushing([30.0, 100.0, 40.0]));
+    let side = side_share(&episode).expect("written");
+    assert!((side - 10.0).abs() < 1e-6, "{side}");
+    let up = share(&episode).expect("written");
+    assert!((up - 20.0).abs() < 1e-6, "{up}");
+}
+
+#[test]
+fn a_purely_upward_force_has_no_sideways_share() {
+    let side = side_share(&episode(30, pushing([0.0, 100.0, 0.0]))).expect("written");
+    assert!(side.abs() < 1e-9, "{side}");
+}
+
+#[test]
+fn an_episode_of_no_steps_has_neither_share() {
+    let empty = episode(0, pushing([30.0, 100.0, 40.0]));
+    assert_eq!(side_share(&empty), None);
+    assert_eq!(share(&empty), None);
+}
+
+#[test]
+fn the_sideways_share_is_a_mean_over_steps() {
+    let first = episode(10, pushing([50.0, 0.0, 0.0]));
+    let second = episode(30, pushing([0.0, 0.0, 0.0]));
+    let sum = Totals::of(&input(&first)).expect("measured")
+        + Totals::of(&input(&second)).expect("measured");
+    let measures = sum
+        .measures(&motion_formats::conditions::Conditions::default())
+        .expect("no condition is reserved");
+    let side = value(&measures, "helper_side_share").expect("written");
+    assert!((side - 2.5).abs() < 1e-6, "{side}");
+}

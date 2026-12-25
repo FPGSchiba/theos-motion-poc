@@ -223,8 +223,9 @@ impl<'a> Track<'a> {
     }
 }
 
-/// Whether `part` is a striker.
-pub(crate) fn is_striker(part: &Part) -> bool {
+/// Whether `part` is a striker: it has the role `Striker`.
+#[must_use]
+pub fn is_striker(part: &Part) -> bool {
     has_role(part, Role::Striker)
 }
 

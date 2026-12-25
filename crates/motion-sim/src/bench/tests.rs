@@ -3,6 +3,7 @@
 use motion_formats::body::Body;
 
 use super::crowd::Crowd;
+use crate::settings::standard;
 
 /// Steps of the fall, 5 s.
 const FALL_STEPS: u32 = 300;
@@ -20,7 +21,7 @@ fn human() -> Body {
 #[test]
 fn the_dolls_fall_and_lie_on_the_bumps() {
     let body = human();
-    let mut crowd = Crowd::new(&body, 9).expect("a crowd");
+    let mut crowd = Crowd::new(&body, 9, &standard()).expect("a crowd");
     for step in 0..FALL_STEPS {
         crowd.step(step == 0);
     }
@@ -45,7 +46,7 @@ const OFF_PUSH_AT_MOST: f32 = 0.25;
 #[test]
 fn the_first_step_pushes_every_chest_in_its_direction() {
     let body = human();
-    let mut crowd = Crowd::new(&body, 9).expect("a crowd");
+    let mut crowd = Crowd::new(&body, 9, &standard()).expect("a crowd");
     crowd.step(true);
     for (k, velocity) in crowd.chest_velocities(&body).iter().enumerate() {
         let k = u32::try_from(k).expect("a small index");

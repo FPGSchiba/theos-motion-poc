@@ -314,24 +314,6 @@ fn an_out_file_in_a_missing_folder_leaves_no_report_and_no_folder() {
     );
 }
 
-// AC: MP-07.4
-#[test]
-fn without_episodes_it_is_a_usage_error() {
-    let (inputs, [flat, _]) = inputs();
-    let outputs = Folder::new();
-    let out = outputs.path().join("measure.json");
-    let before = snapshot(outputs.path());
-    let output = motion(&[&flat, "--out".as_ref(), &out]);
-    assert_eq!(output.status.code(), Some(2), "{}", stderr(&output));
-    assert!(
-        stderr(&output).contains("--episodes"),
-        "{}",
-        stderr(&output)
-    );
-    assert_eq!(snapshot(outputs.path()), before);
-    drop(inputs);
-}
-
 /// The arguments of a run over `scenes` of `inputs`, writing `out` and the reports to `reports`.
 fn run_args<'a>(
     scenes: &[&'a Path],
@@ -397,4 +379,25 @@ fn strikes_with_only_broken_episodes_leaves_an_empty_folder() {
     let listing = fs::read_dir(&reports).expect("the folder is created");
     assert_eq!(listing.count(), 0);
     load(&out);
+}
+
+// AC: MP-07.4
+#[test]
+fn a_strikes_folder_that_is_a_file_or_below_one_is_refused_before_measuring() {
+    let (inputs, [flat, walk]) = inputs();
+    let outputs = Folder::new();
+    outputs.write("blocked", "a file");
+    let out = outputs.path().join("measure.json");
+    for folder in ["blocked", "blocked/sub"] {
+        let reports = outputs.path().join(folder);
+        let before = [snapshot(inputs.path()), snapshot(outputs.path())];
+        let args = run_args(&[&flat, &walk], inputs.path(), &out, &reports);
+        let output = motion(&args);
+        refused(
+            &output,
+            "is a file",
+            &[inputs.path(), outputs.path()],
+            &before,
+        );
+    }
 }

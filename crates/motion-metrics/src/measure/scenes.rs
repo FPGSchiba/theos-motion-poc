@@ -26,10 +26,6 @@ impl SceneFile {
             Err(error) => Err(MeasureError::Scene { path, error }),
         }
     }
-
-    pub fn has_clips(&self) -> bool {
-        self.scene.clips.as_ref().is_some_and(|c| !c.is_empty())
-    }
 }
 
 /// The scenes of `arguments`, in their order: each is a scene file, whatever its name, or a folder

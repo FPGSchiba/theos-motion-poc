@@ -3,6 +3,7 @@
 use motion_formats::conditions::ConditionValue;
 use motion_sim::SimError;
 use motion_sim::bench::{BUILD_PROFILE, Plan, StepTime, measures, run};
+use motion_sim::settings::{physics_world, standard};
 
 use crate::support::human;
 
@@ -32,7 +33,7 @@ fn a_plan_refuses_nonsense() {
 #[test]
 fn the_bench_times_every_number_of_dolls() {
     let plan = Plan::new(&[1, 9, 30], 5).expect("a plan");
-    let times = run(&human(), &plan).expect("a bench");
+    let times = run(&human(), &plan, &standard()).expect("a bench");
     let counts: Vec<u32> = times.iter().map(|t| t.dolls).collect();
     assert_eq!(counts, [1, 9, 30]);
     for time in &times {
@@ -80,4 +81,40 @@ fn the_measures_are_named() {
         assert_eq!(conditions.get("build"), Some(&build));
     }
     assert!(["release", "debug"].contains(&BUILD_PROFILE));
+}
+
+/// The error of the world for `settings`, as text, or `None` where it accepts them.
+fn world_error(settings: &motion_formats::physics::PhysicsSettings) -> Option<String> {
+    physics_world(settings).err().map(|e| e.to_string())
+}
+
+#[test]
+fn the_bench_refuses_the_settings_that_the_world_refuses() {
+    let plan = Plan::new(&[1], 1).expect("a plan");
+    let mut other_version = standard();
+    other_version.rapier_version = "0.0.1".to_owned();
+    let mut no_pgs = standard();
+    no_pgs.internal_pgs_iterations = 0;
+    let mut no_rate = standard();
+    no_rate.steps_per_second = 0;
+    // Whether the world must refuse the settings: it does for another Rapier version; the others
+    // are only checked to be treated as the world treats them, whatever that is.
+    let cases = [(other_version, true), (no_pgs, false), (no_rate, false)];
+    for (settings, must_refuse) in cases {
+        let refused = world_error(&settings);
+        if must_refuse {
+            assert!(refused.is_some(), "the world accepts {settings:?}");
+        }
+        let got = run(&human(), &plan, &settings).err().map(|e| e.to_string());
+        assert_eq!(got, refused, "{settings:?}");
+    }
+}
+
+#[test]
+fn the_bench_runs_with_other_solver_settings() {
+    let plan = Plan::new(&[1], 3).expect("a plan");
+    let mut settings = standard();
+    settings.internal_pgs_iterations = 4;
+    let times = run(&human(), &plan, &settings).expect("a bench");
+    assert_eq!(times.len(), 1);
 }

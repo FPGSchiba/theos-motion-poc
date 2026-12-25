@@ -1,5 +1,6 @@
 //! The errors of the metrics, and of measuring files.
 
+use std::error::Error;
 use std::io;
 use std::path::PathBuf;
 
@@ -117,6 +118,10 @@ pub enum MeasureError {
         /// The file with the same name of a scene.
         second: PathBuf,
     },
+    /// The name of a scene cannot name the episode file that is made of it, or is another
+    /// scene's but for case.
+    #[error(transparent)]
+    SceneName(#[from] crate::SceneNameError),
     /// A scene has no episode.
     #[error("the folder `{}` holds no episode of the scene `{scene}`", folder.display())]
     SceneWithoutEpisode {
@@ -216,6 +221,22 @@ pub enum MeasureError {
         /// The commit that ran it.
         second_commit: String,
     },
+    /// The reference of an episode could not be made, for example a clip is missing.
+    #[error("cannot get the poses to compare the episode `{file}` with: {}", chain(error.as_ref()))]
+    Reference {
+        /// The name of the episode file.
+        file: String,
+        /// What went wrong, with its causes.
+        error: SourceError,
+    },
+    /// The episode of a scene could not be made.
+    #[error("cannot make the episode of the scene `{scene}`: {}", chain(error.as_ref()))]
+    Played {
+        /// The name of the scene.
+        scene: String,
+        /// What went wrong, with its causes.
+        error: SourceError,
+    },
     /// A strike report was asked for a body with a striker that has no limb.
     #[error(
         "the episode `{file}` can have no strike report: its striker `{part}` is the chest or the \
@@ -227,6 +248,21 @@ pub enum MeasureError {
         /// The name of the striker.
         part: String,
     },
+}
+
+/// An error of the caller of a measurement, with its causes.
+pub type SourceError = Box<dyn Error + Send + Sync>;
+
+/// `error` and all its causes, joined by `: `, as the message of an error that holds it.
+fn chain(error: &(dyn Error + 'static)) -> String {
+    let mut text = error.to_string();
+    let mut cause = error.source();
+    while let Some(inner) = cause {
+        text.push_str(": ");
+        text.push_str(&inner.to_string());
+        cause = inner.source();
+    }
+    text
 }
 
 /// The keys in a message: `` `ground`, `steps` ``.

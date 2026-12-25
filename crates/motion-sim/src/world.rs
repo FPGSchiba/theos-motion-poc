@@ -36,8 +36,8 @@ impl World {
     /// by the yaw, moved so that the pelvis is above the position, and raised by `height` on bumpy
     /// ground. That is the caller's job; the world moves nothing.
     ///
-    /// Shoves and the helper of the scene are not applied, and a warning is logged for each of the
-    /// two: the caller turns them into [`Controls`].
+    /// Shoves and the helper of the scene are not applied, and nothing is logged about them: the
+    /// caller turns them into [`Controls`].
     ///
     /// To replay an episode, pass `None` for a scene with `Rest` and the `start` of its header for
     /// one with `Clip`. In both cases [`World::start`] can then be compared with that header.
@@ -61,7 +61,6 @@ impl World {
         let ground = ground::insert(&mut physics, &scene.ground)?;
         let mut filter = PairFilter::default();
         let doll = Doll::insert(&mut physics, &mut filter, body, &start)?;
-        warn_of_ignored(scene);
         Ok(Self {
             physics,
             filter,
@@ -144,24 +143,6 @@ impl World {
         let parts = self.doll.colliders();
         contacts::read(&self.physics, parts, self.ground, &mut step.contacts);
         step.rewards.clear();
-    }
-}
-
-/// Logs what the scene asks for and the world does not do by itself.
-fn warn_of_ignored(scene: &Scene) {
-    let shoves = scene.shoves.as_ref().map_or(0, Vec::len);
-    if shoves > 0 {
-        tracing::warn!(
-            scene = scene.name,
-            shoves,
-            "the world does not apply the shoves of a scene"
-        );
-    }
-    if scene.helper.is_some() {
-        tracing::warn!(
-            scene = scene.name,
-            "the world does not apply the helper of a scene"
-        );
     }
 }
 

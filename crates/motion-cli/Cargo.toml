@@ -14,6 +14,7 @@ path = "src/main.rs"
 [dependencies]
 anyhow.workspace = true
 clap.workspace = true
+motion-drive.workspace = true
 motion-formats.workspace = true
 motion-import.workspace = true
 motion-metrics.workspace = true
@@ -23,6 +24,10 @@ motion-viewer.workspace = true
 tempfile.workspace = true
 tracing-subscriber.workspace = true
 tracing.workspace = true
+
+[dev-dependencies]
+glam = { workspace = true, features = ["f64"] }
+motion-clips.workspace = true
 
 [lints]
 workspace = true

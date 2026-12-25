@@ -8,8 +8,9 @@ use crate::convert::vector;
 use crate::doll::{Doll, PairFilter};
 use crate::error::SimError;
 
-/// A helper that does nothing.
-pub(crate) const NO_HELPER: HelperWrench = HelperWrench {
+/// The wrench of no helper: zero force and zero torque. A scene without a helper has it in every
+/// step.
+pub const NO_HELPER: HelperWrench = HelperWrench {
     force: [0.0; 3],
     torque: [0.0; 3],
 };

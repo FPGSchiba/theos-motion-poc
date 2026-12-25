@@ -9,15 +9,15 @@ use motion_formats::episode::{EndReason, Step};
 use motion_formats::results::{self, Machine, Measure, Physics, Results};
 use motion_formats::{FormatName, FormatVersion, strike};
 use motion_metrics::DETECTION;
-use motion_metrics::measure::{Measurement, Note, Request, run};
+use motion_metrics::measure::{Episodes, Measurement, Note, Request, run};
 
 use crate::support::{
     Folder, bytes, chest_strikes, episode_with, fall_in_step, header, header_of, helper, index,
-    lifted, numbers, still, with_clip, with_conditions,
+    lifted, numbers, still, with_conditions,
 };
 
 /// A change that lets the hand strike with 5 m/s in step 20.
-fn punch(n: u32, step: &mut Step) {
+pub(super) fn punch(n: u32, step: &mut Step) {
     if n == 20 {
         step.parts[index("hand")].velocity = [5.0, 0.0, 0.0];
     }
@@ -26,7 +26,8 @@ fn punch(n: u32, step: &mut Step) {
 fn measure(folder: &Folder, scenes: &[PathBuf], reports: bool) -> Measurement {
     let request = Request {
         scenes,
-        episodes: folder.path(),
+        episodes: Episodes::Folder(folder.path()),
+        reference: &|_| Ok(None),
         commit: &header().commit,
         reports,
     };
@@ -52,7 +53,7 @@ fn points(measurement: &Measurement) -> Vec<Conditions> {
 }
 
 /// The value `name` of the point at `place` of [`points`].
-fn value_of(measurement: &Measurement, place: usize, name: &str) -> Option<f64> {
+pub(super) fn value_of(measurement: &Measurement, place: usize, name: &str) -> Option<f64> {
     let point = &points(measurement)[place];
     let belongs = |m: &&Measure| {
         m.name == name
@@ -67,9 +68,15 @@ fn value_of(measurement: &Measurement, place: usize, name: &str) -> Option<f64> 
         .map(|measure| measure.value)
 }
 
-fn near(value: Option<f64>, expected: f64) {
+pub(super) fn near(value: Option<f64>, expected: f64) {
     let value = value.expect("the value is written");
     assert!((value - expected).abs() < 1e-6, "{value} vs {expected}");
+}
+
+/// [`near`] with the tolerance of the single precision of the records.
+pub(super) fn close(value: Option<f64>, expected: f64) {
+    let value = value.expect("the value is written");
+    assert!((value - expected).abs() < 1e-4, "{value} vs {expected}");
 }
 
 /// The conditions `given`, and those every value of the scene `scene` has.
@@ -322,7 +329,8 @@ fn the_commit_of_the_episodes_is_a_condition_only_when_it_is_another() {
     let commit = "f".repeat(40);
     let request = Request {
         scenes: &scenes,
-        episodes: folder.path(),
+        episodes: Episodes::Folder(folder.path()),
+        reference: &|_| Ok(None),
         commit: &commit,
         reports: false,
     };
@@ -394,29 +402,4 @@ fn a_striker_without_a_limb_gives_one_note_per_scene_and_no_strike_values() {
         assert_eq!(value_of(&measurement, place, "strikes"), None);
     }
     assert_eq!(value_of(&measurement, 2, "strikes"), Some(0.0));
-}
-
-// AC: MP-07.4
-#[test]
-fn clips_that_are_not_read_give_one_note_and_no_joint_error() {
-    let folder = Folder::new();
-    let headers = ["flat", "walk"].map(|scene| with_clip(header_of(scene, 0), "a"));
-    let scenes = headers.each_ref().map(|header| {
-        let scene = &header.scene;
-        folder.scene(&format!("{}.scene.ron", scene.name), scene)
-    });
-    for header in headers {
-        folder.episode(&header.scene.name.clone(), &still(header));
-    }
-    let measurement = measure(&folder, &scenes, false);
-    assert_eq!(measurement.notes, [Note::NoReference]);
-    let message = Note::NoReference.to_string();
-    assert!(
-        message.contains("joint_error") && message.contains("pelvis_drift"),
-        "{message}"
-    );
-    assert_eq!(value_of(&measurement, 0, "compared_time"), Some(0.0));
-    for name in ["joint_error", "pelvis_drift"] {
-        assert_eq!(value_of(&measurement, 0, name), None);
-    }
 }

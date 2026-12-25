@@ -290,3 +290,31 @@ fn nan_times_have_no_pose() {
     assert!(clip.sample(f64::INFINITY).is_none());
     assert!(clip.sample(-1.0).is_none());
 }
+
+#[test]
+fn the_exact_pose_narrows_to_the_pose() {
+    let clip = placed(Some(0.3), 1.0);
+    for t in [0.0, 0.4, 1.1] {
+        let exact = clip.sample_exact(t).expect("a pose");
+        assert_eq!(
+            Some(motion_clips::Pose::from(&exact)),
+            clip.sample(t),
+            "t {t}"
+        );
+    }
+}
+
+#[test]
+fn the_exact_pose_is_none_past_the_end_and_held_at_rest() {
+    let clip = placed(None, 1.0);
+    assert!(clip.sample_exact(50.0).is_none());
+    let held = clip.sample_held_exact(50.0);
+    assert!(held.root.velocity.length() < 1e-12);
+    assert!(held.root.angular_velocity.length() < 1e-12);
+    assert!(
+        held.joints
+            .iter()
+            .all(|j| j.angular_velocity.length() < 1e-12)
+    );
+    assert_eq!(motion_clips::Pose::from(&held), clip.sample_held(50.0));
+}

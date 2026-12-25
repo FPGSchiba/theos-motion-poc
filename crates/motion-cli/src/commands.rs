@@ -2,13 +2,17 @@
 //!
 //! A command is one file `commands/<name>.rs` with its `Args` struct and
 //! `pub fn run(args: Args) -> anyhow::Result<()>`, one line in [`Command`] and one match arm in
-//! [`Command::run`]. What commands share about the files they write is in `commands/files.rs`.
+//! [`Command::run`]. What a command will write is listed and checked with
+//! `commands/outputs.rs`, and written with `commands/files.rs`.
 
 mod bench;
 mod fetch_clips;
 mod files;
 mod measure;
+mod outputs;
+mod pgs;
 mod replay;
+mod sweep;
 
 use clap::Subcommand;
 
@@ -26,6 +30,11 @@ pub enum Command {
     Measure(measure::Args),
     /// Show recorded episodes in the viewer, or save them as a recording.
     Replay(replay::Args),
+    /// Run the sweep of helper settings, the punches and the fixed scenes and write a results file.
+    ///
+    /// Run it from the root of the repository: the plan, the scenes and the bodies are relative to
+    /// the current folder.
+    Sweep(sweep::Args),
 }
 
 impl Command {
@@ -39,6 +48,7 @@ impl Command {
             Self::FetchClips(args) => fetch_clips::run(args),
             Self::Measure(args) => measure::run(args),
             Self::Replay(args) => replay::run(args),
+            Self::Sweep(args) => sweep::run(args),
         }
     }
 }

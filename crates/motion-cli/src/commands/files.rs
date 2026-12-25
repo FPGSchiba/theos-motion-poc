@@ -13,25 +13,6 @@ pub struct NewFile {
     pub text: String,
 }
 
-/// Fails before a long run for what would fail after it: an `out` that exists, and a folder for it
-/// that is missing, unless `created`, a folder that the command creates, holds it.
-///
-/// # Errors
-/// An `out` that exists or has no folder.
-pub fn check_out(out: &Path, created: Option<&Path>) -> anyhow::Result<()> {
-    refuse_existing(out)?;
-    let in_created = created.is_some_and(|folder| out.starts_with(folder));
-    let parent = out.parent().filter(|p| !p.as_os_str().is_empty());
-    if let Some(parent) = parent.filter(|p| !p.is_dir() && !in_created) {
-        bail!(
-            "cannot write {}: the folder {} does not exist",
-            out.display(),
-            parent.display()
-        );
-    }
-    Ok(())
-}
-
 /// Refuses a path where something is, also a link that leads nowhere.
 fn refuse_existing(path: &Path) -> anyhow::Result<()> {
     if path.symlink_metadata().is_ok() {

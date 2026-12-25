@@ -1,0 +1,29 @@
+[package]
+name = "motion-drive"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+repository.workspace = true
+license.workspace = true
+
+[dependencies]
+glam = { workspace = true, features = ["f64"] }
+motion-clips.workspace = true
+motion-formats.workspace = true
+motion-metrics.workspace = true
+motion-record.workspace = true
+motion-sim.workspace = true
+rayon.workspace = true
+ron.workspace = true
+serde.workspace = true
+serde_path_to_error.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

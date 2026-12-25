@@ -1,0 +1,29 @@
+// The sweep of result question R1: 120 settings of the helper on the five bumpy walks, then the
+// 100 punches and the other fixed scenes at the best setting (`motion sweep --plan scenes/r1.sweep.ron`).
+// The ten scenes and the grid are fixed after the first full run (P08 spec, 5.6 to 5.8).
+// Run it from the root of the repository: every path is relative to the current folder.
+(
+    version: 1,
+    grid_scenes: [
+        "scenes/walk-bumps-1.scene.ron",
+        "scenes/walk-bumps-2.scene.ron",
+        "scenes/walk-bumps-3.scene.ron",
+        "scenes/walk-bumps-4.scene.ron",
+        "scenes/walk-bumps-5.scene.ron",
+    ],
+    other_scenes: [
+        "scenes/walk-flat.scene.ron",
+        "scenes/walk-shoves-1.scene.ron",
+        "scenes/walk-shoves-2.scene.ron",
+        "scenes/walk-shoves-3.scene.ron",
+    ],
+    punch: (scene: "scenes/walk-punch.scene.ron", part: "right_hand", first_start: 60, starts: 100),
+    grid: (
+        hip_height: [0.9, 0.95, 1.0],
+        stiffness: [2000.0, 10000.0],
+        damping_per_stiffness: 0.1,
+        max_up_force: [300.0, 400.0, 450.0, 500.0, 700.0],
+        max_side_force: [200.0, 400.0],
+        max_upright_torque: [200.0, 400.0],
+    ),
+)
