@@ -106,7 +106,7 @@ impl ClipFile {
         let sampler = ClipSampler::new(&parsed, body).map_err(|source| DriveError::ClipBody {
             path: self.path.clone(),
             body: body.name.clone(),
-            source,
+            source: Box::new(source),
         })?;
         tracing::debug!(clip = %self.path.display(), "clip loaded");
         Ok(LoadedClip {

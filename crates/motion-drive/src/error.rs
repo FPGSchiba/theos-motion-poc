@@ -103,8 +103,8 @@ pub enum DriveError {
         path: PathBuf,
         /// The body's name.
         body: String,
-        /// What does not fit.
-        source: ClipError,
+        /// What does not fit; boxed, since it would make every result of the crate large.
+        source: Box<ClipError>,
     },
     /// A clip file is not the one an episode was run with.
     #[error(
