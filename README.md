@@ -28,8 +28,10 @@ On a fresh clone, with [rustup](https://rustup.rs) installed:
 | `cargo xtask gate --only <checks>` | some of them, comma separated |
 | `cargo xtask ac-trace --phase PNN` | the acceptance criteria of a phase and their tests |
 | `cargo xtask pr-watch <n>` | watches a pull request until it is merged or closed |
+| `cargo run --release -p motion-cli -- bench --out <file>` | times a simulation step for 1, 9 and 30 dolls and writes a results file |
 | `cargo nextest run --workspace` | the Rust tests |
 | `uv run pytest` | the Python tests |
+| `uv run python tests/bridge/bench.py --out <file>.json` | the bench of the training bridge: steps per second of stand-in environments for 1 up to all threads, as a results file |
 
 `xtask/README.md` lists every subcommand.
 

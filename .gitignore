@@ -8,3 +8,6 @@ __pycache__/
 *.rrd
 .idea/
 .superpowers/
+*.so
+*.pyd
+*.dylib

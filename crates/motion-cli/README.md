@@ -3,6 +3,20 @@
 The `motion` command. Each command is one module in `src/commands/` with its `Args` and a `run`
 function, one line in the `Command` enum and one match arm.
 
+## `motion bench`
+
+```text
+cargo run --release -p motion-cli -- bench --out <file> [--dolls 1,9,30] [--steps 600]
+```
+
+Times a step of the simulation with 1, 9 and 30 dolls in one world (`motion_sim::bench`) and writes
+the median and the 99th percentile, in ms, to a results file (`docs/contracts/results.md`).
+
+Run it from the root of a checkout: it reads `bodies/human.body.ron` there, and the commit comes
+from the current folder. `--out` must not exist, and its folder must; both are checked before
+anything is measured. Build with `--release`: the times of a debug build say little, and the file
+records which build it was. Nothing else should run on the machine meanwhile.
+
 ## `motion measure`
 
 ```text

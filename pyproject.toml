@@ -11,9 +11,11 @@ default-groups = ["dev", "cpu"]
 conflicts = [[{ group = "cpu" }, { group = "cuda" }]]
 
 [tool.uv.workspace]
-members = ["python/motion_trainer"]
+members = ["crates/motion-bridge", "crates/motion-bridge-standin", "python/motion_trainer"]
 
 [tool.uv.sources]
+motion-bridge = { workspace = true }
+motion-bridge-standin = { workspace = true }
 motion-trainer = { workspace = true }
 torch = [
     { index = "pytorch-cpu", group = "cpu" },
@@ -35,6 +37,8 @@ dev = [
     "ruff==0.17.8",
     "pytest==9.2.0",
     "onnxruntime==1.32.0",
+    "motion-bridge",
+    "motion-bridge-standin",
 ]
 cpu = ["torch==2.16.0"]
 cuda = ["torch==2.16.0"]
@@ -57,4 +61,6 @@ select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "PGH004"]
 # passes the same option itself.
 addopts = ["--import-mode=importlib"]
 testpaths = ["tests"]
+# The helpers beside the tests of the bridge, which the import mode does not find itself.
+pythonpath = ["tests/bridge"]
 norecursedirs = ["fixtures"]
