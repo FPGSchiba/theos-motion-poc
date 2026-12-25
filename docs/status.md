@@ -14,7 +14,7 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
 | P05 | Training bridge | 1 | done | #15 | #21 |
 | P06 | PPO trainer | 1 | done | #16 | #25 |
 | P07 | Metrics | 1 | done | #10 | #24 |
-| P08 | Driven doll | 2 | spec-pr | | |
+| P08 | Driven doll | 2 | spec-pr | #36 | |
 | P09 | Standing task | 2 | todo | | |
 | P10 | Imitation | 3 | todo | | |
 | P11 | Comparison and answer | 4 | todo | | |
