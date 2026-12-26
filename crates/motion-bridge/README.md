@@ -12,6 +12,9 @@ becomes a dependency of this crate. When that crate, or one it uses, has a build
 errors to Python exceptions. The bench of the bridge is `tests/bridge/bench.py`; see
 `motion-bridge-standin`.
 
-Shipped task: `standing` (crate `motion-tasks`). `make_task(num_envs, task, settings, threads=None)` writes a
-mapping of settings as JSON and calls `make`; a trainer config uses it as
-`factory = "motion_bridge:make_task"` with `[env.args] task = "standing"`.
+Shipped tasks: `standing` and `imitation` (crate `motion-tasks`). `make_task(num_envs, task, settings,
+threads=None, level=None, levels=None)` writes a mapping of settings as JSON and calls `make`; a trainer
+config uses it as `factory = "motion_bridge:make_task"` with `[env.args] task = "standing"`. With
+`level` and `levels` (both or neither) it adds the key `curriculum = {"level": k, "levels": n}` to the
+settings; `imitation` needs it, `standing` refuses it, and settings that already have the key are a
+`ValueError`. The trainer passes them when its config has a `[curriculum]` table.

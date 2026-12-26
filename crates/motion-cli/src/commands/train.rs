@@ -15,7 +15,10 @@ use clap::Args as ClapArgs;
 use child::Ended;
 
 /// One line per task: name and default config, relative to the root of the repository.
-pub const TASKS: &[(&str, &str)] = &[("standing", "configs/standing.toml")];
+pub const TASKS: &[(&str, &str)] = &[
+    ("standing", "configs/standing.toml"),
+    ("imitation", "configs/imitation.toml"),
+];
 
 /// The program started; the rest of the command line is [`child_args`]. A test starts a stand-in.
 const PROGRAM: &str = "uv";
@@ -141,6 +144,16 @@ mod tests {
         assert_eq!(
             args_of(&["standing"])?,
             ["run", "--locked", "motion-train", "configs/standing.toml"]
+        );
+        Ok(())
+    }
+
+    // AC: MP-10.3
+    #[test]
+    fn imitation_runs_its_default_config() -> TestResult {
+        assert_eq!(
+            args_of(&["imitation"])?,
+            ["run", "--locked", "motion-train", "configs/imitation.toml"]
         );
         Ok(())
     }
