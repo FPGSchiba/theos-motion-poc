@@ -33,8 +33,8 @@ fall = 50.0
 [train]
 steps_per_env = 24
 # One segment: checkpoint_every equals iterations, so no checkpoint cuts episodes off.
-checkpoint_every = 400
-iterations = 400
+checkpoint_every = 600
+iterations = 600
 reward_scale = 1.0
 
 [ppo]
