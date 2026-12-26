@@ -15,7 +15,10 @@ pub struct Task {
 }
 
 /// The shipped tasks, one line per task.
-pub const TASKS: &[Task] = &[];
+pub const TASKS: &[Task] = &[Task {
+    name: "standing",
+    factory: motion_tasks::standing::factory,
+}];
 
 /// The task called `name`; the error lists the known ones.
 pub(crate) fn find<'a>(tasks: &'a [Task], name: &str) -> PyResult<&'a Task> {

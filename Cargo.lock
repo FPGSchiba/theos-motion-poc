@@ -2576,6 +2576,7 @@ version = "0.1.0"
 dependencies = [
  "motion-env",
  "motion-formats",
+ "motion-tasks",
  "numpy",
  "pyo3",
  "pyo3-build-config",

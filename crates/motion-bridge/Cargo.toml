@@ -22,6 +22,7 @@ extension = []
 [dependencies]
 motion-env.workspace = true
 motion-formats.workspace = true
+motion-tasks.workspace = true
 numpy.workspace = true
 pyo3.workspace = true
 
