@@ -7,6 +7,7 @@ use motion_formats::scene::HelperSettings;
 use serde::Deserialize;
 
 use super::levels::{self, Level};
+use super::reward::Weighted;
 use crate::TaskError;
 use crate::config::{self, refuse};
 use crate::limits::LIMITS;
@@ -17,25 +18,6 @@ pub const MAX_GROUND_HEIGHT: f64 = 0.05;
 
 /// The size of a cell of the bumpy ground, in m; the ground is a whole number of cells wide.
 pub const CELL: f32 = 0.25;
-
-/// The reward terms by name, and whether the term tracks the clip (and so has a `sigma`).
-/// Task 5 makes the terms of the reward the only home of this list.
-pub const TERM_NAMES: &[(&str, bool)] = &[
-    ("root_position", true),
-    ("root_rotation", true),
-    ("joint_position", true),
-    ("body_rotation", true),
-    ("body_velocity", true),
-    ("body_angular_velocity", true),
-    ("end_effectors", true),
-    ("helper_up", false),
-    ("helper_side", false),
-    ("helper_torque", false),
-    ("foot_slide", false),
-    ("foot_scrape", false),
-    ("action_rate", false),
-    ("fall", false),
-];
 
 /// When an episode counts as lost: the pelvis is too far from the clip's, too low, or turned too far.
 #[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
@@ -180,7 +162,7 @@ fn is_hash(text: &str) -> bool {
 }
 
 /// Refuses a number that is not finite, and one that is not above 0 (`above`) or not 0 or more.
-fn number(key: &str, value: f64, above: bool) -> Result<(), TaskError> {
+pub(super) fn number(key: &str, value: f64, above: bool) -> Result<(), TaskError> {
     let good = value.is_finite() && if above { value > 0.0 } else { value >= 0.0 };
     if good {
         return Ok(());
@@ -282,42 +264,9 @@ impl Settings {
         Ok(())
     }
 
-    /// `reward` names exactly the terms; a `sigma` is there exactly for the tracking terms.
+    /// `reward` names exactly the terms of the reward, with a `sigma` for the tracking ones.
     fn check_reward(&self) -> Result<(), TaskError> {
-        for (name, tracking) in TERM_NAMES {
-            let key = format!("reward.{name}");
-            let Some(term) = self.reward.get(*name) else {
-                return Err(refuse(&key, "the term is missing".to_owned()));
-            };
-            number(&format!("{key}.weight"), term.weight, false)?;
-            match (tracking, term.sigma) {
-                (true, None) => {
-                    return Err(refuse(
-                        &format!("{key}.sigma"),
-                        "a tracking term needs a sigma".to_owned(),
-                    ));
-                }
-                (true, Some(sigma)) => number(&format!("{key}.sigma"), sigma, true)?,
-                (false, Some(_)) => {
-                    return Err(refuse(
-                        &format!("{key}.sigma"),
-                        "only a tracking term has a sigma".to_owned(),
-                    ));
-                }
-                (false, None) => {}
-            }
-        }
-        if let Some(extra) = self
-            .reward
-            .keys()
-            .find(|name| !TERM_NAMES.iter().any(|(known, _)| known == name))
-        {
-            return Err(refuse(
-                &format!("reward.{extra}"),
-                "unknown reward term".to_owned(),
-            ));
-        }
-        Ok(())
+        Weighted::of(&self.reward).map(drop)
     }
 
     /// The length of an episode in steps; `episode_seconds` must be a whole number of steps.
