@@ -107,20 +107,34 @@ struct ConfigArgs {
     settings: Settings,
 }
 
+/// The name between the backticks after `marker` in `text`, such as the field of
+/// "missing field `fall`".
+fn field_after(text: &str, marker: &str) -> Option<String> {
+    let rest = &text[text.find(marker)? + marker.len()..];
+    rest.find('`').map(|end| rest[..end].to_owned())
+}
+
+/// A settings error whose key is the full dotted path, also for a missing field, which
+/// `serde_path_to_error` reports at its parent.
 fn path_error(
     error: &serde_path_to_error::Error<impl std::fmt::Display>,
     prefix: &str,
 ) -> TaskError {
     let path = error.path().to_string();
-    let key = path
+    let mut key = path
         .strip_prefix(prefix)
         .unwrap_or(&path)
         .trim_start_matches('.')
         .to_owned();
-    TaskError::Settings {
-        key,
-        message: error.inner().to_string(),
+    let message = error.inner().to_string();
+    // An unknown field is already the last step of the path; a missing one is not.
+    if let Some(field) = field_after(&message, "missing field `") {
+        if !key.is_empty() {
+            key.push('.');
+        }
+        key.push_str(&field);
     }
+    TaskError::Settings { key, message }
 }
 
 impl Settings {

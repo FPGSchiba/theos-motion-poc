@@ -1,9 +1,7 @@
 //! The settings of the standing task: both ways of reading them, and what they refuse.
 
-use std::path::Path;
-
 use motion_tasks::standing::settings::{LIMITS, Settings};
-use motion_tasks::{Range, StepRange};
+use motion_tasks::{Range, StepRange, TaskError};
 
 const CONFIG: &str = include_str!("../../../../configs/standing.toml");
 
@@ -37,16 +35,20 @@ fn config_with(from: &str, to: &str) -> String {
     CONFIG.replacen(from, to, 1)
 }
 
+/// The `key` field of the refusal.
+fn key_of(error: TaskError) -> String {
+    match error {
+        TaskError::Settings { key, .. } => key,
+        other => panic!("not a settings error: {other}"),
+    }
+}
+
 fn refused_config(from: &str, to: &str) -> String {
-    Settings::from_training_config(&config_with(from, to))
-        .expect_err("must be refused")
-        .to_string()
+    key_of(Settings::from_training_config(&config_with(from, to)).expect_err("must be refused"))
 }
 
 fn refused_json(table: &toml::Table) -> String {
-    Settings::from_json(&json_of(table))
-        .expect_err("must be refused")
-        .to_string()
+    key_of(Settings::from_json(&json_of(table)).expect_err("must be refused"))
 }
 
 // AC: MP-09.1
@@ -83,25 +85,25 @@ fn the_config_is_the_limits_of_the_ac() {
 // AC: MP-09.1
 #[test]
 fn an_unknown_key_is_refused_by_name() {
-    let message = refused_config("friction = [0.4, 1.2]", "frictoin = [0.4, 1.2]");
-    assert!(message.contains("frictoin"), "{message}");
-    let message = refused_config("fall = 50.0", "fall = 50.0\nextra = 1.0");
-    assert!(message.contains("extra"), "{message}");
+    let key = refused_config("friction = [0.4, 1.2]", "frictoin = [0.4, 1.2]");
+    assert_eq!(key, "frictoin");
+    let key = refused_config("fall = 50.0", "fall = 50.0\nextra = 1.0");
+    assert_eq!(key, "reward.extra");
     let mut table = settings_table(CONFIG);
     table.insert("frictoin".into(), toml::Value::Float(1.0));
-    assert!(refused_json(&table).contains("frictoin"));
+    assert_eq!(refused_json(&table), "frictoin");
 }
 
 // AC: MP-09.1
 #[test]
 fn a_missing_key_is_refused_by_name() {
-    let message = refused_config("shove_speed = [0.3, 1.5]\n", "");
-    assert!(message.contains("shove_speed"), "{message}");
-    let message = refused_config("fall = 50.0\n", "");
-    assert!(message.contains("fall"), "{message}");
+    let key = refused_config("shove_speed = [0.3, 1.5]\n", "");
+    assert_eq!(key, "shove_speed");
+    let key = refused_config("fall = 50.0\n", "");
+    assert_eq!(key, "reward.fall");
     let mut table = settings_table(CONFIG);
     table.remove("shove_speed");
-    assert!(refused_json(&table).contains("shove_speed"));
+    assert_eq!(refused_json(&table), "shove_speed");
 }
 
 // AC: MP-09.1
@@ -135,18 +137,17 @@ fn a_range_wider_than_the_ac_is_refused_by_name() {
             "shove_speed",
         ),
     ] {
-        let message = refused_config(from, to);
-        assert!(message.contains(key), "{message}");
+        assert_eq!(refused_config(from, to), key);
     }
 }
 
 // AC: MP-09.1
 #[test]
 fn a_bad_range_is_refused() {
-    let message = refused_config("friction = [0.4, 1.2]", "friction = [0.5, 0.4]");
-    assert!(message.contains("friction"), "{message}");
-    let message = refused_config("friction = [0.4, 1.2]", "friction = [0.4, nan]");
-    assert!(message.contains("friction"), "{message}");
+    let key = refused_config("friction = [0.4, 1.2]", "friction = [0.5, 0.4]");
+    assert_eq!(key, "friction");
+    let key = refused_config("friction = [0.4, 1.2]", "friction = [0.4, nan]");
+    assert_eq!(key, "friction");
 }
 
 // AC: MP-09.1
@@ -163,10 +164,10 @@ fn a_narrower_range_is_accepted() {
 // AC: MP-09.1
 #[test]
 fn a_bad_weight_is_refused_by_name() {
-    let message = refused_config("fall = 50.0", "fall = nan");
-    assert!(message.contains("reward.fall"), "{message}");
-    let message = refused_config("pose = 0.05", "pose = -0.05");
-    assert!(message.contains("reward.pose"), "{message}");
+    let key = refused_config("fall = 50.0", "fall = nan");
+    assert_eq!(key, "reward.fall");
+    let key = refused_config("pose = 0.05", "pose = -0.05");
+    assert_eq!(key, "reward.pose");
 }
 
 // AC: MP-09.1
@@ -179,16 +180,14 @@ fn the_episode_is_a_whole_number_of_steps() {
         "episode_seconds = 20.01",
     ))
     .expect("parses");
-    let message = odd.episode_steps(60).expect_err("not whole").to_string();
-    assert!(message.contains("episode_seconds"), "{message}");
+    let key = key_of(odd.episode_steps(60).expect_err("not whole"));
+    assert_eq!(key, "episode_seconds");
 }
 
 // AC: MP-09.1
 #[test]
-fn the_config_file_is_where_the_commands_look() {
-    assert!(
-        Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../configs/standing.toml")
-            .is_file()
-    );
+fn a_syntax_error_names_no_empty_key() {
+    let error = Settings::from_training_config("name = [").expect_err("syntax");
+    assert!(!error.to_string().contains("``"), "{error}");
+    assert_eq!(key_of(error), "");
 }

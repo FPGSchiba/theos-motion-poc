@@ -6,13 +6,21 @@ use motion_drive::DriveError;
 use motion_formats::FormatError;
 use motion_sim::SimError;
 
+fn settings_text(key: &str, message: &str) -> String {
+    if key.is_empty() {
+        format!("settings: {message}")
+    } else {
+        format!("setting `{key}`: {message}")
+    }
+}
+
 /// Why a task refused something. A text names the key, file or part.
 #[derive(Debug, thiserror::Error)]
 pub enum TaskError {
     /// A setting is missing, unknown, malformed or outside its limits.
-    #[error("setting `{key}`: {message}")]
+    #[error("{}", settings_text(key, message))]
     Settings {
-        /// The full key, such as `reward.fall`.
+        /// The full key, such as `reward.fall`; empty when no key is at fault (a syntax error).
         key: String,
         /// What is wrong with it.
         message: String,
