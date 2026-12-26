@@ -31,7 +31,7 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
 | Question | Phase | State | Results file |
 |---|---|---|---|
 | R1 How far without learning? | P08 | answered | `docs/results/r1.json` |
-| R2 Does PPO learn inside Rapier? | P09 | open | |
+| R2 Does PPO learn inside Rapier? | P09 | answered | `docs/results/r2.json` |
 | R3 Does learning beat no learning? | P10 | open | |
 | R4 Can a learned strike be timed? | P12 | open | |
 
@@ -42,14 +42,6 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
   `cargo run --release -p motion-cli -- bench --out docs/results/doll-step-time.json`. The file then goes
   to `main` in a small `docs/` PR that says which machine it was (P02 spec §6.7). No session could take
   it: other sessions kept the machine busy.
-
-- P09, the full run of R2 (about 3 hours on the CPU, 147 million steps; the run folder is `runs/standing`),
-  from the root of a clean checkout of `main` with nothing else running:
-  `cargo run --release --locked -p motion-cli -- train standing`.
-  Then, when it has ended, the numbers of R2:
-  `cargo run --release --locked -p motion-cli -- eval standing --run runs/standing --out docs/results/r2.json`.
-  The file goes to `main` in a small `docs/` PR. To train on the GPU instead, copy `configs/standing.toml` with
-  `device = "cuda"` and add `--cuda --config <copy>` to the first command.
 
 ## GitHub settings
 
