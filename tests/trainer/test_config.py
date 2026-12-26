@@ -8,7 +8,16 @@ import typing
 from pathlib import Path
 
 import pytest
-from motion_trainer.config import RULES, Config, ConfigError, check_iterations, load, parse, read
+from motion_trainer.config import (
+    RULES,
+    Config,
+    ConfigError,
+    CurriculumConfig,
+    check_iterations,
+    load,
+    parse,
+    read,
+)
 
 # The settings of the smoke test (spec §8). Every key name is unique in the text, and tables are
 # separated by a blank line: the helpers below rely on both.
@@ -156,6 +165,7 @@ def field_paths(cls: type, prefix: str = "") -> set[str]:
     """The path of every value in the config dataclass `cls`, for example `ppo.gamma`."""
     paths: set[str] = set()
     for key, kind in typing.get_type_hints(cls).items():
+        kind = next((a for a in typing.get_args(kind) if dataclasses.is_dataclass(a)), kind)
         nested = dataclasses.is_dataclass(kind)
         paths |= field_paths(kind, f"{prefix}{key}.") if nested else {prefix + key}
     return paths
@@ -289,3 +299,51 @@ def test_a_file_that_is_not_utf_8_is_a_config_error(tmp_path: Path) -> None:
     path.write_text(VALID, encoding="utf-16")  # as PowerShell's `>` writes it
     with pytest.raises(ConfigError, match=r"utf16\.toml"):
         load(path)
+
+
+CURRICULUM = "\n[curriculum]\nlevels = 12\nsuccess = 0.9\n"
+
+
+# AC: MP-10.2
+def test_the_curriculum_table_is_optional() -> None:
+    assert parse(VALID).curriculum is None
+    assert parse(VALID + CURRICULUM).curriculum == CurriculumConfig(levels=12, success=0.9)
+
+
+# AC: MP-10.2
+@pytest.mark.parametrize(
+    ("line", "path"),
+    [
+        ("levels = 0", "curriculum.levels"),
+        ("levels = 1.5", "curriculum.levels"),
+        ("success = 1.1", "curriculum.success"),
+        ("success = -0.1", "curriculum.success"),
+        ("success = true", "curriculum.success"),
+    ],
+)
+def test_a_wrong_curriculum_value_is_named(line: str, path: str) -> None:
+    key = line.partition(" ")[0]
+    text = VALID + with_line(CURRICULUM, key, line)
+    with pytest.raises(ConfigError, match=re.escape(path)):
+        parse(text)
+
+
+# AC: MP-10.2
+def test_an_unknown_curriculum_key_is_named() -> None:
+    with pytest.raises(ConfigError, match=r"curriculum\.levls"):
+        parse(VALID + CURRICULUM + "levls = 3\n")
+
+
+# AC: MP-10.2
+def test_a_missing_curriculum_key_is_named() -> None:
+    with pytest.raises(ConfigError, match=r"missing key curriculum\.success"):
+        parse(VALID + "\n[curriculum]\nlevels = 3\n")
+
+
+# AC: MP-10.2
+@pytest.mark.parametrize("key", ["level", "levels"])
+def test_the_factory_arguments_level_and_levels_belong_to_the_trainer(key: str) -> None:
+    text = VALID.replace("[env.args]\n", f"[env.args]\n{key} = 1\n") + CURRICULUM
+    with pytest.raises(ConfigError, match=rf"env\.args.*{key}"):
+        parse(text)
+    assert parse(text.replace(CURRICULUM, "")).env.args[key] == 1

@@ -12,7 +12,7 @@ mod tests;
 use std::path::Path;
 
 use motion_env::{EnvError, Environment, Factory, Outcome};
-use motion_formats::body::{self, Body, Role};
+use motion_formats::body::{Body, Role};
 use motion_formats::episode::{PartState, Step, Target};
 use motion_formats::layout::Layout;
 use motion_formats::physics::PhysicsSettings;
@@ -22,7 +22,9 @@ use motion_sim::{Controls, NO_HELPER};
 pub use episode::{Ending, EpisodeInfo, MAX_DISTANCE, SCENE_NAME, judge};
 
 use crate::TaskError;
+use crate::numbers::{check_length, make_finite};
 use crate::observe::BodyFrame;
+use crate::parts::{first_with_role, read_body};
 use episode::Episode;
 use reward::{State, TERMS};
 use settings::Settings;
@@ -37,38 +39,7 @@ fn env_error(error: &TaskError) -> EnvError {
 }
 
 fn length(what: &str, expected: usize, found: usize) -> Result<(), EnvError> {
-    if expected == found {
-        Ok(())
-    } else {
-        Err(EnvError::new(format!(
-            "`{what}` has {found} numbers; the standing task needs {expected}"
-        )))
-    }
-}
-
-/// Replaces every number that is not finite by 0; true when there was one.
-fn make_finite(numbers: &mut [f32]) -> bool {
-    let mut found = false;
-    for x in numbers.iter_mut().filter(|x| !x.is_finite()) {
-        *x = 0.0;
-        found = true;
-    }
-    found
-}
-
-/// The place of the first part with `role`.
-fn role_index(body: &Body, role: Role, name: &str) -> Result<usize, TaskError> {
-    body.parts
-        .iter()
-        .position(|part| {
-            part.roles
-                .as_ref()
-                .is_some_and(|roles| roles.contains(&role))
-        })
-        .ok_or_else(|| TaskError::Observe {
-            part: String::new(),
-            message: format!("the body has no part with the role {name}"),
-        })
+    check_length("standing", what, expected, found)
 }
 
 /// What stays the same for every episode of an environment.
@@ -111,8 +82,8 @@ impl Standing {
         let physics = motion_sim::settings::standard();
         let steps = settings.episode_steps(physics.steps_per_second)?;
         let frame = BodyFrame::new(&base)?;
-        let pelvis = role_index(&base, Role::Pelvis, "Pelvis")?;
-        let chest = role_index(&base, Role::Chest, "Chest")?;
+        let pelvis = first_with_role(&base, Role::Pelvis, "Pelvis")?;
+        let chest = first_with_role(&base, Role::Chest, "Chest")?;
         let axes = base.axis_count();
         let fixed = Fixed {
             layout: layout::layout(&base),
@@ -325,13 +296,8 @@ impl Environment for Standing {
 }
 
 /// Reads the body file named by `settings`, relative to `root`.
-fn read_body(settings: &Settings, root: &Path) -> Result<Body, TaskError> {
-    let path = root.join(&settings.body);
-    let text = std::fs::read_to_string(&path).map_err(|source| TaskError::Read {
-        path: path.clone(),
-        source,
-    })?;
-    body::load(&text).map_err(|source| TaskError::Body { path, source })
+fn read_task_body(settings: &Settings, root: &Path) -> Result<Body, TaskError> {
+    read_body(&root.join(&settings.body)).map(|(_, body)| body)
 }
 
 /// The factory the bridge registers: parses the settings JSON and reads `settings.body`, relative
@@ -349,7 +315,7 @@ pub fn factory(config: &str) -> Result<Factory, EnvError> {
 /// [`EnvError`] naming the setting or file at fault.
 pub fn factory_at(config: &str, root: &Path) -> Result<Factory, EnvError> {
     let settings = Settings::from_json(config).map_err(|e| env_error(&e))?;
-    let base = read_body(&settings, root).map_err(|e| env_error(&e))?;
+    let base = read_task_body(&settings, root).map_err(|e| env_error(&e))?;
     // Built once here, so that a body the task cannot use is refused before any batch.
     Standing::new(settings.clone(), base.clone()).map_err(|e| env_error(&e))?;
     Ok(Box::new(move |_index| {

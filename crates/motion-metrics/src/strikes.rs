@@ -10,7 +10,7 @@ use motion_formats::{FormatName, FormatVersion};
 
 use crate::episode::Episode;
 use crate::error::MetricsError;
-use crate::helper::{body_weight, share};
+use crate::helper::{body_weight, helper_shares};
 use crate::measured::Measured;
 use crate::number::as_f32;
 use limb::Limb;
@@ -218,7 +218,7 @@ impl<'a> Track<'a> {
             relative_velocity: extension.relative_velocity,
             momentum_change: self.limb.momentum_change(before, step),
             direction: extension.direction,
-            helper_share: as_f32(share(step, self.weight)),
+            helper_share: as_f32(helper_shares(step, self.weight).0),
         })
     }
 }

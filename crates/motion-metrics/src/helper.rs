@@ -1,6 +1,7 @@
 //! The helper shares: the mean upward and the mean sideways force of the helper over the weight of
 //! the body (spec §5.4, §5.7).
 
+use motion_formats::body::Body;
 use motion_formats::episode::{Header, Step};
 
 use crate::error::MetricsError;
@@ -17,18 +18,20 @@ pub(crate) struct Helper {
     steps: u64,
 }
 
-/// The weight of the body in newtons: the sum of the masses times the length of the gravity.
+/// The weight in N of `body` under `gravity`: the sum of the masses times the length of the
+/// gravity.
+#[must_use]
+pub fn weight_of(body: &Body, gravity: [f32; 3]) -> f64 {
+    let mass: f64 = body.parts.iter().map(|part| f64::from(part.mass)).sum();
+    mass * vec3(&gravity).length()
+}
+
+/// The weight of the body in newtons.
 ///
 /// # Errors
 /// [`MetricsError::NoWeight`] when it is 0.
 pub(crate) fn body_weight(header: &Header) -> Result<f64, MetricsError> {
-    let mass: f64 = header
-        .body
-        .parts
-        .iter()
-        .map(|part| f64::from(part.mass))
-        .sum();
-    let weight = mass * vec3(&header.physics.gravity).length();
+    let weight = weight_of(&header.body, header.physics.gravity);
     if weight > 0.0 {
         Ok(weight)
     } else {
@@ -36,15 +39,19 @@ pub(crate) fn body_weight(header: &Header) -> Result<f64, MetricsError> {
     }
 }
 
-/// The share of `weight` that the helper lifts in `step`: its upward force, and 0 for a force
-/// that pushes down.
-pub(crate) fn share(step: &Step, weight: f64) -> f64 {
+/// The upward and the sideways share of `weight` in `step`, as fractions: the upward force of the
+/// helper (0 for one that pushes down) and the length of its force in the ground plane, each over
+/// `weight`.
+#[must_use]
+pub fn helper_shares(step: &Step, weight: f64) -> (f64, f64) {
+    (share(step, weight), side_share(step, weight))
+}
+
+fn share(step: &Step, weight: f64) -> f64 {
     f64::from(step.helper.force[1]).max(0.0) / weight
 }
 
-/// The share of `weight` that the helper pushes sideways in `step`: the length of its force in the
-/// ground plane.
-pub(crate) fn side_share(step: &Step, weight: f64) -> f64 {
+fn side_share(step: &Step, weight: f64) -> f64 {
     f64::from(step.helper.force[0]).hypot(f64::from(step.helper.force[2])) / weight
 }
 
@@ -53,8 +60,8 @@ impl Metric for Helper {
         let weight = body_weight(measured.header())?;
         let steps = measured.steps();
         Ok(Self {
-            shares: steps.iter().map(|step| share(step, weight)).sum(),
-            side_shares: steps.iter().map(|step| side_share(step, weight)).sum(),
+            shares: steps.iter().map(|step| helper_shares(step, weight).0).sum(),
+            side_shares: steps.iter().map(|step| helper_shares(step, weight).1).sum(),
             steps: u64::try_from(steps.len()).unwrap_or(u64::MAX),
         })
     }

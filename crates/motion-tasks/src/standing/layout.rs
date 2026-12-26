@@ -1,8 +1,10 @@
 //! The layout `standing`, version 1 (spec §5.3): what the policy reads and writes.
 
-use motion_formats::body::{Axis, Body};
+use motion_formats::body::Body;
 use motion_formats::envelope::{FormatName, FormatVersion};
 use motion_formats::layout::{Action, Layout, Observation, Unit};
+
+use crate::layout_terms::{axis_names, size, term, xyz};
 
 /// How far from the rest pose a target may go, in rad. A constant of layout version 1: another
 /// value is another layout.
@@ -11,32 +13,6 @@ pub const ACTION_SPAN: f32 = 0.5;
 pub const LAYOUT_NAME: &str = "standing";
 /// The version of the layout.
 pub const LAYOUT_VERSION: u32 = 1;
-
-fn xyz() -> Vec<String> {
-    ["x", "y", "z"].map(str::to_owned).to_vec()
-}
-
-fn letter(axis: Axis) -> &'static str {
-    match axis {
-        Axis::X => "x",
-        Axis::Y => "y",
-        Axis::Z => "z",
-    }
-}
-
-fn size(components: &[String]) -> u32 {
-    u32::try_from(components.len()).unwrap_or(u32::MAX)
-}
-
-fn term(name: &str, unit: Unit, components: Vec<String>, description: &str) -> Observation {
-    Observation {
-        name: name.to_owned(),
-        size: size(&components),
-        unit,
-        components,
-        description: description.to_owned(),
-    }
-}
 
 /// The seven terms of the observation; three of them have a number per motor axis.
 fn observations(per_axis: &[String]) -> Vec<Observation> {
@@ -90,23 +66,16 @@ fn observations(per_axis: &[String]) -> Vec<Observation> {
 /// axis.
 #[must_use]
 pub fn layout(body: &Body) -> Layout {
-    let axes: Vec<_> = body
-        .joints
-        .iter()
-        .flat_map(|joint| joint.axes.iter().map(move |axis| (joint, axis)))
-        .collect();
-    let per_axis: Vec<String> = axes
-        .iter()
-        .map(|(joint, axis)| format!("{}_{}", joint.name, letter(axis.axis)))
-        .collect();
+    let axes: Vec<_> = body.joints.iter().flat_map(|joint| &joint.axes).collect();
+    let per_axis = axis_names(body);
     let observations = observations(&per_axis);
     let low = axes
         .iter()
-        .map(|(_, axis)| (-ACTION_SPAN).max(axis.limits.min))
+        .map(|axis| (-ACTION_SPAN).max(axis.limits.min))
         .collect();
     let high = axes
         .iter()
-        .map(|(_, axis)| ACTION_SPAN.min(axis.limits.max))
+        .map(|axis| ACTION_SPAN.min(axis.limits.max))
         .collect();
     let targets = Action {
         name: "targets".to_owned(),

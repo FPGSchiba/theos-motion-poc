@@ -83,6 +83,14 @@ class NetworkConfig:
 
 
 @dataclass(frozen=True)
+class CurriculumConfig:
+    """The optional curriculum: `levels` of them, and the share of time-outs that passes one."""
+
+    levels: int
+    success: float
+
+
+@dataclass(frozen=True)
 class Config:
     """A whole run config."""
 
@@ -94,6 +102,7 @@ class Config:
     ppo: PpoConfig
     network: NetworkConfig
     device: str = "cpu"
+    curriculum: CurriculumConfig | None = None
 
 
 def _positive(v: Any) -> bool:
@@ -136,6 +145,8 @@ RULES: dict[str, tuple[Callable[[Any], bool], str]] = {
     "ppo.entropy_coef": (_non_negative, "a finite number, 0 or more"),
     "ppo.value_coef": (_non_negative, "a finite number, 0 or more"),
     "ppo.max_grad_norm": (_positive, "a finite number above 0"),
+    "curriculum.levels": (lambda v: v >= 1, "at least 1"),
+    "curriculum.success": (_unit, "a number from 0 to 1"),
     "network.hidden": (
         lambda v: len(v) >= 1 and all(n >= 1 for n in v),
         "1 or more sizes, each ≥ 1",
@@ -168,6 +179,14 @@ def _is(value: Any, kind: Any) -> bool:
     return isinstance(value, kind)
 
 
+def _table_type(kind: Any) -> type | None:
+    """The dataclass of a table key: `Table`, or `Table | None` for an optional table."""
+    if dataclasses.is_dataclass(kind):
+        return kind if isinstance(kind, type) else None
+    options = [arg for arg in typing.get_args(kind) if dataclasses.is_dataclass(arg)]
+    return options[0] if options else None
+
+
 def _build(cls: type, data: Mapping[str, Any], prefix: str) -> Any:
     """Build dataclass `cls` from a TOML table, checking keys, types and ranges."""
     hints = typing.get_type_hints(cls)
@@ -186,17 +205,14 @@ def _build(cls: type, data: Mapping[str, Any], prefix: str) -> Any:
             if field.default is not dataclasses.MISSING:
                 values[key] = field.default
                 continue
-            what = (
-                "table"
-                if dataclasses.is_dataclass(kind) or typing.get_origin(kind) is dict
-                else "key"
-            )
+            what = "table" if _table_type(kind) or typing.get_origin(kind) is dict else "key"
             raise ConfigError(f"missing {what} {path(key)}")
         value = data[key]
-        if dataclasses.is_dataclass(kind):
+        table = _table_type(kind)
+        if table is not None:
             if not isinstance(value, dict):
                 raise ConfigError(f"{path(key)} must be a table")
-            values[key] = _build(kind, value, path(key))
+            values[key] = _build(table, value, path(key))
             continue
         if not _is(value, kind):
             raise ConfigError(f"{path(key)} must be of type {_type_name(kind)}, got {value!r}")
@@ -233,6 +249,12 @@ def parse(text: str) -> Config:
         raise ConfigError(f"invalid TOML: {error}") from error
     config: Config = _build(Config, data, "")
     check_iterations(config.train.iterations, config.train.checkpoint_every)
+    if config.curriculum is not None:
+        for key in ("level", "levels"):
+            if key in config.env.args:
+                raise ConfigError(
+                    f"env.args.{key} is given by the trainer when there is a [curriculum] table"
+                )
     batch = config.env.num_envs * config.train.steps_per_env
     if config.ppo.minibatches > batch:
         raise ConfigError(

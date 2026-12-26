@@ -1,6 +1,7 @@
 //! The joint position error against a clip, and the pelvis drift (spec §5.6).
 
 use glam::DVec3;
+use motion_formats::body::Body;
 
 use crate::error::MetricsError;
 use crate::geometry::{Anchor, carried_by, is_rotation, vec3};
@@ -60,14 +61,9 @@ impl Metric for JointError {
         };
         let body = &measured.header().body;
         // A body always has a pelvis: `Measured` found its fall by it.
-        let Some(pelvis) = body.pelvis() else {
+        let Some(places) = JointPlaces::of(body) else {
             return Ok(Self::default());
         };
-        let joints: Vec<Anchor> = body
-            .joints
-            .iter()
-            .filter_map(|joint| Anchor::of(body, joint))
-            .collect();
         let mut sum = Self::default();
         for (n, step) in measured.steps().iter().enumerate() {
             let Some(pose) = reference.pose(n) else {
@@ -82,7 +78,7 @@ impl Metric for JointError {
                     rotation: state.rotation,
                 })
                 .collect();
-            sum = sum.add(Self::compare(&own, pose, pelvis, &joints));
+            sum = sum.add(Self::compare(&own, pose, &places));
         }
         let seconds = as_f64(sum.steps) / f64::from(measured.header().physics.steps_per_second);
         Ok(Self { seconds, ..sum })
@@ -114,24 +110,55 @@ impl Metric for JointError {
 
 impl JointError {
     /// The sums of one compared step: the body in `own` against the clip in `pose`.
-    fn compare(own: &[PartPose], pose: &[PartPose], pelvis: usize, joints: &[Anchor]) -> Self {
-        let (own_pelvis, clip_pelvis) = (vec3(&own[pelvis].position), vec3(&pose[pelvis].position));
-        let errors = joints
-            .iter()
-            .map(|joint| {
-                let mine = place(joint, own) - own_pelvis;
-                let theirs = place(joint, pose) - clip_pelvis;
-                (mine - theirs).length()
-            })
-            .sum();
+    fn compare(own: &[PartPose], pose: &[PartPose], places: &JointPlaces) -> Self {
+        let own_pelvis = vec3(&own[places.pelvis].position);
+        let clip_pelvis = vec3(&pose[places.pelvis].position);
         let apart = own_pelvis - clip_pelvis;
         Self {
             steps: 1,
-            errors,
-            joints: u64::try_from(joints.len()).unwrap_or(u64::MAX),
+            errors: places.errors(own, pose).sum(),
+            joints: u64::try_from(places.joints.len()).unwrap_or(u64::MAX),
             drifts: apart.x.hypot(apart.z),
             seconds: 0.0,
         }
+    }
+}
+
+/// The joints of a body as the metric compares them (spec §5.6): the anchors that the child
+/// parts carry, measured from the pelvis.
+#[derive(Debug, Clone)]
+pub struct JointPlaces {
+    pelvis: usize,
+    joints: Vec<Anchor>,
+}
+
+impl JointPlaces {
+    /// The joints of `body`; none for a body without a pelvis.
+    #[must_use]
+    pub fn of(body: &Body) -> Option<Self> {
+        let pelvis = body.pelvis()?;
+        let joints = body
+            .joints
+            .iter()
+            .filter_map(|joint| Anchor::of(body, joint))
+            .collect();
+        Some(Self { pelvis, joints })
+    }
+
+    /// The error of every joint in m, in the order of the joints: how far its place relative to
+    /// the pelvis in `own` is from that in `clip`. Both hold a pose of every part of the body.
+    pub fn errors<'a>(
+        &'a self,
+        own: &'a [PartPose],
+        clip: &'a [PartPose],
+    ) -> impl Iterator<Item = f64> + 'a {
+        let own_pelvis = vec3(&own[self.pelvis].position);
+        let clip_pelvis = vec3(&clip[self.pelvis].position);
+        self.joints.iter().map(move |joint| {
+            let mine = place(joint, own) - own_pelvis;
+            let theirs = place(joint, clip) - clip_pelvis;
+            (mine - theirs).length()
+        })
     }
 }
 

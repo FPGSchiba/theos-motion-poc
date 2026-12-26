@@ -2,11 +2,31 @@
 //! randomised body (`randomise`), the observation terms (`observe`), the layout (`layout`), the
 //! shove schedule (`shoves`), the control delay (`delay`), the reward terms (`reward`) and the
 //! standing environment (`standing`, `standing_physics`).
-//! They need no motion data.
+//! The imitation settings, levels and files are tested in `imitation_settings`, `imitation_levels` and
+//! `imitation_files`, the
+//! clip as a reference, the layout and the observation in `imitation_reference`, `imitation_layout`
+//! and `imitation_observe`, the reward and the lost rule in `imitation_reward` and `imitation_lost`.
+//! The imitation environment is tested in `imitation` (its helpers, the conformance check and P08's
+//! doll), `imitation_episode`, `imitation_stage` and `imitation_generated`.
+//! They need no motion data, but for `imitation_real`, whose tests are ignored by default.
 
 #![cfg(test)]
 
 mod delay;
+mod imitation;
+mod imitation_costs;
+mod imitation_episode;
+mod imitation_files;
+mod imitation_generated;
+mod imitation_layout;
+mod imitation_levels;
+mod imitation_lost;
+mod imitation_observe;
+mod imitation_real;
+mod imitation_reference;
+mod imitation_reward;
+mod imitation_settings;
+mod imitation_stage;
 mod layout;
 mod observe;
 mod randomise;
@@ -15,3 +35,9 @@ mod settings;
 mod shoves;
 mod standing;
 mod standing_physics;
+#[path = "../../../motion-drive/tests/drive/synthetic.rs"]
+#[expect(
+    dead_code,
+    reason = "the tests of the files use a part of the synthetic stand-ins"
+)]
+mod synthetic;

@@ -28,15 +28,34 @@ def make(task: str, num_envs: int, config: str = "", threads: int | None = None)
 
 
 def make_task(
-    num_envs: int, task: str, settings: Mapping[str, Any], threads: int | None = None
+    num_envs: int,
+    task: str,
+    settings: Mapping[str, Any],
+    threads: int | None = None,
+    level: int | None = None,
+    levels: int | None = None,
 ) -> BridgeVectorEnv:
     """Return a batch of `num_envs` environments of a task with its settings as a mapping.
 
     The trainer calls this with the `[env.args]` of its config. `settings` is written as JSON,
     which is the config text of `make`; a relative path in it is read from the working folder.
 
+    A task with a curriculum gets `level` (from 1) and `levels` (how many there are) as the one
+    key `curriculum = {"level": level, "levels": levels}` of its settings. Give both or neither;
+    `settings` must not hold `curriculum` itself. A task without a curriculum refuses it. Without
+    them, the config text is the settings alone.
+
     Raises:
-        ValueError: As `make`, or `settings` has a value that JSON cannot hold, such as NaN.
+        ValueError: As `make`, or `settings` has a value that JSON cannot hold, such as NaN, or
+            only one of `level` and `levels` is given, or `settings` has a key `curriculum`.
     """
-    text = json.dumps(dict(settings), allow_nan=False)
-    return make(task, num_envs, text, threads)
+    if (level is None) != (levels is None):
+        raise ValueError("give `level` and `levels` together or neither of them")
+    values = dict(settings)
+    if level is not None:
+        if "curriculum" in values:
+            raise ValueError(
+                "the settings have a key `curriculum`; it is added from `level` and `levels`"
+            )
+        values["curriculum"] = {"level": level, "levels": levels}
+    return make(task, num_envs, json.dumps(values, allow_nan=False), threads)

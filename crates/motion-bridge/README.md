@@ -6,12 +6,16 @@ extension around `motion-env`, built by maturin through uv; its module `motion_b
 private. Python: `gymnasium`, `numpy`.
 
 A new task is one line in `TASKS` of `src/tasks.rs`: a name and a factory; the crate of the task
-becomes a dependency of this crate. When that crate, or one it uses, has a build script, add
-`{ file = "../*/build.rs" }` to the `cache-keys` of both extensions, or uv misses a change of it.
+becomes a dependency of this crate. The `cache-keys` of both extensions watch every `.rs` file below
+`crates/` (`../**/*.rs`, which covers build scripts too; the older pattern `../*/src/**/*.rs` was
+seen to match nothing with uv 0.13.10 on Windows), so uv builds again after a change; `tests/bridge/test_package.py` asks uv itself.
 (`motion-bridge-standin` has its own test-only list.) `src/errors.rs` is the one place that maps
 errors to Python exceptions. The bench of the bridge is `tests/bridge/bench.py`; see
 `motion-bridge-standin`.
 
-Shipped task: `standing` (crate `motion-tasks`). `make_task(num_envs, task, settings, threads=None)` writes a
-mapping of settings as JSON and calls `make`; a trainer config uses it as
-`factory = "motion_bridge:make_task"` with `[env.args] task = "standing"`.
+Shipped tasks: `standing` and `imitation` (crate `motion-tasks`). `make_task(num_envs, task, settings,
+threads=None, level=None, levels=None)` writes a mapping of settings as JSON and calls `make`; a trainer
+config uses it as `factory = "motion_bridge:make_task"` with `[env.args] task = "standing"`. With
+`level` and `levels` (both or neither) it adds the key `curriculum = {"level": k, "levels": n}` to the
+settings; `imitation` needs it, `standing` refuses it, and settings that already have the key are a
+`ValueError`. The trainer passes them when its config has a `[curriculum]` table.

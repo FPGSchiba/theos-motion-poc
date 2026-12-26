@@ -5,7 +5,7 @@
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, bail, ensure};
-use motion_tasks::standing::settings::Settings;
+use motion_tasks::TaskError;
 use serde::Deserialize;
 
 /// The config the trainer copied into the run folder.
@@ -19,11 +19,11 @@ const CHECKPOINTS: &str = "checkpoints";
 /// The fewest digits of a checkpoint's name (the trainer writes `{iteration:06d}`).
 const NAME_DIGITS: usize = 6;
 
-/// What `motion eval` needs of a run folder.
+/// What `motion eval` needs of a run folder; `S` is the settings of the task.
 #[derive(Debug, Clone)]
-pub struct RunFolder {
+pub struct RunFolder<S> {
     /// The task's settings, from `[env.args.settings]` of `config.toml`.
-    pub settings: Settings,
+    pub settings: S,
     /// The iteration of the chosen checkpoint and its folder.
     pub checkpoint: (u64, PathBuf),
     /// The training throughput up to that checkpoint.
@@ -80,13 +80,19 @@ struct LogLine {
     learn_seconds: f64,
 }
 
-/// Reads the run folder `run` for `task`, with the checkpoint of iteration `checkpoint`, or the
-/// newest one.
+/// Reads the run folder `run` for `task`. `settings` reads the task's settings from the text of
+/// `config.toml`; `choose` gets the folder of the checkpoints and those found in it, the oldest
+/// first, and picks one.
 ///
 /// # Errors
 /// A file that cannot be read or has not the expected form, a config of another task, no
-/// checkpoint or not the one named, or a log without the lines up to the checkpoint.
-pub fn read(run: &Path, checkpoint: Option<u64>, task: &str) -> anyhow::Result<RunFolder> {
+/// checkpoint or not the one `choose` wants, or a log without the lines up to the checkpoint.
+pub fn read<S>(
+    run: &Path,
+    task: &str,
+    settings: fn(&str) -> Result<S, TaskError>,
+    choose: impl FnOnce(&Path, &[(u64, PathBuf)]) -> anyhow::Result<(u64, PathBuf)>,
+) -> anyhow::Result<RunFolder<S>> {
     let config_path = run.join(CONFIG);
     let text = std::fs::read_to_string(&config_path)
         .with_context(|| format!("cannot read {}", config_path.display()))?;
@@ -98,10 +104,12 @@ pub fn read(run: &Path, checkpoint: Option<u64>, task: &str) -> anyhow::Result<R
         run.display(),
         config.env.args.task
     );
-    let settings = Settings::from_training_config(&text)
+    let settings = settings(&text)
         .with_context(|| format!("the settings in {} are not valid", config_path.display()))?;
     check_run_json(&run.join(RUN))?;
-    let checkpoint = choose(&run.join(CHECKPOINTS), checkpoint)?;
+    let checkpoints_folder = run.join(CHECKPOINTS);
+    let found = checkpoints(&checkpoints_folder)?;
+    let checkpoint = choose(&checkpoints_folder, &found)?;
     let training = training(&run.join(LOG), checkpoint.0)?;
     Ok(RunFolder {
         settings,
@@ -143,31 +151,6 @@ fn checkpoints(folder: &Path) -> anyhow::Result<Vec<(u64, PathBuf)>> {
     }
     found.sort();
     Ok(found)
-}
-
-/// The checkpoint of iteration `named`, or the newest.
-fn choose(folder: &Path, named: Option<u64>) -> anyhow::Result<(u64, PathBuf)> {
-    let found = checkpoints(folder)?;
-    let chosen = match named {
-        None => found.last(),
-        Some(iteration) => found.iter().find(|(i, _)| *i == iteration),
-    };
-    match (chosen, named) {
-        (Some(chosen), _) => Ok(chosen.clone()),
-        (None, None) => bail!("{} holds no checkpoint", folder.display()),
-        (None, Some(iteration)) => {
-            let there: Vec<String> = found.iter().map(|(i, _)| i.to_string()).collect();
-            bail!(
-                "there is no checkpoint of iteration {iteration} in {}; there are: {}",
-                folder.display(),
-                if there.is_empty() {
-                    "none".to_owned()
-                } else {
-                    there.join(", ")
-                }
-            )
-        }
-    }
 }
 
 /// The throughput of Decision 9 from the lines of iterations 1 to `checkpoint` of the log `path`;
@@ -220,9 +203,26 @@ fn training(path: &Path, checkpoint: u64) -> anyhow::Result<Training> {
 mod tests {
     use std::fs;
 
+    use motion_tasks::standing::settings::Settings;
+
+    use super::super::checkpoints::newest_or_named;
     use super::*;
 
     type TestResult = Result<(), Box<dyn std::error::Error>>;
+
+    /// `read` as `motion eval standing` calls it.
+    fn read(
+        run: &Path,
+        checkpoint: Option<u64>,
+        task: &str,
+    ) -> anyhow::Result<RunFolder<Settings>> {
+        super::read(
+            run,
+            task,
+            Settings::from_training_config,
+            |folder, found| newest_or_named(folder, found, checkpoint),
+        )
+    }
 
     fn fixture() -> PathBuf {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/standing-run")
@@ -310,6 +310,35 @@ mod tests {
             text.contains("iteration 3") && text.contains("2, 4"),
             "{text}"
         );
+    }
+
+    /// A copy of the fixture whose checkpoints folder is empty: a run that saved none yet.
+    fn without_checkpoints() -> Result<(tempfile::TempDir, PathBuf), Box<dyn std::error::Error>> {
+        let (root, run) = copy()?;
+        fs::remove_dir_all(run.join(CHECKPOINTS))?;
+        fs::create_dir(run.join(CHECKPOINTS))?;
+        Ok((root, run))
+    }
+
+    // AC: MP-09.3
+    #[test]
+    fn a_named_checkpoint_of_a_run_without_any_is_refused_by_name() -> TestResult {
+        let (_root, run) = without_checkpoints()?;
+        let error = read(&run, Some(7), "standing").expect_err("no checkpoint at all");
+        let folder = run.join(CHECKPOINTS);
+        assert_eq!(
+            format!("{error:#}"),
+            format!(
+                "there is no checkpoint of iteration 7 in {}; there are: none",
+                folder.display()
+            )
+        );
+        let error = read(&run, None, "standing").expect_err("no checkpoint at all");
+        assert_eq!(
+            format!("{error:#}"),
+            format!("{} holds no checkpoint", folder.display())
+        );
+        Ok(())
     }
 
     // AC: MP-09.3

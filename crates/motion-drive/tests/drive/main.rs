@@ -11,6 +11,7 @@
 mod driver;
 mod episode;
 mod fixed_scenes;
+mod fixture_clips;
 mod helper;
 mod layer_bodies;
 mod layer_times;
@@ -20,6 +21,7 @@ mod plan;
 mod punches;
 mod real;
 mod refusals;
+mod results;
 mod shoves;
 mod stage;
 mod stages;

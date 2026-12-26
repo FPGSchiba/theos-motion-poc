@@ -7,10 +7,12 @@ mod names;
 mod plan;
 mod punches;
 mod read;
+mod results;
 mod run;
 mod setting;
 mod values;
 
 pub use plan::{Grid, Plan, PunchPlan};
+pub use results::{BestOfResults, best_of_results};
 pub use run::{Outcome, Sweep};
 pub use setting::Setting;

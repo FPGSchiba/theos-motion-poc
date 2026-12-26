@@ -2,7 +2,7 @@
 //! the helper pushes with the force each test gives.
 
 use motion_formats::episode::{EndReason, Step};
-use motion_metrics::{MetricsError, Totals};
+use motion_metrics::{MetricsError, Totals, helper_shares, weight_of};
 
 use crate::support::{episode, episode_with, ground_contact, header, input, measures, value};
 
@@ -141,4 +141,25 @@ fn the_sideways_share_is_a_mean_over_steps() {
         .expect("no condition is reserved");
     let side = value(&measures, "helper_side_share").expect("written");
     assert!((side - 2.5).abs() < 1e-6, "{side}");
+}
+
+// AC: MP-10.1
+#[test]
+fn the_weight_and_the_shares_of_one_step_are_fractions() {
+    let header = header();
+    let weight = weight_of(&header.body, header.physics.gravity);
+    assert!((weight - 500.0).abs() < 1e-9, "{weight}");
+    let episode = episode(1, pushing([30.0, 100.0, 40.0]));
+    let (up, side) = helper_shares(&episode.steps()[0], weight);
+    assert!((up - 0.2).abs() < 1e-9, "{up}");
+    assert!((side - 0.1).abs() < 1e-9, "{side}");
+}
+
+// AC: MP-10.1
+#[test]
+fn a_downward_force_has_no_upward_share() {
+    let episode = episode(1, pushing([0.0, -250.0, 0.0]));
+    let (up, side) = helper_shares(&episode.steps()[0], 500.0);
+    assert!(up.abs() < f64::EPSILON);
+    assert!(side.abs() < f64::EPSILON);
 }

@@ -6,9 +6,11 @@ use std::time::Duration;
 use motion_formats::conditions::{ConditionValue, Conditions};
 use motion_formats::results::Measure;
 use motion_tasks::standing::Ending;
+use motion_tasks::standing::settings::Settings;
 
 use super::play::Played;
-use super::run_folder::RunFolder;
+use crate::commands::eval::run_folder::RunFolder;
+use crate::commands::eval::training::{float, training_values};
 
 /// What the values were measured on, for their conditions and the rates.
 #[derive(Debug, Clone, Copy)]
@@ -18,21 +20,13 @@ pub struct Context<'a> {
     /// The run folder as given with `--run`.
     pub run: &'a str,
     /// What was read from the run folder.
-    pub folder: &'a RunFolder,
+    pub folder: &'a RunFolder<Settings>,
     /// Physics steps per second, to turn steps into seconds.
     pub steps_per_second: u32,
     /// The threads the episodes ran on.
     pub threads: usize,
     /// The wall time of all episodes.
     pub wall: Duration,
-}
-
-#[expect(
-    clippy::cast_precision_loss,
-    reason = "counts of steps and episodes, far below 2^53"
-)]
-fn float(count: u64) -> f64 {
-    count as f64
 }
 
 fn text(value: &str) -> ConditionValue {
@@ -67,14 +61,6 @@ pub fn measures(played: &[Played], context: &Context<'_>) -> Vec<Measure> {
         Some(Conditions::new(map))
     };
     let eval = with(&[("threads", ConditionValue::Number(float(threads as u64)))]);
-    let train = with(&[
-        ("num_envs", ConditionValue::Number(float(folder.num_envs))),
-        ("device", text(&folder.device)),
-        (
-            "torch_threads",
-            ConditionValue::Number(float(folder.torch_threads)),
-        ),
-    ]);
     let plain = with(&[]);
     let count = |ending: Ending| float(played.iter().filter(|p| p.ending == ending).count() as u64);
     let steps: u64 = played.iter().map(|p| u64::from(p.steps)).sum();
@@ -86,14 +72,13 @@ pub fn measures(played: &[Played], context: &Context<'_>) -> Vec<Measure> {
     };
     // A wall time of 0 would give no finite rate.
     let wall_seconds = wall.as_secs_f64().max(1e-9);
-    let training = folder.training;
     let value = |name: &str, value: f64, unit: &str, conditions: &Option<Conditions>| Measure {
         name: name.to_owned(),
         value,
         unit: unit.to_owned(),
         conditions: conditions.clone(),
     };
-    vec![
+    let mut values = vec![
         value("episodes", episodes, "count", &plain),
         value("survived", count(Ending::Survived), "count", &plain),
         value("falls", count(Ending::Fell), "count", &plain),
@@ -105,39 +90,22 @@ pub fn measures(played: &[Played], context: &Context<'_>) -> Vec<Measure> {
             "steps/s",
             &eval,
         ),
-        value(
-            "train_steps_per_second",
-            training.steps_per_second,
-            "steps/s",
-            &train,
-        ),
-        value(
-            "train_collect_steps_per_second",
-            training.collect_steps_per_second,
-            "steps/s",
-            &train,
-        ),
-        value(
-            "train_env_steps",
-            float(training.env_steps),
-            "count",
-            &train,
-        ),
-    ]
+    ];
+    values.extend(training_values(&base, folder));
+    values
 }
 
 #[cfg(test)]
 mod tests {
     use std::path::PathBuf;
 
-    use motion_tasks::standing::settings::Settings;
+    use crate::commands::eval::run_folder::Training;
 
-    use super::super::run_folder::Training;
     use super::*;
 
-    const CONFIG: &str = include_str!("../../../tests/fixtures/standing-run/config.toml");
+    const CONFIG: &str = include_str!("../../../../tests/fixtures/standing-run/config.toml");
 
-    fn folder() -> RunFolder {
+    fn folder() -> RunFolder<Settings> {
         RunFolder {
             settings: Settings::from_training_config(CONFIG).expect("the fixture's settings"),
             checkpoint: (4, PathBuf::from("run/checkpoints/000004")),

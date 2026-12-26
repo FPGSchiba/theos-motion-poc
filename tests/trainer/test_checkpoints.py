@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import dataclasses
+import json
 import logging
 import os
 import shutil
@@ -14,6 +15,7 @@ import pytest
 import torch
 from learner_tools import make
 from motion_trainer import run_folder
+from motion_trainer.curriculum import Segment
 from motion_trainer.run_folder import Checkpoint, RunFolder, RunFolderError
 from trainer_folders import INFO, save, write_policy
 
@@ -184,3 +186,48 @@ def test_a_layout_that_cannot_be_read_is_a_run_folder_error(run: RunFolder) -> N
     (checkpoint.path / "layout.json").mkdir()
     with pytest.raises(RunFolderError, match=r"cannot read .*layout\.json"):
         checkpoint.check_environment(INFO)
+
+
+# AC: MP-10.2
+def test_curriculum_json_holds_the_segment_and_comes_back(run: RunFolder) -> None:
+    segment = Segment(level=3, success=0.75, episodes=40, passed=False)
+    checkpoint = run.save_checkpoint(20, {"weight": torch.ones(2)}, INFO, write_policy, segment)
+    raw = (checkpoint.path / "curriculum.json").read_bytes()
+    assert b"\r" not in raw
+    assert raw.endswith(b"\n")
+    assert json.loads(raw) == {"level": 3, "success": 0.75, "episodes": 40, "passed": False}
+    assert checkpoint.curriculum() == segment
+
+    ended_none = Segment(level=1, success=None, episodes=0, passed=False)
+    second = run.save_checkpoint(40, {"weight": torch.ones(2)}, INFO, write_policy, ended_none)
+    assert json.loads((second.path / "curriculum.json").read_bytes())["success"] is None
+    assert second.curriculum() == ended_none
+
+
+# AC: MP-10.2
+def test_a_checkpoint_without_a_curriculum_has_no_curriculum_json(run: RunFolder) -> None:
+    checkpoint = save(run, 20)
+    assert not (checkpoint.path / "curriculum.json").exists()
+    with pytest.raises(RunFolderError, match=r"000020.curriculum\.json"):
+        checkpoint.curriculum()
+
+
+# AC: MP-10.2
+@pytest.mark.parametrize(
+    "text",
+    [
+        b"",
+        b"[1]",
+        b'{"level": 1, "success": 1.0, "episodes": 4}',
+        b'{"level": 1, "success": 1.0, "episodes": 4, "passed": true, "extra": 1}',
+        b'{"level": "1", "success": 1.0, "episodes": 4, "passed": true}',
+        b'{"level": 0, "success": 1.0, "episodes": 4, "passed": true}',
+        b'{"level": 1, "success": "x", "episodes": 4, "passed": true}',
+        b'{"level": 1, "success": 1.0, "episodes": 4, "passed": 1}',
+    ],
+)
+def test_a_curriculum_json_that_is_not_a_segment_is_refused(run: RunFolder, text: bytes) -> None:
+    checkpoint = save(run, 20)
+    (checkpoint.path / "curriculum.json").write_bytes(text)
+    with pytest.raises(RunFolderError, match=r"curriculum\.json"):
+        checkpoint.curriculum()

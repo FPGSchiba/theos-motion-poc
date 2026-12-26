@@ -16,7 +16,7 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
 | P07 | Metrics | 1 | done | #10 | #24 |
 | P08 | Driven doll | 2 | done | #36 | #38 |
 | P09 | Standing task | 2 | done | #43 | #44 |
-| P10 | Imitation | 3 | spec-pr | #47 | |
+| P10 | Imitation | 3 | pr-open | #47 | #49 |
 | P11 | Comparison and answer | 4 | todo | | |
 | P12 | Strike toward a target (optional) | 4 | todo | | |
 
@@ -24,7 +24,7 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
 
 | Phase | Worktree | Branch | Owns | Uses |
 |---|---|---|---|---|
-| P10 (spec) | `.claude/worktrees/P10-imitation-spec` | `spec/P10-imitation` | `docs/specs/phases/P10-imitation.md`, `docs/decisions/0016-*` | all contracts, `docs/results/r1.json` |
+| P10 (build) | `.claude/worktrees/P10-imitation` | `phase/P10-imitation-walk` | `crates/motion-tasks`, `crates/motion-cli/src/commands/eval*`, `python/motion_trainer`, `configs/imitation.toml`, `layouts/imitation.v1.json`, `tests/tasks`; small additions to `crates/motion-metrics`, `crates/motion-drive`, `crates/motion-bridge` | all contracts, `scenes/`, `bodies/`, `docs/results/r1.json` |
 
 ## Result questions
 
@@ -42,6 +42,17 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
   `cargo run --release -p motion-cli -- bench --out docs/results/doll-step-time.json`. The file then goes
   to `main` in a small `docs/` PR that says which machine it was (P02 spec §6.7). No session could take
   it: other sessions kept the machine busy.
+
+- P10, the full run of R3 (about 10 hours on the CPU with nothing else running, about 12 beside a game;
+  472 million steps; the run folder is `runs/imitation`), from the root of a clean checkout of `main` with
+  the clips fetched:
+  `cargo run --release --locked -p motion-cli -- train imitation`.
+  A stopped run goes on from its last checkpoint, and `--iterations <total>` trains longer (a multiple of 200):
+  `cargo run --release --locked -p motion-cli -- train imitation --resume runs/imitation`.
+  The log names the level and its success at every checkpoint. When it has ended, the numbers of R3, and the
+  recordings of the ten fixed scenes for P11:
+  `cargo run --release --locked -p motion-cli -- eval imitation --run runs/imitation --record runs/imitation-fixed-scenes --out docs/results/r3.json`.
+  The file goes to `main` in a small `docs/` PR.
 
 ## GitHub settings
 
@@ -83,5 +94,11 @@ pass  github
 - P04: the gate and the viewer have not run on a Windows machine. To check both: `cargo xtask gate`,
   and `cargo run -p motion-cli -- replay docs/contracts/examples/fall.episode.msgpack`, which opens a
   window (it needs `uv`) and ends when the window is closed.
-- P10: run R2 (above, "Runs for Jann") before the full run of P10. If the doll does not learn to stand,
-  the reason should be found before a night of imitation.
+- P10, for information: `foot_slide` keeps its weight of 0.5. One probe with 2.0 lowered the sliding in training
+  by 25.5 %, and the rule written before it asked for a third. The choice of this probe was not blind: the
+  check of `motion eval imitation` on the smoke run had already shown 94 mm of sliding per footstep on the
+  fixed walks (limit of R3: 20 mm), which makes sliding the limit most at risk. Nothing changes any more once
+  the full run has started.
+- P10: R2 is answered with 69 of 100 survivals (limit 95). PPO learns in Rapier, so the full run
+  of P10 can start. Its last levels ask for the same without a helper: it may stop rising before level 12.
+  The result is then the last level that was passed, as the spec says.

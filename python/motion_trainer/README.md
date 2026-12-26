@@ -71,6 +71,8 @@ names the key. Nothing has a hidden default except `device`.
 | `[ppo] max_grad_norm` | Gradient clipping |
 | `[network] hidden` | Sizes of the hidden layers, the same for policy and critic (each with its own weights) |
 | `[network] activation` | Activation function, for example `"elu"` |
+| `[curriculum] levels` | Optional table, see "Curriculum". Number of levels, at least 1 |
+| `[curriculum] success` | Share of time-outs among the episodes of a segment that passes a level, 0 to 1 |
 
 `tests/trainer/support/pendulum.toml` is a complete example. Its factory is in the same folder,
 which has to be on `PYTHONPATH`:
@@ -92,8 +94,9 @@ uv run motion-train tests/trainer/support/pendulum.toml
 `motion-train` does not add the working folder.
 
 `reset(seed=…)` must bring every environment to a state that depends only on the seed and the
-factory's arguments. What is kept across resets, such as the difficulty of a curriculum, is not in
-a checkpoint and is lost on resume.
+factory's arguments. The level of a `[curriculum]` is kept in the checkpoint (`curriculum.json`);
+anything else that an environment keeps across resets is not in a checkpoint and is lost on
+resume.
 
 - A `gymnasium.vector.VectorEnv` whose observation space is a `Box` of one dimension per
   environment and whose action space is `Box(-1, 1)`. Mapping -1..1 to units is the
@@ -124,6 +127,7 @@ runs/<name>/
     policy.onnx        raw observations [batch, obs] to actions [batch, actions] in -1..1
     layout.json        unchanged from the environment
     physics.json       unchanged; missing when there is no Rapier world
+    curriculum.json    only in a run with a `[curriculum]` table: level, success, episodes, passed
 ```
 
 `starts` has one entry per start of the run, the new run and every resume: `time`,
@@ -133,6 +137,32 @@ tracked files had changes) and `versions`.
 Every checkpoint folder is complete and can be copied and played. It is written as `000200.tmp` and
 renamed, so it is whole or absent; a leftover `.tmp` folder is removed by the next start.
 A new run folder is made the same way, as `<name>.tmp`.
+
+## Curriculum
+
+An optional table gives a run levels that rise with its success:
+
+```toml
+[curriculum]
+levels = 12
+success = 0.9
+```
+
+The factory then gets two more keyword arguments, `level` (from 1) and `levels`; `level` and
+`levels` in `[env.args]` beside the table are an error. The trainer does not know what a level
+means. The level changes only at a checkpoint, where all environments are reset anyway:
+
+- The **success** of a segment is the share of `timed_out` among all episodes that ended in it.
+  Episodes that the checkpoint cuts off do not count. It is `null` when no episode ended.
+- A level is **passed** when the success is at least `success` and at least `num_envs` episodes
+  ended. The next segment then plays the next level; the level never falls, and the last one stays.
+- Environments are built anew, the old one closed first, only when the level changes. The new one
+  must have the same layout, reward terms and physics settings, or the run stops and says which
+  differs.
+- `curriculum.json` in each checkpoint holds `level`, `success`, `episodes` and `passed` of the
+  segment that the checkpoint ends. Each line of `log.jsonl` has `level` (after `mean_length`).
+- A resumed run takes its level from the newest checkpoint's `curriculum.json` alone. A checkpoint
+  without it, with one that cannot be read, or with a level above `levels` is refused.
 
 ## Resume
 

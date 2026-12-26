@@ -1,0 +1,21 @@
+{
+  "name": "imitation",
+  "seed": 0,
+  "device": "cpu",
+  "starts": [
+    {
+      "time": "2026-12-26T18:58:55+00:00",
+      "first_iteration": 0,
+      "iterations": 4,
+      "command": "motion-train imitation.toml",
+      "commit": "66c414089d00f66a6fe008e5972b045e8c4fd011",
+      "dirty": false,
+      "versions": {
+        "python": "3.14.7",
+        "torch": "2.16.0+cpu",
+        "rsl_rl": "6.1.0",
+        "gymnasium": "1.4.0"
+      }
+    }
+  ]
+}

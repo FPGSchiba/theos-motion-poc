@@ -8,12 +8,13 @@ repository.workspace = true
 license.workspace = true
 
 [dependencies]
+motion-clips.workspace = true
 motion-drive.workspace = true
 motion-env.workspace = true
 motion-formats.workspace = true
 motion-metrics.workspace = true
 motion-sim.workspace = true
-glam.workspace = true
+glam = { workspace = true, features = ["f64"] }
 libm.workspace = true
 rand.workspace = true
 rand_chacha.workspace = true
@@ -23,6 +24,9 @@ serde_path_to_error.workspace = true
 thiserror.workspace = true
 toml.workspace = true
 tracing.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
 
 [lints]
 workspace = true

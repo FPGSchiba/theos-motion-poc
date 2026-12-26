@@ -5,7 +5,7 @@ use std::f32::consts::{FRAC_PI_2, PI};
 
 use motion_formats::conditions::Conditions;
 use motion_formats::episode::EndReason;
-use motion_metrics::{Episode, Input, MetricsError, PartPose, Reference, Totals};
+use motion_metrics::{Episode, Input, JointPlaces, MetricsError, PartPose, Reference, Totals};
 
 use crate::support::{episode, episode_with, fall_in_step, header, index, input, measures, value};
 
@@ -381,4 +381,29 @@ fn a_refusal_names_the_first_bad_compared_step() {
     let mut steps = with_bad_step(|pose| pose[0].position[0] = f32::NAN);
     steps[5] = Some(Vec::new());
     assert_eq!(refused(steps), Some(3));
+}
+
+// AC: MP-10.1
+#[test]
+fn the_mean_of_the_joint_errors_is_the_metric() {
+    let mut pose = rest();
+    pose[index("hand")].position[0] += 0.06;
+    pose[index("arm")].rotation = [0.0, 0.0, 0.3, 0.953_939_2];
+    let measures = compared(&episode(10, |_, _| {}), &constant(10, &pose));
+    let places = JointPlaces::of(&header().body).expect("a pelvis");
+    let errors: Vec<f64> = places.errors(&rest(), &pose).collect();
+    assert_eq!(errors.len(), 6);
+    let mean = errors.iter().sum::<f64>() / 6.0;
+    let metric = value(&measures, "joint_error").expect("written");
+    assert!((100.0 * mean - metric).abs() < 1e-9, "{mean} vs {metric}");
+}
+
+// AC: MP-10.1
+#[test]
+fn a_body_without_a_pelvis_has_no_joint_places() {
+    let mut body = header().body;
+    for part in &mut body.parts {
+        part.roles = None;
+    }
+    assert!(JointPlaces::of(&body).is_none());
 }

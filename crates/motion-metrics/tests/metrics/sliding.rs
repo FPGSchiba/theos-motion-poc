@@ -2,6 +2,7 @@
 //! hand in every step, so the way of its contact is known.
 
 use motion_formats::episode::{Contact, ContactOther, EndReason, Step};
+use motion_metrics::{step_slide, touches_ground};
 
 use crate::support::{episode, episode_with, ground_contact, header, index, measures, value};
 
@@ -342,4 +343,77 @@ fn a_body_without_a_foot_has_no_footstep_and_no_sliding() {
     let measures = measures(&episode);
     assert_eq!(value(&measures, "footsteps"), Some(0.0));
     assert_eq!(value(&measures, "foot_sliding"), None);
+}
+
+/// The sum of the slides of `foot` over every step that touches after one that touches.
+fn summed_slide(episode: &motion_metrics::Episode, foot: usize) -> f64 {
+    episode
+        .steps()
+        .windows(2)
+        .map(|pair| step_slide(&pair[0], &pair[1], foot))
+        .sum()
+}
+
+// AC: MP-10.1
+#[test]
+fn the_slides_of_one_footstep_add_up_to_the_metric() {
+    let episode = episode(20, sliding_foot(1, |n| n <= 10));
+    let measures = measures(&episode);
+    let footsteps = value(&measures, "footsteps").expect("written");
+    let per_footstep = value(&measures, "foot_sliding").expect("written");
+    let sum = summed_slide(&episode, index("left_foot"));
+    assert!(
+        (sum - per_footstep * footsteps / 1000.0).abs() < 1e-12,
+        "{sum}"
+    );
+    assert!(sum > 0.0);
+}
+
+// AC: MP-10.1
+#[test]
+fn a_foot_that_touches_only_now_does_not_slide() {
+    let episode = episode(5, sliding_foot(1, |n| n == 3));
+    let foot = index("left_foot");
+    let steps = episode.steps();
+    assert!(!touches_ground(&steps[2], foot));
+    assert!(touches_ground(&steps[3], foot));
+    assert!(step_slide(&steps[2], &steps[3], foot).abs() < f64::EPSILON);
+    assert!(step_slide(&steps[3], &steps[2], foot).abs() < f64::EPSILON);
+}
+
+// AC: MP-10.1
+#[test]
+fn touching_is_a_matter_of_the_ground_and_of_the_part() {
+    let episode = episode(5, |_, step| {
+        step.contacts.push(ground_contact("hand", [0.0; 3]));
+        let mut on_part = ground_contact("left_foot", [0.0; 3]);
+        on_part.other = ContactOther::Part(u32::try_from(index("hand")).expect("few parts"));
+        step.contacts.push(on_part);
+    });
+    let step = &episode.steps()[0];
+    assert!(touches_ground(step, index("hand")));
+    assert!(!touches_ground(step, index("left_foot")));
+    assert!(!touches_ground(step, 1000));
+}
+
+// AC: MP-10.1
+#[test]
+fn two_contacts_slide_as_their_impulses_weigh_them() {
+    // Impulses 3 and 1, slides 1 mm and 4 mm per step: (3 * 1 + 1 * 4) / 4 = 1.75 mm.
+    let change = drive(
+        "left_foot",
+        |n| ([mm(n * 4), RADIUS, 0.0], NO_TURN),
+        |_, at| {
+            let mut first = ground_contact("left_foot", [at[0] - 0.05, 0.0, 0.0]);
+            first.normal = [15.0_f32.sqrt() / 4.0, 0.25, 0.0];
+            first.impulse = 3.0;
+            let mut second = ground_contact("left_foot", [at[0] + 0.05, 0.0, 0.0]);
+            second.impulse = 1.0;
+            vec![first, second]
+        },
+    );
+    let episode = episode(4, change);
+    let steps = episode.steps();
+    let slide = step_slide(&steps[0], &steps[1], index("left_foot"));
+    assert!((slide - 0.001_75).abs() < 1e-9, "{slide}");
 }

@@ -38,7 +38,7 @@ pub fn load(scene: &Scene, body: &Body, data: &Path) -> Result<Vec<LoadedClip>, 
 ///
 /// # Errors
 /// Those of [`load`], and [`DriveError::ClipChanged`] for a file with another hash.
-pub(crate) fn load_same(
+pub fn load_same(
     scene: &Scene,
     body: &Body,
     data: &Path,
@@ -117,7 +117,8 @@ impl ClipFile {
 }
 
 /// The SHA-256 of `bytes` as lower-case hex.
-fn sha256_hex(bytes: &[u8]) -> String {
+#[must_use]
+pub fn sha256_hex(bytes: &[u8]) -> String {
     Sha256::digest(bytes)
         .iter()
         .fold(String::new(), |mut hex, byte| {
