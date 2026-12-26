@@ -76,6 +76,17 @@ def test_expected_errors_give_one_line(
         assert "state.pt" in record.getMessage()
 
 
+def test_a_factory_that_refuses_gives_one_line(
+    working_folder: Path, tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    config = small(tmp_path / "refused.toml", factory="trainer_toy:refuse")
+    assert cli.main([str(config)]) == 2
+    [record] = errors(caplog)
+    assert "unknown task for 2 environments" in record.getMessage()
+    assert record.exc_info is None
+    assert not (working_folder / "runs").exists()
+
+
 def test_a_bug_keeps_its_traceback(monkeypatch: pytest.MonkeyPatch) -> None:
     def fail(*_: object) -> None:
         raise ZeroDivisionError

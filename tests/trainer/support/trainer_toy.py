@@ -24,3 +24,13 @@ def make(num_envs: int) -> VectorEnv:
     env = SyncVectorEnv([_single for _ in range(num_envs)], autoreset_mode=AutoresetMode.SAME_STEP)
     env.layout_json = LAYOUT_PATH.read_text(encoding="utf-8", newline="")
     return env
+
+
+def refuse(num_envs: int) -> VectorEnv:
+    """A factory that refuses its arguments the way the bridge does: with a `ValueError`."""
+    raise ValueError(f"unknown task for {num_envs} environments")
+
+
+def crash(num_envs: int) -> VectorEnv:
+    """A factory with a bug: any other exception must keep its traceback."""
+    raise ZeroDivisionError(num_envs)

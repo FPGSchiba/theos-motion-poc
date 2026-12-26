@@ -105,6 +105,17 @@ def test_a_factory_that_returns_no_vector_env_is_refused() -> None:
         create(EnvConfig(factory="collections:OrderedDict", num_envs=1, args={}))
 
 
+def test_a_factory_that_refuses_its_arguments_gives_an_environment_problem() -> None:
+    with pytest.raises(EnvironmentProblem, match="unknown task for 1 environments") as raised:
+        create(EnvConfig(factory="trainer_toy:refuse", num_envs=1, args={}))
+    assert isinstance(raised.value.__cause__, ValueError)
+
+
+def test_a_bug_in_the_factory_keeps_its_exception() -> None:
+    with pytest.raises(ZeroDivisionError):
+        create(EnvConfig(factory="trainer_toy:crash", num_envs=1, args={}))
+
+
 def make_info(env: FakeEnv) -> EnvInfo:
     return inspect(env, N)
 

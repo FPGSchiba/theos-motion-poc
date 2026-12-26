@@ -59,7 +59,11 @@ def create(config: EnvConfig, extra: Mapping[str, int] | None = None) -> VectorE
         raise EnvironmentProblem(
             f"env.factory {config.factory!r} cannot be loaded: {error}"
         ) from error
-    env = factory(num_envs=config.num_envs, **config.args, **(extra or {}))
+    try:
+        env = factory(num_envs=config.num_envs, **config.args, **(extra or {}))
+    except ValueError as error:
+        # The bridge refuses a bad task, setting, clip or `levels` this way; say it in one line.
+        raise EnvironmentProblem(f"env.factory {config.factory!r} refused: {error}") from error
     if not isinstance(env, VectorEnv):
         raise EnvironmentProblem(
             f"env.factory {config.factory!r} returned {type(env).__name__}, "
