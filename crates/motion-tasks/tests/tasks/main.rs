@@ -2,13 +2,18 @@
 //! randomised body (`randomise`), the observation terms (`observe`), the layout (`layout`), the
 //! shove schedule (`shoves`), the control delay (`delay`), the reward terms (`reward`) and the
 //! standing environment (`standing`, `standing_physics`).
-//! The imitation settings and files are tested in `imitation_settings` and `imitation_files`.
+//! The imitation settings and files are tested in `imitation_settings` and `imitation_files`, the
+//! clip as a reference, the layout and the observation in `imitation_reference`, `imitation_layout`
+//! and `imitation_observe`.
 //! They need no motion data.
 
 #![cfg(test)]
 
 mod delay;
 mod imitation_files;
+mod imitation_layout;
+mod imitation_observe;
+mod imitation_reference;
 mod imitation_settings;
 mod layout;
 mod observe;
