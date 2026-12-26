@@ -15,7 +15,7 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
 | P06 | PPO trainer | 1 | done | #16 | #25 |
 | P07 | Metrics | 1 | done | #10 | #24 |
 | P08 | Driven doll | 2 | done | #36 | #38 |
-| P09 | Standing task | 2 | todo | | |
+| P09 | Standing task | 2 | spec-pr | #43 | |
 | P10 | Imitation | 3 | todo | | |
 | P11 | Comparison and answer | 4 | todo | | |
 | P12 | Strike toward a target (optional) | 4 | todo | | |
@@ -24,6 +24,7 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
 
 | Phase | Worktree | Branch | Owns | Uses |
 |---|---|---|---|---|
+| P09 (refinement) | `.worktrees/P09-standing-task-spec` | `spec/P09-standing-task` | `docs/specs/phases/P09-standing-task.md`; at build: `crates/motion-tasks/`, the task line in `crates/motion-bridge/src/tasks.rs` and `make_task` in its Python package, `motion train`/`motion eval` in `motion-cli`, `layouts/standing.*`, `configs/standing.toml`, `tests/tasks/` | `motion-sim`, `motion-env`, `motion-bridge`, `motion-trainer`, `motion-policy`, `motion-metrics` (fall rule), `motion-drive` (`Shoves`), `motion-record`; contracts `body`, `scene`, `layout`, `episode`, `results` |
 
 ## Result questions
 
