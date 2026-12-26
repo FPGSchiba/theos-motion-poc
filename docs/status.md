@@ -44,7 +44,8 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
   it: other sessions kept the machine busy.
 
 - P10, after the question of `foot_slide` under "Needs Jann" is settled: the full run of R3 (about 10 hours
-  on the CPU, 472 million steps; the run folder is `runs/imitation`), from the root of a clean checkout of `main` with the clips fetched and nothing else running:
+  on the CPU, 472 million steps; the run folder is `runs/imitation`), from the root of a clean checkout of `main` with the clips fetched and nothing
+  else running:
   `cargo run --release --locked -p motion-cli -- train imitation`.
   A stopped run goes on from its last checkpoint, and `--iterations <total>` trains longer (a multiple of 200):
   `cargo run --release --locked -p motion-cli -- train imitation --resume runs/imitation`.
