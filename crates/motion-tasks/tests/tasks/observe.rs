@@ -120,6 +120,70 @@ fn observed(frame: &BodyFrame, parts: &[PartState], axes: usize) -> (Vec<f32>, V
     (angles, velocities)
 }
 
+// AC: MP-09.1
+#[test]
+fn a_turned_parent_gives_the_velocity_in_its_own_frame_not_the_worlds() {
+    let body = human();
+    let frame = BodyFrame::new(&body).expect("a frame");
+    let rest = state([0.0; 3], [0.0, 0.0, 0.0, 1.0], [0.0; 3]);
+    let mut parts = vec![rest; body.parts.len()];
+    let pelvis = body.pelvis().expect("a pelvis");
+    parts[pelvis].rotation = about(1, std::f32::consts::FRAC_PI_2);
+    let chest = body.part_index("chest").expect("a chest");
+    parts[chest].angular_velocity = [1.0, 0.0, 0.0];
+    let mut out = vec![0.0_f32; body.axis_count()];
+    frame.joint_velocities(&parts, &mut out);
+    // The spine is the first joint (axes x, y, z). A quarter turn about y takes x to -z, so
+    // world x is +z in the parent's frame; the world answer would be [1, 0, 0].
+    near(&out[..3], &[0.0, 0.0, 1.0]);
+}
+
+// AC: MP-09.1
+#[test]
+fn a_joint_frame_turns_the_axes_the_velocity_is_read_along() {
+    let mut body = human();
+    let elbow = body
+        .joints
+        .iter_mut()
+        .find(|j| j.name == "left_elbow")
+        .expect("an elbow");
+    elbow.frame = Some(about(2, std::f32::consts::FRAC_PI_2));
+    let frame = BodyFrame::new(&body).expect("a frame");
+    let rest = state([0.0; 3], [0.0, 0.0, 0.0, 1.0], [0.0; 3]);
+    let mut parts = vec![rest; body.parts.len()];
+    let forearm = body.part_index("left_forearm").expect("a forearm");
+    parts[forearm].angular_velocity = [1.0, 0.0, 0.0];
+    let mut out = vec![0.0_f32; body.axis_count()];
+    frame.joint_velocities(&parts, &mut out);
+    // The elbow is the tenth axis (spine, neck, shoulder have nine) and turns about y of its frame.
+    // A quarter turn about z takes y to -x, so the frame's y is world -x: world x is -1 along it.
+    // Without the frame the answer would be 0.
+    assert!((out[9] + 1.0).abs() < TOLERANCE, "{}", out[9]);
+}
+
+// AC: MP-09.1
+#[test]
+fn a_body_without_a_pelvis_or_with_an_unknown_part_is_refused_by_name() {
+    let mut headless = human();
+    for part in &mut headless.parts {
+        part.roles = None;
+    }
+    let error = BodyFrame::new(&headless)
+        .expect_err("no pelvis")
+        .to_string();
+    assert!(error.contains("pelvis"), "{error}");
+
+    let mut broken = human();
+    broken.joints[0].child = "nowhere".to_owned();
+    let error = BodyFrame::new(&broken)
+        .expect_err("unknown part")
+        .to_string();
+    assert!(
+        error.contains("nowhere") && error.contains("spine"),
+        "{error}"
+    );
+}
+
 /// Steps at the start, in which the feet settle out of the ground: Rapier's velocity of a part
 /// pressed into the ground is not the change of its pose there.
 const SETTLING: usize = 3;

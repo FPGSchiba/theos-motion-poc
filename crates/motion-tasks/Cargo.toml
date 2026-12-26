@@ -13,6 +13,7 @@ motion-env.workspace = true
 motion-formats.workspace = true
 motion-metrics.workspace = true
 motion-sim.workspace = true
+glam.workspace = true
 libm.workspace = true
 rand.workspace = true
 rand_chacha.workspace = true

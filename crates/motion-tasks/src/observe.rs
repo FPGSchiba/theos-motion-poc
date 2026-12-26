@@ -1,14 +1,19 @@
 //! The observation terms of a body, written into slices. Nothing here is specific to a task.
 
+use glam::{Quat, Vec3};
 use motion_formats::angles;
 use motion_formats::body::{Body, Joint};
 use motion_formats::episode::PartState;
 
 use crate::TaskError;
-use crate::quat::{IDENTITY, conjugate, multiply, rotate_inverse};
 
 /// World down, the direction of gravity.
-const DOWN: [f32; 3] = [0.0, -1.0, 0.0];
+const DOWN: Vec3 = Vec3::NEG_Y;
+
+/// The vector `v` of the world seen from a frame turned by `q` (`[x, y, z, w]`).
+fn seen_from(q: Quat, v: [f32; 3]) -> [f32; 3] {
+    (q.inverse() * Vec3::from_array(v)).to_array()
+}
 
 /// A joint with the places of its two parts in the part list.
 #[derive(Clone, Debug)]
@@ -16,7 +21,7 @@ struct Link {
     joint: Joint,
     parent: usize,
     child: usize,
-    frame: [f32; 4],
+    frame: Quat,
 }
 
 /// The places of a body's pelvis and joints, found once, so the terms read the part states by index.
@@ -52,7 +57,7 @@ impl BodyFrame {
                 Ok(Link {
                     parent: find(joint, &joint.parent)?,
                     child: find(joint, &joint.child)?,
-                    frame: joint.frame.unwrap_or(IDENTITY),
+                    frame: joint.frame.map_or(Quat::IDENTITY, Quat::from_array),
                     joint: joint.clone(),
                 })
             })
@@ -62,20 +67,26 @@ impl BodyFrame {
 
     /// The direction of gravity in the pelvis frame; writes 3 numbers.
     pub fn gravity(&self, parts: &[PartState], out: &mut [f32]) {
-        let q = parts[self.pelvis].rotation;
-        out[..3].copy_from_slice(&rotate_inverse(q, DOWN));
+        let q = Quat::from_array(parts[self.pelvis].rotation);
+        out[..3].copy_from_slice(&(q.inverse() * DOWN).to_array());
     }
 
     /// The angular velocity of the pelvis in its own frame; writes 3 numbers.
     pub fn pelvis_angular_velocity(&self, parts: &[PartState], out: &mut [f32]) {
         let pelvis = &parts[self.pelvis];
-        out[..3].copy_from_slice(&rotate_inverse(pelvis.rotation, pelvis.angular_velocity));
+        out[..3].copy_from_slice(&seen_from(
+            Quat::from_array(pelvis.rotation),
+            pelvis.angular_velocity,
+        ));
     }
 
     /// The velocity of the pelvis in its own frame; writes 3 numbers.
     pub fn pelvis_velocity(&self, parts: &[PartState], out: &mut [f32]) {
         let pelvis = &parts[self.pelvis];
-        out[..3].copy_from_slice(&rotate_inverse(pelvis.rotation, pelvis.velocity));
+        out[..3].copy_from_slice(&seen_from(
+            Quat::from_array(pelvis.rotation),
+            pelvis.velocity,
+        ));
     }
 
     /// The height of the pelvis above flat ground at `y = 0`, in m.
@@ -88,11 +99,9 @@ impl BodyFrame {
     pub fn joint_angles(&self, parts: &[PartState], out: &mut [f32]) {
         let mut at = 0;
         for link in &self.links {
-            let rotation = multiply(
-                conjugate(parts[link.parent].rotation),
-                parts[link.child].rotation,
-            );
-            for angle in angles::joint_angles(rotation, &link.joint) {
+            let rotation = Quat::from_array(parts[link.parent].rotation).inverse()
+                * Quat::from_array(parts[link.child].rotation);
+            for angle in angles::joint_angles(rotation.to_array(), &link.joint) {
                 out[at] = angle;
                 at += 1;
             }
@@ -110,7 +119,8 @@ impl BodyFrame {
                 child.angular_velocity[1] - parent.angular_velocity[1],
                 child.angular_velocity[2] - parent.angular_velocity[2],
             ];
-            let seen = rotate_inverse(multiply(parent.rotation, link.frame), relative);
+            let joint_frame = Quat::from_array(parent.rotation) * link.frame;
+            let seen = (joint_frame.inverse() * Vec3::from_array(relative)).to_array();
             for axis in &link.joint.axes {
                 out[at] = seen[axis.axis.index()];
                 at += 1;
