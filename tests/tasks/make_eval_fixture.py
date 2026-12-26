@@ -14,17 +14,11 @@ is left out. The policy is trained for four tiny iterations only: the fixture is
 
 from __future__ import annotations
 
-import os
-import shutil
-import subprocess
-import sys
-import tempfile
 from pathlib import Path
 
+from run_fixture import Fixture, make
+
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parents[1]
-FIXTURE = ROOT / "crates" / "motion-cli" / "tests" / "fixtures" / "standing-run"
-RUN_FILES = ("config.toml", "run.json", "log.jsonl")
 ITERATIONS = "iterations = 2\n"
 README = """\
 # Synthetic run folder of the standing task
@@ -43,54 +37,13 @@ or physics settings.
 """
 
 
-def git(repo: Path, *args: str) -> None:
-    """Run git in `repo` with an identity of its own, without signing or the machine's settings."""
-    settings = ("user.name=Fixture", "user.email=fixture@example.invalid", "commit.gpgsign=false")
-    options = [part for setting in settings for part in ("-c", setting)]
-    subprocess.run(["git", *options, *args], cwd=repo, check=True, capture_output=True)
-
-
-def checkout(work: Path) -> Path:
-    """A git repository with one commit that holds the human body and the config of the run."""
-    repo = work / "repo"
-    (repo / "bodies").mkdir(parents=True)
-    shutil.copyfile(ROOT / "bodies" / "human.body.ron", repo / "bodies" / "human.body.ron")
+def main() -> None:
+    """Train the standing run of four iterations and replace its fixture folder."""
     text = (HERE / "tiny.toml").read_text(encoding="utf-8")
     if text.count(ITERATIONS) != 1:
         raise SystemExit(f"tiny.toml has no single line {ITERATIONS.strip()!r}")
     config = text.replace(ITERATIONS, "iterations = 4\n")
-    (repo / "standing.toml").write_bytes(config.encode("utf-8"))
-    git(repo, "init", "--quiet")
-    git(repo, "add", ".")
-    git(repo, "commit", "--quiet", "--message", "fixture")
-    return repo
-
-
-def main() -> None:
-    """Train in a temporary checkout, then replace the fixture folder."""
-    from motion_trainer import cli  # the trainer, as `motion train` starts it
-
-    for name in [name for name in os.environ if name.startswith("GIT_")]:
-        del os.environ[name]
-    os.environ["GIT_CONFIG_GLOBAL"] = os.devnull
-    os.environ["GIT_CONFIG_NOSYSTEM"] = "1"
-    with tempfile.TemporaryDirectory() as work:
-        repo = checkout(Path(work))
-        os.chdir(repo)
-        try:
-            if cli.main(["standing.toml"]) != 0:
-                raise SystemExit("the training of the fixture failed")
-        finally:
-            os.chdir(ROOT)
-        run = repo / "runs" / "standing"
-        if FIXTURE.exists():
-            shutil.rmtree(FIXTURE)
-        FIXTURE.mkdir(parents=True)
-        for name in RUN_FILES:
-            shutil.copyfile(run / name, FIXTURE / name)
-        shutil.copytree(run / "checkpoints", FIXTURE / "checkpoints")
-    (FIXTURE / "README.md").write_bytes(README.encode("utf-8"))
-    sys.stdout.write(f"wrote {FIXTURE}\n")
+    make(Fixture(name="standing", config=config, readme=README))
 
 
 if __name__ == "__main__":

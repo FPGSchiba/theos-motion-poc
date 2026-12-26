@@ -1,0 +1,132 @@
+# A tiny run of the imitation task for the tests: the synthetic walk of
+# `crates/motion-cli/tests/fixtures/imitation-data`, episodes of 0.5 s and two levels that are always
+# passed (`success = 0.0`). The helper and the reward are those of `configs/imitation.toml`.
+name = "imitation"
+seed = 0
+device = "cpu"
+torch_threads = 1
+
+[curriculum]
+levels = 2
+success = 0.0
+
+[env]
+factory = "motion_bridge:make_task"
+num_envs = 8
+
+[env.args]
+task = "imitation"
+
+[env.args.settings]
+body = "bodies/human.body.ron"
+body_sha256 = "0dfbcb206668c9bd42dd24627d925d9e38974f1aec93bafe152d06296635adfe"
+data = "data"
+clip = "clips/walk.clip.json"
+# The hash of the committed synthetic walk (it is a fixture, `data/LICENSES.md` is not needed).
+clip_sha256 = "74c7f0a1c17d2c65b972ba457858bfb1b08debc4d5389fdbeb39c7076957b6bf"
+episode_seconds = 0.5
+ground_size = 16
+friction = [0.6, 1.0]
+mass_scale = [0.9, 1.1]
+motor_scale = [0.9, 1.1]
+delay_steps = [0, 1]
+shove_interval = [3.0, 8.0]
+
+[env.args.settings.lost]
+distance = 1.0
+below = 0.30
+angle = 1.0
+
+# The best setting of R1 (docs/results/r1.json, scenes/r1.sweep.ron), with the fixed springs of
+# the ten scenes (P08 §5.6).
+[env.args.settings.helper]
+hip_height = 0.9
+stiffness = 2000.0
+damping = 200.0
+side_stiffness = 2000.0
+side_damping = 200.0
+upright_stiffness = 1000.0
+upright_damping = 20.0
+max_up_force = 450.0
+max_side_force = 400.0
+max_upright_torque = 400.0
+
+[env.args.settings.reward.root_position]
+weight = 0.5
+sigma = 0.3
+
+[env.args.settings.reward.root_rotation]
+weight = 0.5
+sigma = 0.4
+
+[env.args.settings.reward.joint_position]
+weight = 1.5
+sigma = 0.15
+
+[env.args.settings.reward.body_rotation]
+weight = 1.0
+sigma = 0.4
+
+[env.args.settings.reward.body_velocity]
+weight = 1.0
+sigma = 1.0
+
+[env.args.settings.reward.body_angular_velocity]
+weight = 0.5
+sigma = 3.14
+
+[env.args.settings.reward.end_effectors]
+weight = 0.5
+sigma = 0.10
+
+[env.args.settings.reward.helper_up]
+weight = 1.0
+
+[env.args.settings.reward.helper_side]
+weight = 0.5
+
+[env.args.settings.reward.helper_torque]
+weight = 0.25
+
+[env.args.settings.reward.foot_slide]
+weight = 0.5
+
+[env.args.settings.reward.foot_scrape]
+weight = 0.25
+
+[env.args.settings.reward.action_rate]
+weight = 0.01
+
+[env.args.settings.reward.fall]
+weight = 50.0
+
+# Two levels: flat, then bumps; the helper stays at full strength.
+[[env.args.settings.levels]]
+ground_height = [0.0, 0.0]
+helper_factor = 1.0
+
+[[env.args.settings.levels]]
+ground_height = [0.0, 0.025]
+helper_factor = 1.0
+
+[train]
+steps_per_env = 24
+checkpoint_every = 2
+iterations = 4
+reward_scale = 1.0
+
+[ppo]
+gamma = 0.99
+lam = 0.95
+clip = 0.2
+epochs = 5
+minibatches = 4
+learning_rate = 1e-3
+desired_kl = 0.01
+entropy_coef = 0.005
+value_coef = 1.0
+max_grad_norm = 1.0
+
+[network]
+hidden = [16]
+activation = "elu"

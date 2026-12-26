@@ -1,11 +1,6 @@
 //! The rules that pick a checkpoint of a run folder: the newest or a named one for every task, and
 //! for a run with a curriculum the newest whose level was passed (spec §5.8, item 1).
 
-#![cfg_attr(
-    not(test),
-    expect(dead_code, reason = "used by the next task, `motion eval imitation`")
-)]
-
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, bail, ensure};
@@ -41,11 +36,25 @@ pub enum Rule {
     Named,
 }
 
-/// The checkpoint of iteration `named`, or the newest; `found` is sorted, the oldest first.
+impl Rule {
+    /// The rule as the condition `checkpoint_rule` of a value says it.
+    #[must_use]
+    pub fn text(self) -> &'static str {
+        match self {
+            Self::NewestPassed => "newest passed",
+            Self::NewestNonePassed => "newest, none passed",
+            Self::Named => "named",
+        }
+    }
+}
+
+/// The checkpoint of iteration `named`, or the newest; `found` are those in `folder`, sorted, the
+/// oldest first.
 ///
 /// # Errors
 /// No checkpoint, or none of that iteration.
 pub fn newest_or_named(
+    folder: &Path,
     found: &[(u64, PathBuf)],
     named: Option<u64>,
 ) -> anyhow::Result<(u64, PathBuf)> {
@@ -57,15 +66,12 @@ pub fn newest_or_named(
         return Ok(chosen.clone());
     }
     let Some(iteration) = named else {
-        bail!("there is no checkpoint at all");
+        bail!("{} holds no checkpoint", folder.display());
     };
     let there: Vec<String> = found.iter().map(|(i, _)| i.to_string()).collect();
-    let place = found
-        .first()
-        .and_then(|(_, path)| path.parent())
-        .map_or_else(|| "the run".to_owned(), |p| p.display().to_string());
     bail!(
-        "there is no checkpoint of iteration {iteration} in {place}; there are: {}",
+        "there is no checkpoint of iteration {iteration} in {}; there are: {}",
+        folder.display(),
         if there.is_empty() {
             "none".to_owned()
         } else {
@@ -81,15 +87,16 @@ pub fn newest_or_named(
 /// No checkpoint, or none of the named iteration, or a `curriculum.json` that is missing or not
 /// valid; the error names its path.
 pub fn newest_passed_or_named(
+    folder: &Path,
     found: &[(u64, PathBuf)],
     named: Option<u64>,
 ) -> anyhow::Result<(u64, PathBuf, Segment, Rule)> {
     if named.is_some() {
-        let (iteration, path) = newest_or_named(found, named)?;
+        let (iteration, path) = newest_or_named(folder, found, named)?;
         let segment = read_segment(&path)?;
         return Ok((iteration, path, segment, Rule::Named));
     }
-    let (newest, newest_path) = newest_or_named(found, None)?;
+    let (newest, newest_path) = newest_or_named(folder, found, None)?;
     let newest_segment = read_segment(&newest_path)?;
     if newest_segment.passed {
         return Ok((newest, newest_path, newest_segment, Rule::NewestPassed));
@@ -171,8 +178,8 @@ mod tests {
     // AC: MP-10.3
     #[test]
     fn the_newest_checkpoint_whose_level_was_passed() -> TestResult {
-        let (_root, found) = levels([true, true, false])?;
-        let chosen = newest_passed_or_named(&found, None)?;
+        let (root, found) = levels([true, true, false])?;
+        let chosen = newest_passed_or_named(root.path(), &found, None)?;
         assert_eq!((chosen.0, chosen.3), (4, Rule::NewestPassed));
         assert!(chosen.1.ends_with("000004"));
         assert_eq!(chosen.2.level, 2);
@@ -183,8 +190,8 @@ mod tests {
     // AC: MP-10.3
     #[test]
     fn when_no_level_was_passed_it_is_the_newest() -> TestResult {
-        let (_root, found) = levels([false, false, false])?;
-        let chosen = newest_passed_or_named(&found, None)?;
+        let (root, found) = levels([false, false, false])?;
+        let chosen = newest_passed_or_named(root.path(), &found, None)?;
         assert_eq!((chosen.0, chosen.3), (6, Rule::NewestNonePassed));
         assert_eq!(chosen.2.level, 3);
         Ok(())
@@ -193,13 +200,14 @@ mod tests {
     // AC: MP-10.3
     #[test]
     fn a_named_checkpoint_is_named_whether_or_not_it_was_passed() -> TestResult {
-        let (_root, found) = levels([true, true, false])?;
+        let (root, found) = levels([true, true, false])?;
         for (named, level) in [(6, 3), (2, 1)] {
-            let chosen = newest_passed_or_named(&found, Some(named))?;
+            let chosen = newest_passed_or_named(root.path(), &found, Some(named))?;
             assert_eq!((chosen.0, chosen.3), (named, Rule::Named));
             assert_eq!(chosen.2.level, level);
         }
-        let error = newest_passed_or_named(&found, Some(5)).expect_err("no checkpoint 5");
+        let error =
+            newest_passed_or_named(root.path(), &found, Some(5)).expect_err("no checkpoint 5");
         let text = format!("{error:#}");
         assert!(
             text.contains("iteration 5") && text.contains("2, 4, 6"),
@@ -212,11 +220,15 @@ mod tests {
     #[test]
     fn a_missing_or_malformed_curriculum_names_its_path() -> TestResult {
         let good = segment(1, true);
-        let cases: [(Option<&str>, &str); 6] = [
+        let cases: [(Option<&str>, &str); 7] = [
             (None, "cannot read"),
             (Some("not json"), "is not valid"),
             (
                 Some(r#"{"level": 1, "success": 0.5, "episodes": 1}"#),
+                "is not valid",
+            ),
+            (
+                Some(r#"{"level": 1, "episodes": 1, "passed": true}"#),
                 "is not valid",
             ),
             (
@@ -234,10 +246,11 @@ mod tests {
         ];
         for (bad, word) in cases {
             // The newest is looked at first, so the bad one is the newest.
-            let (_root, found) = folder([Some(&good), Some(&good), bad])?;
+            let (root, found) = folder([Some(&good), Some(&good), bad])?;
             let path = found[2].1.join("curriculum.json").display().to_string();
             for named in [None, Some(6)] {
-                let error = newest_passed_or_named(&found, named).expect_err("a bad file");
+                let error =
+                    newest_passed_or_named(root.path(), &found, named).expect_err("a bad file");
                 let text = format!("{error:#}");
                 assert!(text.contains(&path), "{text}");
                 assert!(text.contains(word), "{word}: {text}");
@@ -250,8 +263,8 @@ mod tests {
     #[test]
     fn a_success_of_null_is_a_segment_without_episodes() -> TestResult {
         let text = r#"{"level": 1, "success": null, "episodes": 0, "passed": false}"#;
-        let (_root, found) = folder([Some(text), Some(text), Some(text)])?;
-        let chosen = newest_passed_or_named(&found, None)?;
+        let (root, found) = folder([Some(text), Some(text), Some(text)])?;
+        let chosen = newest_passed_or_named(root.path(), &found, None)?;
         assert_eq!(chosen.2.success, None);
         Ok(())
     }
@@ -259,15 +272,21 @@ mod tests {
     // AC: MP-10.3
     #[test]
     fn the_newest_or_the_named_checkpoint_needs_no_curriculum() -> TestResult {
-        let (_root, found) = folder([None, None, None])?;
-        assert_eq!(newest_or_named(&found, None)?.0, 6);
-        assert_eq!(newest_or_named(&found, Some(2))?.0, 2);
-        let text = format!("{:#}", newest_or_named(&found, Some(3)).expect_err("no 3"));
+        let (root, found) = folder([None, None, None])?;
+        assert_eq!(newest_or_named(root.path(), &found, None)?.0, 6);
+        assert_eq!(newest_or_named(root.path(), &found, Some(2))?.0, 2);
+        let text = format!(
+            "{:#}",
+            newest_or_named(root.path(), &found, Some(3)).expect_err("no 3")
+        );
         assert!(
             text.contains("iteration 3") && text.contains("2, 4, 6"),
             "{text}"
         );
-        let none = format!("{:#}", newest_or_named(&[], None).expect_err("none"));
+        let none = format!(
+            "{:#}",
+            newest_or_named(root.path(), &[], None).expect_err("none")
+        );
         assert!(none.contains("no checkpoint"), "{none}");
         Ok(())
     }

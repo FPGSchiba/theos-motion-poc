@@ -28,9 +28,9 @@ use clap::Subcommand;
 pub enum Command {
     /// Time a step of the simulation with several dolls and write a results file.
     Bench(bench::Args),
-    /// Play a trained checkpoint on its task and write the results file of R2.
+    /// Play a trained checkpoint on its task and write the results file of the task's question.
     ///
-    /// Run it from the root of the repository: the body file of the run's settings is relative to
+    /// Run it from the root of the repository: the body, the clips and the scenes are relative to
     /// the current folder.
     Eval(eval::Args),
     /// Fetch the motion clips of the clip list into the data folder and record their licences.

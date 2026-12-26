@@ -19,6 +19,40 @@ records which build it was. Nothing else should run on the machine meanwhile.
 `--internal-pgs-iterations` (at least 1) sets Rapier's `num_internal_pgs_iterations`; without it the
 standard settings are used, and the file records the value.
 
+## `motion eval`
+
+```text
+motion eval standing --run <run folder> --out <file> [--checkpoint <iteration>] [--episodes 100]
+                     [--seconds 30] [--seed 9000] [--threads <n>] [--record <folder>]
+motion eval imitation --run <run folder> --out <file> [--checkpoint <iteration>]
+                      [--r1 docs/results/r1.json] [--threads <n>] [--record <folder>]
+```
+
+Plays a trained checkpoint in Rust, without Python, and writes the results file of the task's
+question. A task is one subcommand with its own options (`src/commands/eval/<task>.rs`). Run it from
+the root of the repository: the body, the clips and the scenes are relative to the current folder.
+
+- **`--run`** is the trainer's run folder. The task's settings and the training speed in the results
+  come from it.
+- **`standing`** (R2) plays the newest checkpoint, or the one `--checkpoint` names, on randomised
+  episodes drawn from `--seed`. `--record` writes every episode.
+- **`imitation`** (R3) plays the newest checkpoint whose level was passed, with the helper of that
+  level. When none was passed it plays the newest and warns; `--checkpoint` names another. The value
+  `level` says which rule chose it (`checkpoint_rule`).
+  - The policy plays the ten fixed scenes of `scenes/r1.sweep.ron` and 40 generated ones. The best
+    setting without learning, found in `--r1`, plays the same 40. The scenes and their seeds are no
+    options.
+  - The values are given per `controller` (`policy`, `r1_best`) and `scenes`: `bumps`, `walks`,
+    `shoves`, `generated-shoves`, and each fixed scene by its name.
+  - The body, the clip and the physics settings must be those of the run and of R1; the clips must be
+    fetched. `--record` writes the policy's episodes of the ten fixed scenes, named after them, and
+    `motion measure` gives the same numbers for them.
+
+The episodes run in parallel, and `--threads` changes no value but the speed that `standing` reports.
+Nothing is overwritten, and everything the command will write is checked before the first step (see
+[What is refused](#what-is-refused)). When the run fails afterwards, the recordings and folders it
+made are removed again.
+
 ## `motion fetch-clips`
 
 ```text
@@ -74,7 +108,7 @@ Nothing is overwritten, and everything the command will write is checked before 
 
 ## What is refused
 
-`bench`, `measure` and `sweep` list the files they will write and the folders they create
+`bench`, `eval`, `measure` and `sweep` list the files they will write and the folders they create
 (`src/commands/outputs.rs`), and refuse, with the options or paths in the message:
 
 - a file that exists, also as a link that leads nowhere;
