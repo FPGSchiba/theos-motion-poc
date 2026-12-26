@@ -4,8 +4,9 @@ use std::path::Path;
 
 use motion_drive::clips::{LoadedClip, load_same, sha256_hex};
 use motion_formats::body::Body;
+use motion_formats::envelope::{FormatName, FormatVersion};
 use motion_formats::episode::ClipHash;
-use motion_formats::scene::{self, Scene};
+use motion_formats::scene::{Ground, Pose, Scene, SceneClip, Start};
 
 use super::settings::Settings;
 use crate::TaskError;
@@ -22,14 +23,28 @@ pub struct Files {
 }
 
 /// The one-clip scene that `load_same` needs to find the file; nothing else of it is used.
-fn scene_of(settings: &Settings) -> Result<Scene, TaskError> {
-    let text = format!(
-        "(format: \"scene\", version: 2, name: \"imitation\", body: {:?}, \
-         ground: Flat(friction: 0.8), start: (position: (0.0, 0.0), yaw: 0.0, pose: Clip), \
-         clips: [(file: {:?}, start_step: 0)], seed: 0, steps: 1)",
-        settings.body, settings.clip
-    );
-    Ok(scene::load(&text)?)
+fn scene_of(settings: &Settings) -> Scene {
+    Scene {
+        format: FormatName::default(),
+        version: FormatVersion::default(),
+        name: "imitation".to_owned(),
+        body: settings.body.clone(),
+        ground: Ground::Flat { friction: 0.8 },
+        start: Start {
+            position: [0.0, 0.0],
+            yaw: 0.0,
+            pose: Pose::Clip,
+        },
+        clips: Some(vec![SceneClip {
+            file: settings.clip.clone(),
+            start_step: 0,
+            from: None,
+        }]),
+        shoves: None,
+        helper: None,
+        seed: 0,
+        steps: 1,
+    }
 }
 
 impl Files {
@@ -56,7 +71,7 @@ impl Files {
         }];
         let data = root.join(&settings.data);
         let clips =
-            load_same(&scene_of(settings)?, &body, &data, &hashes).map_err(TaskError::Drive)?;
+            load_same(&scene_of(settings), &body, &data, &hashes).map_err(TaskError::Drive)?;
         let clip = clips
             .into_iter()
             .next()

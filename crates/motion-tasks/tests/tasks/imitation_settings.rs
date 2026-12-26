@@ -88,13 +88,33 @@ fn the_config_has_the_values_of_the_spec_and_reads_both_ways() {
     assert!((lost.distance - 1.0).abs() < 1e-12);
     assert!((lost.below - 0.30).abs() < 1e-12);
     assert!((lost.angle - 1.0).abs() < 1e-12);
-    assert_eq!(from_config.reward.len(), 14);
-    let term = from_config.reward["joint_position"];
-    assert!((term.weight - 1.5).abs() < 1e-12);
-    assert_eq!(term.sigma, Some(0.15));
-    let fall = from_config.reward["fall"];
-    assert!((fall.weight - 50.0).abs() < 1e-12);
-    assert_eq!(fall.sigma, None);
+    // The terms of spec section 5.5: name, weight, sigma.
+    let terms: [(&str, f64, Option<f64>); 14] = [
+        ("root_position", 0.5, Some(0.3)),
+        ("root_rotation", 0.5, Some(0.4)),
+        ("joint_position", 1.5, Some(0.15)),
+        ("body_rotation", 1.0, Some(0.4)),
+        ("body_velocity", 1.0, Some(1.0)),
+        ("body_angular_velocity", 0.5, Some(314.0 / 100.0)),
+        ("end_effectors", 0.5, Some(0.10)),
+        ("helper_up", 1.0, None),
+        ("helper_side", 0.5, None),
+        ("helper_torque", 0.25, None),
+        ("foot_slide", 0.5, None),
+        ("foot_scrape", 0.25, None),
+        ("action_rate", 0.01, None),
+        ("fall", 50.0, None),
+    ];
+    assert_eq!(from_config.reward.len(), terms.len());
+    for (name, weight, sigma) in terms {
+        let term = from_config.reward.get(name).expect(name);
+        assert!((term.weight - weight).abs() < 1e-12, "{name} weight");
+        match (term.sigma, sigma) {
+            (Some(found), Some(want)) => assert!((found - want).abs() < 1e-12, "{name} sigma"),
+            (None, None) => {}
+            (found, want) => panic!("{name}: sigma {found:?}, expected {want:?}"),
+        }
+    }
 }
 
 // AC: MP-10.1
@@ -380,6 +400,18 @@ fn a_list_that_breaks_a_rule_is_refused() {
         key_of_levels(&[first, level([0.0, 0.0], None, 1.1)]),
         "levels[1].helper_factor"
     );
+    // A single level at 1.1 is not a "rises" case: the range rule names it.
+    let message = |factor: f64| {
+        levels::check(&[level([0.0, 0.0], None, factor)])
+            .expect_err("refused")
+            .to_string()
+    };
+    assert!(
+        message(1.1).contains("not a number from 0 to 1"),
+        "{}",
+        message(1.1)
+    );
+    assert!(message(f64::NAN).contains("not a number from 0 to 1"));
     assert_eq!(
         key_of_levels(&[first, level([0.0, 0.0], None, -0.1)]),
         "levels[1].helper_factor"

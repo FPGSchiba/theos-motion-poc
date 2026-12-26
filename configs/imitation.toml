@@ -5,7 +5,6 @@ device = "cpu"
 torch_threads = 4
 
 # The trainer plays the 12 levels in order; a level is passed at 90 % success (§5.7).
-# Task 7's code reads this table; until it does, `motion-train` refuses this config.
 [curriculum]
 levels = 12
 success = 0.9
@@ -163,7 +162,7 @@ helper_factor = 0.0
 steps_per_env = 24
 # Four episodes of 1200 steps, as in P09.
 checkpoint_every = 200
-# At least 2400 iterations are needed to pass every level; Task 11 sets the number from the smoke run.
+# 2400 is the least that can pass all 12 levels (a level needs a segment of 200 iterations).
 iterations = 2400
 reward_scale = 1.0
 
