@@ -8,11 +8,13 @@
 //! `commands/files.rs`.
 
 mod bench;
+mod eval;
 mod fetch_clips;
 mod files;
 mod measure;
 mod outputs;
 mod pgs;
+mod recordings;
 mod replay;
 mod sweep;
 mod train;
@@ -26,6 +28,11 @@ use clap::Subcommand;
 pub enum Command {
     /// Time a step of the simulation with several dolls and write a results file.
     Bench(bench::Args),
+    /// Play a trained checkpoint on its task and write the results file of R2.
+    ///
+    /// Run it from the root of the repository: the body file of the run's settings is relative to
+    /// the current folder.
+    Eval(eval::Args),
     /// Fetch the motion clips of the clip list into the data folder and record their licences.
     ///
     /// Run it from the root of the repository: every path, also those in the clip list, is
@@ -56,6 +63,7 @@ impl Command {
     pub fn run(self) -> anyhow::Result<ExitCode> {
         match self {
             Self::Bench(args) => bench::run(args)?,
+            Self::Eval(args) => eval::run(&args)?,
             Self::FetchClips(args) => fetch_clips::run(args)?,
             Self::Measure(args) => measure::run(args)?,
             Self::Replay(args) => replay::run(args)?,
