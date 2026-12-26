@@ -4,16 +4,19 @@
 //! standing environment (`standing`, `standing_physics`).
 //! The imitation settings and files are tested in `imitation_settings` and `imitation_files`, the
 //! clip as a reference, the layout and the observation in `imitation_reference`, `imitation_layout`
-//! and `imitation_observe`.
+//! and `imitation_observe`, the reward and the lost rule in `imitation_reward` and `imitation_lost`.
 //! They need no motion data.
 
 #![cfg(test)]
 
 mod delay;
+mod imitation_costs;
 mod imitation_files;
 mod imitation_layout;
+mod imitation_lost;
 mod imitation_observe;
 mod imitation_reference;
+mod imitation_reward;
 mod imitation_settings;
 mod layout;
 mod observe;
