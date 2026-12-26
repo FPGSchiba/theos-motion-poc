@@ -38,6 +38,7 @@ class Iteration:
     collect_seconds: float
     learn_seconds: float
     reward_terms: dict[str, float] | None
+    level: int | None = None  # only in a run with a curriculum
 
 
 class RunLog:
@@ -91,6 +92,7 @@ def _line(entry: Iteration) -> dict[str, Any]:
         "env_steps": entry.env_steps,
         "mean_return": entry.mean_return,
         "mean_length": entry.mean_length,
+        **({} if entry.level is None else {"level": entry.level}),
         **dataclasses.asdict(entry.stats),
         "collect_seconds": entry.collect_seconds,
         "learn_seconds": entry.learn_seconds,
