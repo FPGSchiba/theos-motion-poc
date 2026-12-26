@@ -2,7 +2,8 @@
 //! randomised body (`randomise`), the observation terms (`observe`), the layout (`layout`), the
 //! shove schedule (`shoves`), the control delay (`delay`), the reward terms (`reward`) and the
 //! standing environment (`standing`, `standing_physics`).
-//! The imitation settings and files are tested in `imitation_settings` and `imitation_files`, the
+//! The imitation settings, levels and files are tested in `imitation_settings`, `imitation_levels` and
+//! `imitation_files`, the
 //! clip as a reference, the layout and the observation in `imitation_reference`, `imitation_layout`
 //! and `imitation_observe`, the reward and the lost rule in `imitation_reward` and `imitation_lost`.
 //! The imitation environment is tested in `imitation` (its helpers, the conformance check and P08's
@@ -18,6 +19,7 @@ mod imitation_episode;
 mod imitation_files;
 mod imitation_generated;
 mod imitation_layout;
+mod imitation_levels;
 mod imitation_lost;
 mod imitation_observe;
 mod imitation_real;

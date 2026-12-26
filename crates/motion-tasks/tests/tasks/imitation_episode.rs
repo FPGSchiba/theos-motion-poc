@@ -278,6 +278,46 @@ fn the_reward_compares_the_doll_with_the_clip_at_the_end_of_the_step() {
 
 // AC: MP-10.1
 #[test]
+fn the_torque_is_measured_against_the_full_helper_also_at_a_level_with_less() {
+    let mut env = env(11, stiffer);
+    let mut buffers = Buffers::new();
+    buffers.reset(&mut env, 5);
+    let full = f64::from(settings(stiffer).helper.max_upright_torque);
+    let own = f64::from(
+        env.stage()
+            .expect("a stage")
+            .scene
+            .helper
+            .expect("a helper")
+            .max_upright_torque,
+    );
+    assert!(own < full, "level 11 has a smaller helper: {own} {full}");
+    for step in 0..=255_u8 {
+        let action = wave(step);
+        if buffers.step(&mut env, &action) != Outcome::Running {
+            buffers.reset(&mut env, 5);
+        }
+        let torque = env.last_step().helper.torque;
+        let length = torque
+            .iter()
+            .map(|t| f64::from(*t).powi(2))
+            .sum::<f64>()
+            .sqrt();
+        if length > 0.0 {
+            let expected = -0.25 * length / full;
+            let found = f64::from(reward(&env, &buffers.rewards, "helper_torque"));
+            assert!(
+                (found - expected).abs() < 1e-5,
+                "step {step}: {found} {expected}"
+            );
+            return;
+        }
+    }
+    panic!("the helper never gave a torque at level 11");
+}
+
+// AC: MP-10.1
+#[test]
 fn an_episode_of_20_s_ends_truncated() {
     let mut env = env(1, stiffer);
     let mut buffers = Buffers::new();
