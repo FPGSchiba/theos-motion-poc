@@ -16,9 +16,11 @@ pub const RAPIER_FEATURES: &[&str] = &["dim3", "f32", "std"];
 const STEPS_PER_SECOND: u32 = 60;
 const GRAVITY: [f32; 3] = [0.0, -9.81, 0.0];
 const SOLVER_ITERATIONS: u32 = 8;
+/// Decision 0014: two internal PGS iterations instead of Rapier's one.
+const INTERNAL_PGS_ITERATIONS: u32 = 2;
 
-/// The settings of G1. The four keys that G1 does not name are those of
-/// `IntegrationParameters::default()`.
+/// The settings of G1. `internal_pgs_iterations` is that of decision 0014; the three other keys
+/// that G1 does not name are those of `IntegrationParameters::default()`.
 #[must_use]
 pub fn standard() -> PhysicsSettings {
     let rapier = IntegrationParameters::default();
@@ -29,7 +31,7 @@ pub fn standard() -> PhysicsSettings {
         gravity: GRAVITY,
         joints: JointKind::Impulse,
         solver_iterations: SOLVER_ITERATIONS,
-        internal_pgs_iterations: usize_to_u32(rapier.num_internal_pgs_iterations),
+        internal_pgs_iterations: INTERNAL_PGS_ITERATIONS,
         stabilization_iterations: usize_to_u32(rapier.num_internal_stabilization_iterations),
         warmstart_joints: rapier.warmstart_joints,
         max_ccd_substeps: usize_to_u32(rapier.max_ccd_substeps),

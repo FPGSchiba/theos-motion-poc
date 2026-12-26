@@ -19,10 +19,8 @@ fn the_standard_settings_are_those_of_g1() {
     assert_eq!(standard.gravity, [0.0, -9.81, 0.0]);
     assert_eq!(standard.joints, JointKind::Impulse);
     assert_eq!(standard.solver_iterations, 8);
-    assert_eq!(
-        standard.internal_pgs_iterations as usize,
-        rapier.num_internal_pgs_iterations
-    );
+    // Decision 0014: two internal PGS iterations, not Rapier's default.
+    assert_eq!(standard.internal_pgs_iterations, 2);
     assert_eq!(
         standard.stabilization_iterations as usize,
         rapier.num_internal_stabilization_iterations
