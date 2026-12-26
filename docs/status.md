@@ -29,7 +29,7 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
 
 | Question | Phase | State | Results file |
 |---|---|---|---|
-| R1 How far without learning? | P08 | open, runs after `standard()` uses 2 internal PGS iterations (decision 0014) | |
+| R1 How far without learning? | P08 | answered | `docs/results/r1.json` |
 | R2 Does PPO learn inside Rapier? | P09 | open | |
 | R3 Does learning beat no learning? | P10 | open | |
 | R4 Can a learned strike be timed? | P12 | open | |
@@ -55,17 +55,11 @@ pass  github
 
 - P00: whether a push that changes only unprotected files should keep `approved`. Built as in
   theos-editor: every push that changes the pull request's diff removes it. Recommendation: keep.
-- P00: the gate has not run in full on a Windows machine; the `windows` job of `platforms` stands in
-  (phase spec §6.1). To run it: `cargo xtask gate`.
 - P00: start the workflow `platforms` once by hand on `main` after the merge. Only a run of `main`
   saves the Windows and macOS caches; otherwise they wait for the weekly run.
-- P01: the gate has not run in full on a Windows machine; the `windows` job of `platforms` stands in.
-  To run it on `main`: `cargo xtask gate`.
 - P06: a short run on CUDA (GeForce GTX 5080), which no session can test:
   `uv run --no-group cpu --group cuda pytest tests/trainer/test_gpu.py --needs cuda`. A plain
   `uv run` afterwards puts the CPU build back.
-- P06: the gate has not run in full on a Windows machine; the `windows` job of `platforms` stands in.
-  To run it: `cargo xtask gate`.
 - P07: the gate and `motion measure` have not run on a Windows machine; the `windows` job of
   `platforms` stands in, whose tests run the command on synthetic episodes. To run it: `cargo xtask gate`.
 - P02: the gate and `motion bench` have not run on a Windows machine; the `windows` job of `platforms`
@@ -97,9 +91,6 @@ pass  github
   with the feet in the air the legs follow the clip. Nothing was tuned. To decide: whether P10 starts from
   this setting and R3 compares with it, or whether "keeps pace" also needs a limit, for example on the
   joint error. Recommendation: keep R1 and its rule as they are and report the values beside it, and let
-  P10's spec choose its start from the 33 usable settings.
-- P08: the gate, `motion sweep` and `motion measure` have not run on a Windows machine; the `windows` job
-  of `platforms` stands in, whose tests run both commands on synthetic clips. To run them from the root
-  of the repository, after `motion fetch-clips`: `cargo xtask gate`, then
-  `cargo run --release -p motion-cli -- sweep --plan scenes/r1.sweep.ron --out r1-windows.json` (some
-  seconds after the build; a check only, delete the file afterwards).
+  P10's spec choose its start from the usable settings. The official R1 (`docs/results/r1.json`, 2 internal
+  PGS iterations, Windows) picks the same setting with 32 usable: share 60.9 %, the feet slide 1.26 to
+  1.48 m per footstep on the bumps and the helper pulls sideways with 43 % of the weight.
