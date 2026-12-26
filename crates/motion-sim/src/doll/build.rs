@@ -2,7 +2,7 @@
 
 use std::f32::consts::PI;
 
-use motion_formats::body::{self, Axis, Body, Joint, Limits, Part, Shape};
+use motion_formats::body::{self, Axis, Body, Joint, Limits, Motor, Part, Shape};
 use motion_formats::episode::PartState;
 use rapier3d::prelude::{
     ActiveHooks, ColliderBuilder, ColliderHandle, GenericJoint, GenericJointBuilder, JointAxesMask,
@@ -151,7 +151,7 @@ fn joint_data(joint: &Joint, parent: &Part, child: &Part) -> GenericJoint {
         let builder = builder
             .motor_model(axis, MotorModel::ForceBased)
             .set_motor(axis, 0.0, 0.0, motor.stiffness, motor.damping)
-            .motor_max_force(axis, motor.max_torque);
+            .motor_max_force(axis, max_torque(motor));
         if is_full_turn(entry.limits) {
             builder
         } else {
@@ -159,6 +159,17 @@ fn joint_data(joint: &Joint, parent: &Part, child: &Part) -> GenericJoint {
         }
     });
     builder.build()
+}
+
+/// The torque the motor may give: none without stiffness and damping. Rapier turns zero gains into
+/// a rigid velocity constraint up to the limit, not into no force, so the limit is what keeps such
+/// a motor free.
+fn max_torque(motor: &Motor) -> f32 {
+    if motor.stiffness <= 0.0 && motor.damping <= 0.0 {
+        0.0
+    } else {
+        motor.max_torque
+    }
 }
 
 /// Limits of exactly ±π mean no limit. A valid body has none beyond ±π.
