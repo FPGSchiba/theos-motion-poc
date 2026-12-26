@@ -74,7 +74,8 @@ impl Observer {
     }
 
     /// Writes the observation in layout order; `out` must hold [`Observer::size`] numbers and the
-    /// view's slices the lengths of the body (the caller checks them).
+    /// view's slices at least the lengths of the body: a shorter slice panics, as in `BodyFrame` (the
+    /// caller checks the lengths).
     pub fn write(&self, view: &View<'_>, out: &mut [f32]) {
         let (frame, parts, axes) = (&self.frame, &view.now.parts, self.axes);
         frame.gravity(parts, &mut out[0..3]);
@@ -89,13 +90,13 @@ impl Observer {
             *slot = f32::from(u8::from(touches_ground(view.now, foot)));
         }
         at += 2;
-        out[at..at + axes].copy_from_slice(view.last_action);
+        out[at..at + axes].copy_from_slice(&view.last_action[..axes]);
         at += axes;
-        for (slot, target) in out[at..at + axes].iter_mut().zip(view.clip_next) {
+        for (slot, target) in out[at..at + axes].iter_mut().zip(&view.clip_next[..axes]) {
             *slot = target.angle;
         }
         at += axes;
-        for (slot, target) in out[at..at + axes].iter_mut().zip(view.clip_next) {
+        for (slot, target) in out[at..at + axes].iter_mut().zip(&view.clip_next[..axes]) {
             *slot = target.velocity;
         }
         at += axes;
