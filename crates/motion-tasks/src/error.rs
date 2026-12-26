@@ -57,6 +57,14 @@ pub enum TaskError {
         /// What is wrong.
         message: String,
     },
+    /// The task cannot play a stage it was given.
+    #[error("the scene `{scene}` {problem}")]
+    Stage {
+        /// The scene's name.
+        scene: String,
+        /// What is wrong with it, such as "has no clip to follow".
+        problem: String,
+    },
     /// The simulation refused something.
     #[error(transparent)]
     Sim(#[from] SimError),
