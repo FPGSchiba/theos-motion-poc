@@ -11,7 +11,7 @@ use std::process::{Command, Output};
 use motion_env::episode_seed;
 use motion_formats::body;
 use motion_formats::conditions::ConditionValue;
-use motion_formats::episode::EpisodeReader;
+use motion_formats::episode::{EndReason, EpisodeReader};
 use motion_formats::results::{self, Measure, Question, Results};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
@@ -217,11 +217,57 @@ fn record_writes_one_episode_file_per_episode() -> TestResult {
         assert!(end.steps >= 1 && end.steps <= 120, "{}", end.steps);
         steps += end.steps;
     }
+    // The recordings load and replay.
+    let first = record.join(&names[0]);
+    let rrd = temp.path().join("x.rrd");
+    let replayed = Command::new(env!("CARGO_BIN_EXE_motion"))
+        .current_dir(root())
+        .arg("replay")
+        .arg(&first)
+        .arg("--save")
+        .arg(&rrd)
+        .output()?;
+    let stderr = String::from_utf8_lossy(&replayed.stderr);
+    assert_eq!(replayed.status.code(), Some(0), "{stderr}");
+    assert!(fs::metadata(&rrd)?.len() > 0, "the rrd is empty");
     let mean = value(&results, "mean_seconds_standing").value;
     assert!(
         (mean * 60.0 * 4.0 - f64::from(steps)).abs() < 1e-6,
         "{mean} {steps}"
     );
+    Ok(())
+}
+
+// AC: MP-09.3
+#[test]
+fn episodes_that_survive_end_as_finished() -> TestResult {
+    let (temp, run) = copy()?;
+    let out = temp.path().join("r2.json");
+    let record = temp.path().join("episodes");
+    let output = Command::new(env!("CARGO_BIN_EXE_motion"))
+        .current_dir(root())
+        .args(["eval", "standing", "--run"])
+        .arg(&run)
+        .args(["--episodes", "2", "--seconds", "0.1", "--out"])
+        .arg(&out)
+        .arg("--record")
+        .arg(&record)
+        .output()?;
+    succeeded(&output);
+    let results = load(&out)?;
+    assert!((value(&results, "survived").value - 2.0).abs() < 1e-12);
+    assert!(value(&results, "falls").value.abs() < 1e-12);
+    assert!(value(&results, "broken").value.abs() < 1e-12);
+    let mut files = 0;
+    for entry in fs::read_dir(&record)? {
+        let mut reader = EpisodeReader::new(BufReader::new(fs::File::open(entry?.path())?))?;
+        let steps = reader.by_ref().collect::<Result<Vec<_>, _>>()?.len();
+        assert_eq!(steps, 6);
+        let end = reader.end().ok_or("no end record")?;
+        assert_eq!(end.reason, EndReason::Finished);
+        files += 1;
+    }
+    assert_eq!(files, 2);
     Ok(())
 }
 
