@@ -24,8 +24,9 @@ impl Delay {
         }
     }
 
-    /// Pushes this step's targets (one per axis; missing ones count as 0, extra ones are dropped) and
-    /// returns the ones that are due now.
+    /// Pushes this step's targets and returns the ones that are due now. The slice must have one
+    /// target per axis (the environment checks the action length first); a shorter one is padded
+    /// with zeros and a longer one cut, so a wrong length never panics.
     pub fn push(&mut self, targets: &[f32]) -> &[f32] {
         let padded = targets
             .iter()
@@ -37,5 +38,19 @@ impl Delay {
             *slot = self.queue.pop_front().unwrap_or(0.0);
         }
         &self.due
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // AC: MP-09.1
+    #[test]
+    fn a_wrong_length_is_padded_or_cut_without_panic() {
+        let mut delay = Delay::new(0, 2);
+        assert_eq!(delay.push(&[1.0]), &[1.0, 0.0]);
+        assert_eq!(delay.push(&[1.0, 2.0, 3.0]), &[1.0, 2.0]);
+        assert_eq!(delay.push(&[]), &[0.0, 0.0]);
     }
 }

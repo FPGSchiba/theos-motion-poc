@@ -40,7 +40,8 @@ pub fn schedule(
     let mut time = 0.0;
     loop {
         time += ranges.interval.draw(rng);
-        let start = (time / step_seconds).floor();
+        // The nudge keeps a start at exactly 3 s from rounding down below the step of 3 s.
+        let start = (time / step_seconds + 1e-9).floor();
         if !start.is_finite() || start >= f64::from(steps) {
             break;
         }
