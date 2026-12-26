@@ -89,7 +89,7 @@ fn a_changed_clip_is_refused_with_both_hashes() {
     };
     assert!(path.ends_with("walk.clip.json"), "{}", path.display());
     assert!(message.contains(&path.display().to_string()), "{message}");
-    assert!(message.contains("clip_sha256"), "{message}");
+    assert!(message.contains("in `clip_sha256`"), "{message}");
     assert!(message.contains(&real), "{message}");
     assert!(message.contains(&"0".repeat(64)), "{message}");
 }

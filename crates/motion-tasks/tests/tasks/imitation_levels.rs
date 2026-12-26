@@ -1,4 +1,4 @@
-//! The levels of the imitation task (spec §5.5): the twelve of the config and the rules a list obeys.
+//! The levels of the imitation task (spec §5.6): the twelve of the config and the rules a list obeys.
 
 use motion_tasks::Range;
 use motion_tasks::imitation::levels::{self, Level};

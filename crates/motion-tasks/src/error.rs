@@ -86,7 +86,7 @@ pub enum TaskError {
     },
     /// The clip file is not the one the settings name: its hash differs.
     #[error(
-        "the clip file {} was changed: its hash is {found}, the settings have {expected} in          `clip_sha256`",
+        "the clip file {} was changed: its hash is {found}, the settings have {expected} in `clip_sha256`",
         path.display()
     )]
     ClipChanged {
