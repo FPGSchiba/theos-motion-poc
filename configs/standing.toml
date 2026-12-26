@@ -1,0 +1,55 @@
+# The config of Jann's full run of the standing task (P09 spec §5.6, §5.7).
+name = "standing"
+seed = 0
+device = "cpu"
+torch_threads = 4
+
+[env]
+factory = "motion_bridge:make_task"
+num_envs = 1024
+
+[env.args]
+task = "standing"
+
+[env.args.settings]
+body = "bodies/human.body.ron"
+episode_seconds = 20
+friction = [0.4, 1.2]
+mass_scale = [0.85, 1.15]
+motor_scale = [0.85, 1.15]
+delay_steps = [0, 2]
+shove_speed = [0.3, 1.5]
+shove_interval = [3.0, 8.0]
+
+[env.args.settings.reward]
+alive = 1.0
+upright = 2.0
+height = 2.0
+still = 0.1
+pose = 0.05
+action_rate = 0.01
+fall = 50.0
+
+[train]
+steps_per_env = 24
+# At least four episodes of 1200 steps (decision 0011).
+checkpoint_every = 200
+# A placeholder until the smoke run's speed is known (Task 10); a multiple of checkpoint_every.
+iterations = 2000
+reward_scale = 1.0
+
+[ppo]
+gamma = 0.99
+lam = 0.95
+clip = 0.2
+epochs = 5
+minibatches = 4
+learning_rate = 1e-3
+desired_kl = 0.01
+entropy_coef = 0.01
+value_coef = 1.0
+max_grad_norm = 1.0
+
+[network]
+hidden = [128, 128, 128]
+activation = "elu"
