@@ -14,7 +14,7 @@ from smoke_limits import verdict
 SMOKE = Path(__file__).with_name("standing-smoke.toml")
 
 
-@pytest.mark.parametrize("seed", [0, 5])
+@pytest.mark.parametrize("seed", [6, 7])
 def test_probe(task_repo: Path, seed: int) -> None:
     text = SMOKE.read_text(encoding="utf-8")
     assert tomllib.loads(text)["seed"] == 0
