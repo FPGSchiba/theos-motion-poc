@@ -11,6 +11,7 @@ import pytest
 
 HERE = Path(__file__).parent
 ROOT = HERE.parent.parent
+IMITATION_DATA = ROOT / "crates" / "motion-cli" / "tests" / "fixtures" / "imitation-data"
 for folder in (HERE, ROOT / "tests" / "trainer" / "support"):
     if str(folder) not in sys.path:
         sys.path.insert(0, str(folder))
@@ -34,3 +35,14 @@ def task_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     git(path, "commit", "--quiet", "--message", "first")
     monkeypatch.chdir(path)
     return path
+
+
+@pytest.fixture
+def imitation_repo(task_repo: Path) -> Path:
+    """`task_repo` with a `data/` folder that holds the synthetic clips of the fixtures."""
+    from trainer_git import git
+
+    shutil.copytree(IMITATION_DATA, task_repo / "data")
+    git(task_repo, "add", "data")
+    git(task_repo, "commit", "--quiet", "--message", "clips")
+    return task_repo

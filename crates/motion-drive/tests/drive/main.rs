@@ -11,6 +11,7 @@
 mod driver;
 mod episode;
 mod fixed_scenes;
+mod fixture_clips;
 mod helper;
 mod layer_bodies;
 mod layer_times;

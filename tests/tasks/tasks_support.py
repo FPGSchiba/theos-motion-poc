@@ -15,3 +15,13 @@ def tiny_settings() -> dict[str, Any]:
     config = tomllib.loads(TINY.read_text(encoding="utf-8"))
     settings: dict[str, Any] = config["env"]["args"]["settings"]
     return settings
+
+
+IMITATION_TINY = Path(__file__).with_name("imitation-tiny.toml")
+
+
+def imitation_settings() -> dict[str, Any]:
+    """The `[env.args.settings]` table of `imitation-tiny.toml`, without a curriculum."""
+    config = tomllib.loads(IMITATION_TINY.read_text(encoding="utf-8"))
+    settings: dict[str, Any] = config["env"]["args"]["settings"]
+    return settings
