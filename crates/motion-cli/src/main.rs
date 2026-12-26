@@ -33,7 +33,7 @@ fn main() -> ExitCode {
         }
     };
     match cli.command.run() {
-        Ok(()) => ExitCode::SUCCESS,
+        Ok(code) => code,
         Err(error) => {
             // A closed stderr leaves nothing to report to; the exit code still says it failed.
             let _ = writeln!(std::io::stderr(), "error: {error:#}");

@@ -2,7 +2,8 @@
 //!
 //! A command is one file `commands/<name>.rs` with its `Args` struct and
 //! `pub fn run(args: Args) -> anyhow::Result<()>`, one line in [`Command`] and one match arm in
-//! [`Command::run`]. What a command will write is listed and checked with
+//! [`Command::run`]. A command whose exit code is not just success or failure (`train`, which
+//! passes on the trainer's) returns `anyhow::Result<ExitCode>` and its arm returns that. What a command will write is listed and checked with
 //! `commands/outputs.rs`, and written with `commands/files.rs`.
 
 mod bench;
@@ -13,6 +14,9 @@ mod outputs;
 mod pgs;
 mod replay;
 mod sweep;
+mod train;
+
+use std::process::ExitCode;
 
 use clap::Subcommand;
 
@@ -35,6 +39,12 @@ pub enum Command {
     /// Run it from the root of the repository: the plan, the scenes and the bodies are relative to
     /// the current folder.
     Sweep(sweep::Args),
+    /// Train a task with the trainer (`uv run --locked motion-train …`); the exit code is the
+    /// trainer's, 130 after Ctrl+C.
+    ///
+    /// Run it from the root of the repository: the configs and `runs/` are relative to the
+    /// current folder.
+    Train(train::Args),
 }
 
 impl Command {
@@ -42,13 +52,15 @@ impl Command {
     ///
     /// # Errors
     /// Whatever the command reports; `main` prints it and exits with 1.
-    pub fn run(self) -> anyhow::Result<()> {
+    pub fn run(self) -> anyhow::Result<ExitCode> {
         match self {
-            Self::Bench(args) => bench::run(args),
-            Self::FetchClips(args) => fetch_clips::run(args),
-            Self::Measure(args) => measure::run(args),
-            Self::Replay(args) => replay::run(args),
-            Self::Sweep(args) => sweep::run(args),
+            Self::Bench(args) => bench::run(args)?,
+            Self::FetchClips(args) => fetch_clips::run(args)?,
+            Self::Measure(args) => measure::run(args)?,
+            Self::Replay(args) => replay::run(args)?,
+            Self::Sweep(args) => sweep::run(args)?,
+            Self::Train(args) => return train::run(&args),
         }
+        Ok(ExitCode::SUCCESS)
     }
 }
