@@ -33,6 +33,14 @@ pub enum TaskError {
         /// What is wrong with it.
         message: String,
     },
+    /// The body file of a task cannot be read.
+    #[error("the body file {} cannot be read", path.display())]
+    Read {
+        /// The file.
+        path: PathBuf,
+        /// Why it cannot be read.
+        source: std::io::Error,
+    },
     /// The body file of a task is not valid.
     #[error("the body file {} is not valid", path.display())]
     Body {
