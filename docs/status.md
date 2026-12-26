@@ -15,7 +15,7 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
 | P06 | PPO trainer | 1 | done | #16 | #25 |
 | P07 | Metrics | 1 | done | #10 | #24 |
 | P08 | Driven doll | 2 | done | #36 | #38 |
-| P09 | Standing task | 2 | spec-pr | #43 | |
+| P09 | Standing task | 2 | pr-open | #43 | #44 |
 | P10 | Imitation | 3 | todo | | |
 | P11 | Comparison and answer | 4 | todo | | |
 | P12 | Strike toward a target (optional) | 4 | todo | | |
@@ -24,7 +24,7 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
 
 | Phase | Worktree | Branch | Owns | Uses |
 |---|---|---|---|---|
-| P09 (refinement) | `.worktrees/P09-standing-task-spec` | `spec/P09-standing-task` | `docs/specs/phases/P09-standing-task.md`; at build: `crates/motion-tasks/`, the task line in `crates/motion-bridge/src/tasks.rs` and `make_task` in its Python package, `motion train`/`motion eval` in `motion-cli`, `layouts/standing.*`, `configs/standing.toml`, `tests/tasks/` | `motion-sim`, `motion-env`, `motion-bridge`, `motion-trainer`, `motion-policy`, `motion-metrics` (fall rule), `motion-drive` (`Shoves`), `motion-record`; contracts `body`, `scene`, `layout`, `episode`, `results` |
+| P09 | `.worktrees/P09-standing-task` | `phase/P09-standing-task` | `crates/motion-tasks/**`, `crates/motion-bridge/src/tasks.rs`, `crates/motion-bridge/python/motion_bridge/__init__.py`, `crates/motion-cli/src/commands/{train,eval}*`, `configs/**`, `layouts/standing.*`, `tests/tasks/**`, `docs/plans/P09-standing-task.md` | contracts `body`, `scene`, `layout`, `episode`, `results`; `motion-sim`, `motion-drive`, `motion-metrics`, `motion-env`, `motion-policy`, `motion-record`, the trainer |
 
 ## Result questions
 
@@ -42,6 +42,14 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
   `cargo run --release -p motion-cli -- bench --out docs/results/doll-step-time.json`. The file then goes
   to `main` in a small `docs/` PR that says which machine it was (P02 spec §6.7). No session could take
   it: other sessions kept the machine busy.
+
+- P09, the full run of R2 (about 3 hours on the CPU, 147 million steps; the run folder is `runs/standing`),
+  from the root of a clean checkout of `main` with nothing else running:
+  `cargo run --release --locked -p motion-cli -- train standing`.
+  Then, when it has ended, the numbers of R2:
+  `cargo run --release --locked -p motion-cli -- eval standing --run runs/standing --out docs/results/r2.json`.
+  The file goes to `main` in a small `docs/` PR. To train on the GPU instead, copy `configs/standing.toml` with
+  `device = "cuda"` and add `--cuda --config <copy>` to the first command.
 
 ## GitHub settings
 
@@ -95,3 +103,8 @@ pass  github
   P10's spec choose its start from the usable settings. The official R1 (`docs/results/r1.json`, 2 internal
   PGS iterations, Windows) picks the same setting with 32 usable: share 60.9 %, the feet slide 1.26 to
   1.48 m per footstep on the bumps and the helper pulls sideways with 43 % of the weight.
+- P09: `motion eval standing` reads the body file named in the run's settings from the working folder, as
+  spec §5.6 and §5.9 say. An edit of `bodies/human.body.ron` between Jann's full run and its evaluation changes
+  the evaluation without a warning unless the number of axes changes (the layout check catches that). To
+  decide: whether a later phase copies the body into the run folder. Recommendation: leave it for the full run
+  of R2 (nothing edits the body before then) and let P10's spec decide.

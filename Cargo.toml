@@ -48,6 +48,8 @@ baozi-format-bvh = "=0.2.2"
 baozi-import = { version = "=0.2.2", default-features = false }
 cargo_metadata = "0.23"
 clap = { version = "4.6", features = ["derive"] }
+# Ctrl+C of `motion train`: sets a flag, the wait loop stops the trainer's tree.
+ctrlc = "3.5"
 git-conventional = "0.12"
 # `zip` inflates with this crate but chooses no backend: its default feature, `rust_backend`, is one.
 flate2 = "1"
@@ -67,10 +69,16 @@ motion-policy = { path = "crates/motion-policy" }
 motion-provenance = { path = "crates/motion-provenance" }
 motion-record = { path = "crates/motion-record" }
 motion-sim = { path = "crates/motion-sim" }
+motion-tasks = { path = "crates/motion-tasks" }
 motion-viewer = { path = "crates/motion-viewer" }
 numpy = "0.30.0"
+# The trainer's process tree of `motion train`: a job object on Windows, a process group elsewhere.
+process-wrap = { version = "11.1", default-features = false, features = ["std", "job-object", "process-group", "kill-on-drop"] }
 pyo3 = { version = "0.30.1", features = ["abi3-py314"] }
 pyo3-build-config = "0.30.1"
+# The generator of the tasks: `ChaCha8Rng` is portable, so a seed gives the same episode everywhere.
+rand = "0.10.5"
+rand_chacha = "0.10.1"
 rapier3d = "=0.36.1"
 rayon = "1.12"
 # The decoder of `.rrd` files, for tests. Always the version of rerun.

@@ -14,20 +14,31 @@ path = "src/main.rs"
 [dependencies]
 anyhow.workspace = true
 clap.workspace = true
+ctrlc.workspace = true
 motion-drive.workspace = true
+motion-env.workspace = true
 motion-formats.workspace = true
 motion-import.workspace = true
 motion-metrics.workspace = true
+motion-policy.workspace = true
 motion-provenance.workspace = true
+motion-record.workspace = true
 motion-sim.workspace = true
+motion-tasks.workspace = true
 motion-viewer.workspace = true
+process-wrap.workspace = true
+rayon.workspace = true
+serde.workspace = true
+serde_json.workspace = true
 tempfile.workspace = true
+toml.workspace = true
 tracing-subscriber.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
 glam = { workspace = true, features = ["f64"] }
 motion-clips.workspace = true
+sysinfo.workspace = true
 
 [lints]
 workspace = true

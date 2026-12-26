@@ -193,10 +193,10 @@ def test_actions_of_the_wrong_shape_step_nothing() -> None:
 
 
 # AC: MP-05.1
-def test_the_shipped_module_has_no_task_yet() -> None:
-    """The stand-in is not in the shipped module, and the message says that nothing is."""
-    with pytest.raises(ValueError, match=r"`standing`.*no tasks"):
-        motion_bridge.make("standing", 1)
+def test_the_shipped_module_has_only_its_own_tasks() -> None:
+    """The stand-in is not in the shipped module, and the message lists what is."""
+    with pytest.raises(ValueError, match=r"`standin`.*known tasks are `standing`$"):
+        motion_bridge.make("standin", 1)
 
 
 # AC: MP-05.1
