@@ -6,8 +6,9 @@ extension around `motion-env`, built by maturin through uv; its module `motion_b
 private. Python: `gymnasium`, `numpy`.
 
 A new task is one line in `TASKS` of `src/tasks.rs`: a name and a factory; the crate of the task
-becomes a dependency of this crate. When that crate, or one it uses, has a build script, add
-`{ file = "../*/build.rs" }` to the `cache-keys` of both extensions, or uv misses a change of it.
+becomes a dependency of this crate. The `cache-keys` of both extensions watch every `.rs` file below
+`crates/` (`../**/*.rs`, which covers build scripts too; the pattern `../*/src/**/*.rs` matches
+nothing in uv), so uv builds again after a change; `tests/bridge/test_package.py` asks uv itself.
 (`motion-bridge-standin` has its own test-only list.) `src/errors.rs` is the one place that maps
 errors to Python exceptions. The bench of the bridge is `tests/bridge/bench.py`; see
 `motion-bridge-standin`.

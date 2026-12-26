@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import importlib
+import os
+import subprocess
+import time
 import tomllib
 from pathlib import Path
 
@@ -48,3 +51,72 @@ def test_every_rust_input_is_in_the_cache_keys(crate: str) -> None:
     inputs |= {path.resolve() for path in (ROOT / "crates").glob("*/Cargo.toml")}
     inputs |= {(ROOT / "Cargo.toml").resolve(), (ROOT / "Cargo.lock").resolve()}
     assert inputs - covered == set()
+
+
+# What a crate's build reads, relative to the folder of the crate (the Rust sources of a neighbour
+# are deep and flat on purpose).
+INPUTS = [
+    "src/own.rs",
+    "build.rs",
+    "Cargo.toml",
+    "../dep/src/lib.rs",
+    "../dep/src/sub/deep.rs",
+    "../dep/build.rs",
+    "../dep/Cargo.toml",
+    "../../Cargo.toml",
+    "../../Cargo.lock",
+    "../../.cargo/config.toml",
+    "../../rust-toolchain.toml",
+]
+
+
+def _uv_sync(project: Path, *args: str) -> str:
+    """Run `uv sync` in a project of its own, away from the environment of this test run."""
+    env = {name: value for name, value in os.environ.items() if name != "VIRTUAL_ENV"}
+    done = subprocess.run(
+        ["uv", "sync", *args], cwd=project, env=env, check=True, capture_output=True, text=True
+    )
+    return done.stdout + done.stderr
+
+
+@pytest.fixture
+def throwaway(tmp_path: Path, request: pytest.FixtureRequest) -> Path:
+    """A package below `crates/` with the real cache keys of `request.param`, and its neighbours.
+
+    The build backend is setuptools, which needs no Rust; only uv's judgement of "changed" counts.
+    """
+    crate: str = request.param
+    pyproject = tomllib.loads((ROOT / "crates" / crate / "pyproject.toml").read_text("utf-8"))
+    keys = pyproject["tool"]["uv"]["cache-keys"]
+    app = tmp_path / "crates" / "app"
+    (app / "app").mkdir(parents=True)
+    (app / "app" / "__init__.py").write_text("", encoding="utf-8")
+    for name in INPUTS:
+        path = app / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("x", encoding="utf-8")
+    cache_keys = ", ".join('{ file = "' + key["file"] + '" }' for key in keys)
+    (app / "pyproject.toml").write_text(
+        '[project]\nname = "app"\nversion = "0.1.0"\nrequires-python = ">=3.14"\n'
+        '[build-system]\nrequires = ["setuptools"]\nbuild-backend = "setuptools.build_meta"\n'
+        '[tool.setuptools]\npackages = ["app"]\n'
+        f"[tool.uv]\ncache-keys = [{cache_keys}]\n",
+        encoding="utf-8",
+    )
+    _uv_sync(app, "--quiet")
+    return app
+
+
+@pytest.mark.parametrize("throwaway", ["motion-bridge", "motion-bridge-standin"], indirect=True)
+def test_uv_leaves_an_unchanged_package_alone(throwaway: Path) -> None:
+    """Asked by uv itself: with no change there is nothing to do."""
+    assert "Would make no changes" in _uv_sync(throwaway, "--dry-run")
+
+
+@pytest.mark.parametrize("input_file", INPUTS)
+@pytest.mark.parametrize("throwaway", ["motion-bridge", "motion-bridge-standin"], indirect=True)
+def test_uv_rebuilds_when_a_rust_input_changes(throwaway: Path, input_file: str) -> None:
+    """A newer Rust source, manifest, lock or toolchain file makes uv install the package again."""
+    later = time.time() + 3600
+    os.utime(throwaway / input_file, (later, later))
+    assert "Would install 1 package" in _uv_sync(throwaway, "--dry-run")
