@@ -2,11 +2,14 @@
 //! randomised body (`randomise`), the observation terms (`observe`), the layout (`layout`), the
 //! shove schedule (`shoves`), the control delay (`delay`), the reward terms (`reward`) and the
 //! standing environment (`standing`, `standing_physics`).
+//! The imitation settings and files are tested in `imitation_settings` and `imitation_files`.
 //! They need no motion data.
 
 #![cfg(test)]
 
 mod delay;
+mod imitation_files;
+mod imitation_settings;
 mod layout;
 mod observe;
 mod randomise;
@@ -15,3 +18,9 @@ mod settings;
 mod shoves;
 mod standing;
 mod standing_physics;
+#[path = "../../../motion-drive/tests/drive/synthetic.rs"]
+#[expect(
+    dead_code,
+    reason = "the tests of the files use a part of the synthetic stand-ins"
+)]
+mod synthetic;
