@@ -15,7 +15,7 @@ use crate::synthetic::{human, walk, walk_scene};
 const STEP: f64 = 1.0 / 60.0;
 
 /// The driver of the synthetic walk; `from` is where in the clip (in s) the episode begins.
-fn driver_from(from: Option<f32>) -> Driver {
+pub fn driver_from(from: Option<f32>) -> Driver {
     let body = human();
     let mut scene = walk_scene();
     if let Some(clips) = scene.clips.as_mut() {

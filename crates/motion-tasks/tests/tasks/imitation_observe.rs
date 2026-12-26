@@ -303,3 +303,40 @@ fn a_body_without_two_feet_is_refused() {
     assert!(matches!(error, TaskError::Observe { .. }), "{error}");
     assert!(error.to_string().contains("foot"), "{error}");
 }
+
+// AC: MP-10.1
+#[test]
+fn the_pelvis_spin_and_both_joint_terms_are_found_at_their_place_with_known_values() {
+    use crate::imitation_reference::driver_from;
+    use motion_tasks::imitation::reference::{moment, targets};
+
+    let body = human();
+    let layout = layout(&body);
+    let driver = driver_from(None);
+    // Step 29 ends at 0.5 s: the walk's own state, whose targets are what its joints do.
+    let clip = moment(&driver, &body, driver.end_of(29)).expect("a moment");
+    let next = targets(&driver, &body, 29);
+    // Yaw the whole body, and spin all of it by a world vector, which no joint feels.
+    let spin = DVec3::new(0.3, 0.5, -0.2);
+    let mut doll = moved(&clip.parts, 0.9, DVec3::new(1.0, 0.0, 2.0));
+    for part in &mut doll {
+        part.angular_velocity = array3(vec3(part.angular_velocity) + spin);
+    }
+    let at = pelvis(&body);
+    let step = step_of(doll.clone(), Vec::new());
+    let out = write(&body, &step, &[0.0; 32], &doll, &next);
+    let angles: Vec<f32> = next.iter().map(|t| t.angle).collect();
+    let velocities: Vec<f32> = next.iter().map(|t| t.velocity).collect();
+    assert!(
+        angles
+            .iter()
+            .zip(&velocities)
+            .any(|(a, v)| (a - v).abs() > 0.1),
+        "angles and velocities must differ, or a swap goes unseen"
+    );
+    near(term(&layout, &out, "joint_angles"), &angles);
+    near(term(&layout, &out, "joint_velocities"), &velocities);
+    let world = vec3(doll[at].angular_velocity);
+    let own = quat(doll[at].rotation).inverse() * world;
+    near(term(&layout, &out, "pelvis_angular_velocity"), &array3(own));
+}
