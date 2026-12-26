@@ -43,6 +43,14 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
   to `main` in a small `docs/` PR that says which machine it was (P02 spec §6.7). No session could take
   it: other sessions kept the machine busy.
 
+- P09, the full run of R2 (about 3 hours on the CPU, 147 million steps; the run folder is `runs/standing`),
+  from the root of a clean checkout of `main` with nothing else running:
+  `cargo run --release --locked -p motion-cli -- train standing`.
+  Then, when it has ended, the numbers of R2:
+  `cargo run --release --locked -p motion-cli -- eval standing --run runs/standing --out docs/results/r2.json`.
+  The file goes to `main` in a small `docs/` PR. To train on the GPU instead, copy `configs/standing.toml` with
+  `device = "cuda"` and add `--cuda --config <copy>` to the first command.
+
 ## GitHub settings
 
 `cargo xtask github apply` was run by Jann on 2026-12-24, before #3 was merged. `cargo xtask github

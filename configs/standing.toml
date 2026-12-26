@@ -34,8 +34,9 @@ fall = 50.0
 steps_per_env = 24
 # At least four episodes of 1200 steps (decision 0011).
 checkpoint_every = 200
-# A placeholder until the smoke run's speed is known (Task 10); a multiple of checkpoint_every.
-iterations = 2000
+# 6000 iterations of 1024 x 24 steps: about 147 million environment steps, about 2.8 hours on the
+# CPU of the build machine (1.65 s per iteration); a multiple of checkpoint_every.
+iterations = 6000
 reward_scale = 1.0
 
 [ppo]
