@@ -81,7 +81,8 @@ struct LogLine {
 }
 
 /// Reads the run folder `run` for `task`. `settings` reads the task's settings from the text of
-/// `config.toml`; `choose` picks the checkpoint among those found, the oldest first.
+/// `config.toml`; `choose` gets the folder of the checkpoints and those found in it, the oldest
+/// first, and picks one.
 ///
 /// # Errors
 /// A file that cannot be read or has not the expected form, a config of another task, no
@@ -90,7 +91,7 @@ pub fn read<S>(
     run: &Path,
     task: &str,
     settings: fn(&str) -> Result<S, TaskError>,
-    choose: impl FnOnce(&[(u64, PathBuf)]) -> anyhow::Result<(u64, PathBuf)>,
+    choose: impl FnOnce(&Path, &[(u64, PathBuf)]) -> anyhow::Result<(u64, PathBuf)>,
 ) -> anyhow::Result<RunFolder<S>> {
     let config_path = run.join(CONFIG);
     let text = std::fs::read_to_string(&config_path)
@@ -108,10 +109,7 @@ pub fn read<S>(
     check_run_json(&run.join(RUN))?;
     let checkpoints_folder = run.join(CHECKPOINTS);
     let found = checkpoints(&checkpoints_folder)?;
-    if found.is_empty() {
-        bail!("{} holds no checkpoint", checkpoints_folder.display());
-    }
-    let checkpoint = choose(&found)?;
+    let checkpoint = choose(&checkpoints_folder, &found)?;
     let training = training(&run.join(LOG), checkpoint.0)?;
     Ok(RunFolder {
         settings,
@@ -218,9 +216,12 @@ mod tests {
         checkpoint: Option<u64>,
         task: &str,
     ) -> anyhow::Result<RunFolder<Settings>> {
-        super::read(run, task, Settings::from_training_config, |found| {
-            newest_or_named(found, checkpoint)
-        })
+        super::read(
+            run,
+            task,
+            Settings::from_training_config,
+            |folder, found| newest_or_named(folder, found, checkpoint),
+        )
     }
 
     fn fixture() -> PathBuf {
@@ -309,6 +310,35 @@ mod tests {
             text.contains("iteration 3") && text.contains("2, 4"),
             "{text}"
         );
+    }
+
+    /// A copy of the fixture whose checkpoints folder is empty: a run that saved none yet.
+    fn without_checkpoints() -> Result<(tempfile::TempDir, PathBuf), Box<dyn std::error::Error>> {
+        let (root, run) = copy()?;
+        fs::remove_dir_all(run.join(CHECKPOINTS))?;
+        fs::create_dir(run.join(CHECKPOINTS))?;
+        Ok((root, run))
+    }
+
+    // AC: MP-09.3
+    #[test]
+    fn a_named_checkpoint_of_a_run_without_any_is_refused_by_name() -> TestResult {
+        let (_root, run) = without_checkpoints()?;
+        let error = read(&run, Some(7), "standing").expect_err("no checkpoint at all");
+        let folder = run.join(CHECKPOINTS);
+        assert_eq!(
+            format!("{error:#}"),
+            format!(
+                "there is no checkpoint of iteration 7 in {}; there are: none",
+                folder.display()
+            )
+        );
+        let error = read(&run, None, "standing").expect_err("no checkpoint at all");
+        assert_eq!(
+            format!("{error:#}"),
+            format!("{} holds no checkpoint", folder.display())
+        );
+        Ok(())
     }
 
     // AC: MP-09.3

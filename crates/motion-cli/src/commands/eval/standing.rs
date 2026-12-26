@@ -17,16 +17,13 @@ use anyhow::Context;
 use clap::Args as ClapArgs;
 use motion_env::{Environment, episode_seed};
 use motion_formats::body::{self, Body};
-use motion_formats::physics::PhysicsSettings;
-use motion_formats::results::{self, Measure, Physics, Question, Results};
-use motion_formats::{FormatName, FormatVersion};
+use motion_formats::results::Question;
 use motion_policy::{Policy, World};
-use motion_provenance::Provenance;
 use motion_tasks::standing::Standing;
 use motion_tasks::standing::settings::Settings;
 
 use super::checkpoints::newest_or_named;
-use super::run_folder;
+use super::{results_text, run_folder};
 use crate::commands::files::{self, NewFile};
 use crate::commands::outputs::{Output, Outputs};
 use crate::commands::recordings::{Recordings, all_or_nothing};
@@ -79,9 +76,12 @@ pub fn run(args: &Args) -> anyhow::Result<()> {
     let planned = Planned::of(args)?;
     let provenance =
         motion_provenance::of_process().context("cannot tell where the run is from")?;
-    let folder = run_folder::read(&args.run, TASK, Settings::from_training_config, |found| {
-        newest_or_named(found, args.checkpoint)
-    })?;
+    let folder = run_folder::read(
+        &args.run,
+        TASK,
+        Settings::from_training_config,
+        |at, found| newest_or_named(at, found, args.checkpoint),
+    )?;
     let mut settings = folder.settings.clone();
     settings.episode_seconds = args.seconds;
     let base = read_body(&settings.body)?;
@@ -119,7 +119,13 @@ pub fn run(args: &Args) -> anyhow::Result<()> {
             wall,
         };
         let values = values::measures(&played, &context);
-        let text = results_text(provenance.clone(), physics.clone(), seeds.clone(), values)?;
+        let text = results_text(
+            Question::R2,
+            provenance.clone(),
+            physics.clone(),
+            seeds.clone(),
+            values,
+        )?;
         let path = planned.out.path.clone();
         files::write_all(&[], &[NewFile { path, text }])
     };
@@ -161,28 +167,6 @@ impl Planned {
             episodes,
         })
     }
-}
-
-/// The text of the results file of R2.
-fn results_text(
-    provenance: Provenance,
-    physics: PhysicsSettings,
-    seeds: Vec<u64>,
-    values: Vec<Measure>,
-) -> anyhow::Result<String> {
-    let results = Results {
-        format: FormatName::default(),
-        version: FormatVersion::default(),
-        question: Some(Question::R2),
-        command: provenance.command,
-        commit: provenance.commit,
-        dirty: provenance.dirty,
-        machine: provenance.machine,
-        physics: Physics::Rapier(physics),
-        seeds,
-        values,
-    };
-    results::save(&results).context("the results are not valid")
 }
 
 /// Reads the body file `path`, relative to the current folder.
