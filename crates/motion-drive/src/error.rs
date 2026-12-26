@@ -264,6 +264,12 @@ pub enum DriveError {
         /// The step of the fall, counted from the start of the clip.
         step: u32,
     },
+    /// The results of R1 do not give the best setting of the sweep plan.
+    #[error("the results of R1 do not give the best setting: {problem}")]
+    R1Results {
+        /// What is wrong with them.
+        problem: String,
+    },
     /// The metrics of an episode cannot be computed.
     #[error("the episodes of the scene `{scene}` cannot be measured")]
     Metrics {

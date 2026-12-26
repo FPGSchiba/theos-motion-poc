@@ -6,11 +6,12 @@ use std::io::BufReader;
 use std::path::PathBuf;
 
 use motion_clips::part_states;
+use motion_drive::clips;
 use motion_drive::episode::{self, CONTROLLER, OpenRecorder, Played, Setup};
 use motion_drive::{DriveError, Stage, Track, helper};
 use motion_formats::clip::Clip;
 use motion_formats::conditions::{ConditionValue, Conditions};
-use motion_formats::episode::{EndReason, EpisodeReader, EpisodeWriter, Header, Step};
+use motion_formats::episode::{ClipHash, EndReason, EpisodeReader, EpisodeWriter, Header, Step};
 use motion_formats::ground::Ground;
 use motion_formats::kinematics::part_poses;
 use motion_formats::physics::PhysicsSettings;
@@ -382,4 +383,43 @@ fn a_header_without_the_hash_of_its_clip_is_refused() {
     header.clips.clear();
     let error = episode::reference(&header, data.path()).expect_err("no hash");
     assert!(chain(&error).contains("clips"), "{}", chain(&error));
+}
+
+// AC: MP-10.1
+#[test]
+fn the_parts_of_a_run_give_what_a_run_records() {
+    let (_data, stage) = load(scene(4), &walk(&human()));
+    let settings = standard();
+    let played = episode::run(&stage, &setup(&settings), None).expect("an episode");
+    let (driver, world) = episode::set_up(&stage, &settings).expect("a driver and a world");
+    let header = episode::header(&stage, &setup(&settings), world.start());
+    assert_eq!(&header, played.episode.header());
+    let reference = episode::reference_of(&stage, &driver).expect("a reference");
+    assert_eq!(reference, played.reference);
+    assert!(reference.is_some());
+}
+
+// AC: MP-10.1
+#[test]
+fn the_hash_of_a_clip_is_its_sha256_and_the_same_clips_load_again() {
+    let digest = clips::sha256_hex(b"abc");
+    assert_eq!(
+        digest,
+        "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+    );
+    let (data, stage) = load(scene(3), &walk(&human()));
+    let hashes: Vec<ClipHash> = stage
+        .clips
+        .iter()
+        .map(|clip| ClipHash {
+            sha256: clip.sha256.clone(),
+        })
+        .collect();
+    let loaded = clips::load_same(&stage.scene, &stage.body, data.path(), &hashes).expect("same");
+    assert_eq!(loaded.len(), 1);
+    assert_eq!(loaded[0].sha256, hashes[0].sha256);
+    let other = [ClipHash { sha256: digest }];
+    let error =
+        clips::load_same(&stage.scene, &stage.body, data.path(), &other).expect_err("changed");
+    assert!(matches!(error, DriveError::ClipChanged { .. }), "{error}");
 }
