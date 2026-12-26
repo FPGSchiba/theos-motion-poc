@@ -61,7 +61,7 @@ pub struct Player {
 }
 
 impl Player {
-    /// Starts every job of the policy in `jobs` without a step, so that a scene the task or the
+    /// Starts every job without a step, as its controller will, so that a scene the task or the
     /// world refuses is found before the first episode.
     ///
     /// # Errors
@@ -69,9 +69,19 @@ impl Player {
     pub fn check(&self, jobs: &[Job]) -> anyhow::Result<()> {
         let mut env = Imitation::new(Arc::clone(&self.task))?;
         let mut observation = vec![0.0; env.layout().observation_size()];
-        for job in jobs.iter().filter(|j| j.controller == Controller::Policy) {
-            env.reset_to(job.stage.clone(), &mut observation)
-                .with_context(|| format!("cannot start the scene {}", job.stage.scene.name))?;
+        for Job { controller, stage } in jobs {
+            let started = match controller {
+                Controller::Policy => env
+                    .reset_to(stage.clone(), &mut observation)
+                    .map_err(anyhow::Error::from),
+                Controller::R1Best => episode::set_up(stage, &self.physics)
+                    .map(drop)
+                    .map_err(anyhow::Error::from),
+            };
+            started.with_context(|| {
+                let scene = &stage.scene.name;
+                format!("{} cannot start the scene {scene}", controller.name())
+            })?;
         }
         Ok(())
     }
@@ -79,8 +89,8 @@ impl Player {
     /// Plays and measures `jobs` on a pool of `threads` threads; the results are in their order.
     ///
     /// # Errors
-    /// A pool that cannot be built, or the first episode that cannot be played, measured or
-    /// recorded.
+    /// A pool that cannot be built, or an episode that cannot be played, measured or recorded; when
+    /// several fail, any one of them.
     pub fn play_all(&self, jobs: &[Job], threads: usize) -> anyhow::Result<Vec<Played>> {
         let pool = rayon::ThreadPoolBuilder::new()
             .num_threads(threads)
@@ -206,21 +216,4 @@ fn end_reason(ending: Option<Ending>) -> anyhow::Result<EndReason> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    // AC: MP-10.3
-    #[test]
-    fn an_evaluation_ends_as_an_episode_of_p08_and_is_never_lost() {
-        for (ending, reason) in [
-            (Ending::Survived, EndReason::Finished),
-            (Ending::Fell, EndReason::Fell),
-            (Ending::Broken, EndReason::Stopped),
-        ] {
-            assert_eq!(end_reason(Some(ending)).ok(), Some(reason));
-        }
-        for wrong in [Some(Ending::Lost), None] {
-            assert!(end_reason(wrong).is_err(), "{wrong:?}");
-        }
-    }
-}
+mod tests;

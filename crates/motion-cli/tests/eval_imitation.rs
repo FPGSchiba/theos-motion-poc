@@ -19,6 +19,8 @@ use std::time::Duration;
 use motion_formats::conditions::ConditionValue;
 use motion_formats::results::{self, Question, Results};
 
+#[path = "eval_imitation/driven.rs"]
+mod driven;
 #[path = "eval_imitation/full.rs"]
 mod full;
 #[path = "eval_imitation/repo.rs"]
@@ -129,6 +131,24 @@ fn the_newest_passed_checkpoint_is_played_and_none_passed_is_said() -> TestResul
     assert_played(&results, 4.0, 0.0, "newest, none passed");
     assert!(log.contains(warning), "{log}");
     Ok(())
+}
+
+// AC: MP-10.3
+#[test]
+fn the_doll_is_driven_by_the_policy_of_the_chosen_checkpoint() -> TestResult {
+    let repo = Repo::short()?;
+    let mut values = Vec::new();
+    for iteration in [2, 4] {
+        let (named, folder) = (iteration.to_string(), format!("runs/rec-{iteration}"));
+        let out = format!("{iteration}.json");
+        succeeded(&repo.eval(&out, &["--checkpoint", &named, "--record", &folder])?);
+        let results = repo.results(&out)?;
+        values.push(full::bits(&group(&results, "policy", "generated-shoves")));
+    }
+    // Both levels have the same helper, so only the weights differ.
+    assert_ne!(values[0], values[1]);
+    driven::check(&repo, "runs/rec-2", 2, 1)?;
+    driven::check(&repo, "runs/rec-4", 4, 2)
 }
 
 /// Runs the command with `--record`: it must fail with `words` before the first step and write
