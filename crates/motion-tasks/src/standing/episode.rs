@@ -4,25 +4,25 @@
 use motion_drive::Shoves;
 use motion_formats::body::Body;
 use motion_formats::envelope::{FormatName, FormatVersion};
-use motion_formats::episode::{PartState, Step};
+use motion_formats::episode::Step;
 use motion_formats::ground::Ground;
 use motion_formats::physics::PhysicsSettings;
 use motion_formats::scene::{Pose, Scene, Shove, Start};
-use motion_metrics::{FallRule, is_broken};
+use motion_metrics::FallRule;
 use motion_sim::World;
 use rand::SeedableRng;
 use rand_chacha::ChaCha8Rng;
 
 use super::settings::Settings;
 use crate::TaskError;
+use crate::broken::is_out_of_bounds;
 use crate::delay::Delay;
 use crate::randomise::{self, BodyRanges};
 use crate::shoves::{self, ShoveRanges};
 
 /// The name of the scene of every episode.
 pub const SCENE_NAME: &str = "standing";
-/// A part further than this from the origin, in m, breaks the episode.
-pub const MAX_DISTANCE: f64 = 100.0;
+pub use crate::broken::MAX_DISTANCE;
 
 /// How an episode ended.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -121,22 +121,12 @@ pub(crate) fn build(
     })
 }
 
-/// Whether a part is further than [`MAX_DISTANCE`] from the origin.
-fn is_far(part: &PartState) -> bool {
-    let squared: f64 = part
-        .position
-        .iter()
-        .map(|x| f64::from(*x) * f64::from(*x))
-        .sum();
-    squared > MAX_DISTANCE * MAX_DISTANCE
-}
-
 /// How `step` ends the episode, if it does: [`Ending::Broken`] (a number the metrics cannot read,
 /// by `motion_metrics::is_broken`, or a part beyond [`MAX_DISTANCE`]) before [`Ending::Fell`];
 /// `None` when it goes on. The time limit is not the judge's part.
 #[must_use]
 pub fn judge(step: &Step, rule: &FallRule) -> Option<Ending> {
-    if is_broken(step) || step.parts.iter().any(is_far) {
+    if is_out_of_bounds(step) {
         Some(Ending::Broken)
     } else if rule.is_fallen(step) {
         Some(Ending::Fell)
