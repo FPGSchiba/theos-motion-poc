@@ -19,6 +19,7 @@ SHARES = [1.0, 1.0, 1.0]
 CHECKPOINTS = (2, 4, 6, 8, 10)
 
 
+# AC: MP-10.2
 @pytest.mark.parametrize(
     ("timed_out", "episodes", "limit", "expected"),
     [
@@ -38,7 +39,6 @@ CHECKPOINTS = (2, 4, 6, 8, 10)
         "limit 0",
     ],
 )
-# AC: MP-10.2
 def test_a_segment_is_judged_by_its_success_and_episodes(
     timed_out: int, episodes: int, limit: float, expected: Segment
 ) -> None:
@@ -86,8 +86,8 @@ def test_environments_are_rebuilt_only_when_the_level_changes(tmp_path: Path, re
     assert events_of(tmp_path / "events.txt") == expected
 
 
-@pytest.mark.parametrize("change", ["layout", "reward_terms", "physics"])
 # AC: MP-10.2
+@pytest.mark.parametrize("change", ["layout", "reward_terms", "physics"])
 def test_a_level_with_another_environment_stops_the_run(
     tmp_path: Path, repo: Path, change: str
 ) -> None:

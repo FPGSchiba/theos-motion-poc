@@ -310,6 +310,7 @@ def test_the_curriculum_table_is_optional() -> None:
     assert parse(VALID + CURRICULUM).curriculum == CurriculumConfig(levels=12, success=0.9)
 
 
+# AC: MP-10.2
 @pytest.mark.parametrize(
     ("line", "path"),
     [
@@ -320,7 +321,6 @@ def test_the_curriculum_table_is_optional() -> None:
         ("success = true", "curriculum.success"),
     ],
 )
-# AC: MP-10.2
 def test_a_wrong_curriculum_value_is_named(line: str, path: str) -> None:
     key = line.partition(" ")[0]
     text = VALID + with_line(CURRICULUM, key, line)
@@ -340,8 +340,8 @@ def test_a_missing_curriculum_key_is_named() -> None:
         parse(VALID + "\n[curriculum]\nlevels = 3\n")
 
 
-@pytest.mark.parametrize("key", ["level", "levels"])
 # AC: MP-10.2
+@pytest.mark.parametrize("key", ["level", "levels"])
 def test_the_factory_arguments_level_and_levels_belong_to_the_trainer(key: str) -> None:
     text = VALID.replace("[env.args]\n", f"[env.args]\n{key} = 1\n") + CURRICULUM
     with pytest.raises(ConfigError, match=rf"env\.args.*{key}"):

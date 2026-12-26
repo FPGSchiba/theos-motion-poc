@@ -212,6 +212,7 @@ def test_a_checkpoint_without_a_curriculum_has_no_curriculum_json(run: RunFolder
         checkpoint.curriculum()
 
 
+# AC: MP-10.2
 @pytest.mark.parametrize(
     "text",
     [
@@ -225,7 +226,6 @@ def test_a_checkpoint_without_a_curriculum_has_no_curriculum_json(run: RunFolder
         b'{"level": 1, "success": 1.0, "episodes": 4, "passed": 1}',
     ],
 )
-# AC: MP-10.2
 def test_a_curriculum_json_that_is_not_a_segment_is_refused(run: RunFolder, text: bytes) -> None:
     checkpoint = save(run, 20)
     (checkpoint.path / "curriculum.json").write_bytes(text)
