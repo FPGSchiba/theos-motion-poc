@@ -88,10 +88,7 @@ pub fn run(
 /// # Errors
 /// Those of [`run`] for a stage that cannot be driven, and for settings and a scene that break a
 /// rule.
-pub(crate) fn set_up(
-    stage: &Stage,
-    settings: &PhysicsSettings,
-) -> Result<(Driver, World), DriveError> {
+pub fn set_up(stage: &Stage, settings: &PhysicsSettings) -> Result<(Driver, World), DriveError> {
     let driver = Driver::new(stage, settings)?;
     let start = driver.start()?;
     let world =
@@ -130,7 +127,8 @@ fn invalid(scene: &str, source: FormatError) -> DriveError {
 }
 
 /// The header of an episode of `stage` that begins with the states `start`.
-pub(crate) fn header(stage: &Stage, setup: &Setup<'_>, start: &[PartState]) -> Header {
+#[must_use]
+pub fn header(stage: &Stage, setup: &Setup<'_>, start: &[PartState]) -> Header {
     Header {
         format: FormatName::default(),
         version: FormatVersion::default(),
@@ -203,7 +201,10 @@ fn end_at(step: &Step, rule: &FallRule) -> Option<EndReason> {
 }
 
 /// The poses of the track at the end of every step of the scene; none for a scene without clips.
-fn reference_of(stage: &Stage, driver: &Driver) -> Result<Option<Reference>, DriveError> {
+///
+/// # Errors
+/// [`DriveError::Track`] when a pose of the track cannot be placed on the body.
+pub fn reference_of(stage: &Stage, driver: &Driver) -> Result<Option<Reference>, DriveError> {
     if stage.clips.is_empty() {
         return Ok(None);
     }
