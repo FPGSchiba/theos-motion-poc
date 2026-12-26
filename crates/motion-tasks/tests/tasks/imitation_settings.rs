@@ -89,13 +89,17 @@ fn the_config_has_the_values_of_the_spec_and_reads_both_ways() {
     assert!((lost.below - 0.30).abs() < 1e-12);
     assert!((lost.angle - 1.0).abs() < 1e-12);
     // The terms of spec section 5.5: name, weight, sigma.
+    #[expect(
+        clippy::approx_constant,
+        reason = "the spec's sigma is 3.14 rad/s, not π"
+    )]
     let terms: [(&str, f64, Option<f64>); 14] = [
         ("root_position", 0.5, Some(0.3)),
         ("root_rotation", 0.5, Some(0.4)),
         ("joint_position", 1.5, Some(0.15)),
         ("body_rotation", 1.0, Some(0.4)),
         ("body_velocity", 1.0, Some(1.0)),
-        ("body_angular_velocity", 0.5, Some(314.0 / 100.0)),
+        ("body_angular_velocity", 0.5, Some(3.14)),
         ("end_effectors", 0.5, Some(0.10)),
         ("helper_up", 1.0, None),
         ("helper_side", 0.5, None),
