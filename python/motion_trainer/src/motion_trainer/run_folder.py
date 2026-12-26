@@ -26,6 +26,7 @@ from typing import Any
 import torch
 
 from motion_trainer.config import Config, load
+from motion_trainer.curriculum import Segment
 from motion_trainer.envs import EnvInfo
 
 CONFIG = "config.toml"
@@ -35,6 +36,7 @@ STATE = "state.pt"
 POLICY = "policy.onnx"
 LAYOUT = "layout.json"
 PHYSICS = "physics.json"
+CURRICULUM = "curriculum.json"
 CHECKPOINT_NAME = re.compile(r"[0-9]{6,}")
 UNFINISHED = ".tmp"
 PACKAGES = {"torch": "torch", "rsl_rl": "rsl-rl-lib", "gymnasium": "gymnasium"}
@@ -118,6 +120,19 @@ class Checkpoint:
             raise RunFolderError(f"{path} is of iteration {iteration}, not {self.iteration}")
         return learner
 
+    def curriculum(self) -> Segment:
+        """How the segment that ended with this checkpoint went; a run with a curriculum has it."""
+        path = self.path / CURRICULUM
+        try:
+            data = json.loads(path.read_bytes())
+            if not isinstance(data, dict) or set(data) != _SEGMENT_KEYS:
+                raise ValueError(f"it must be an object with exactly {sorted(_SEGMENT_KEYS)}")
+            segment = Segment(**data)
+            _check_segment(segment)
+        except (OSError, ValueError, TypeError) as error:
+            raise RunFolderError(f"cannot read {path}: {error}") from error
+        return segment
+
     def check_environment(self, info: EnvInfo) -> None:
         """Refuse an environment with another layout or other physics settings."""
         for name, text in _environment_texts(info).items():
@@ -138,6 +153,30 @@ class Checkpoint:
             else:
                 problem = "differs from that of the environment"
             raise RunFolderError(f"{path} {problem}")
+
+
+_SEGMENT_KEYS = {field.name for field in dataclasses.fields(Segment)}
+
+
+def _check_segment(segment: Segment) -> None:
+    """Refuse a `curriculum.json` with values of the wrong type or range."""
+    ok = (
+        _is_int(segment.level)
+        and segment.level >= 1
+        and _is_int(segment.episodes)
+        and segment.episodes >= 0
+        and isinstance(segment.passed, bool)
+        and (
+            segment.success is None
+            or (isinstance(segment.success, int | float) and not isinstance(segment.success, bool))
+        )
+    )
+    if not ok:
+        raise ValueError(f"the values are not those of a segment: {segment}")
+
+
+def _is_int(value: Any) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
 
 
 def _environment_texts(info: EnvInfo) -> dict[str, str | None]:
@@ -219,10 +258,12 @@ class RunFolder:
         state: dict[str, Any],
         info: EnvInfo,
         write_policy: Callable[[Path], None],
+        curriculum: Segment | None = None,
     ) -> Checkpoint:
         """Write a checkpoint beside its final place, then rename it.
 
-        `write_policy` gets the path of the `policy.onnx` to write.
+        `write_policy` gets the path of the `policy.onnx` to write. A `curriculum` is written as
+        `curriculum.json`.
         """
         path = self.path / CHECKPOINTS / f"{iteration:06d}"
         if path.exists():
@@ -233,6 +274,9 @@ class RunFolder:
         for name, text in _environment_texts(info).items():
             if text is not None:
                 (unfinished / name).write_bytes(text.encode("utf-8"))
+        if curriculum is not None:
+            text = json.dumps(dataclasses.asdict(curriculum), indent=2) + "\n"
+            (unfinished / CURRICULUM).write_bytes(text.encode("utf-8"))
         _replace(unfinished, path)
         return Checkpoint(path, iteration)
 

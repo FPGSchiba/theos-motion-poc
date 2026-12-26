@@ -157,3 +157,16 @@ def test_the_log_is_closed_after_an_error(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="closed"):
         log.write(entry(2))
     assert scalars(tmp_path)["env_steps"] == [(1, 16.0)]
+
+
+# AC: MP-10.2
+def test_a_line_has_the_level_only_with_a_curriculum(tmp_path: Path) -> None:
+    with RunLog(tmp_path, 0) as log:
+        log.write(entry(1))
+        log.write(entry(2, level=3))
+    text = (tmp_path / "log.jsonl").read_text(encoding="utf-8")
+    without, with_level = [json.loads(line) for line in text.splitlines()]
+    assert list(without) == KEYS
+    assert list(with_level) == [*KEYS[:4], "level", *KEYS[4:]]
+    assert with_level["level"] == 3
+    assert scalars(tmp_path)["level"] == [(2, 3.0)]

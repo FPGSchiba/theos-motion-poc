@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import importlib
 import json
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -46,8 +47,11 @@ class Step:
     reward_terms: np.ndarray | None  # float32 [N, terms]
 
 
-def create(config: EnvConfig) -> VectorEnv:
-    """Call `factory(num_envs=…, **args)` of `module:function` and check what it returns."""
+def create(config: EnvConfig, extra: Mapping[str, int] | None = None) -> VectorEnv:
+    """Call `factory(num_envs=…, **args, **extra)` of `module:function`; check what it returns.
+
+    `extra` holds what the trainer adds to the config's arguments: the level of a curriculum.
+    """
     module_name, _, function_name = config.factory.partition(":")
     try:
         factory = getattr(importlib.import_module(module_name), function_name)
@@ -55,7 +59,7 @@ def create(config: EnvConfig) -> VectorEnv:
         raise EnvironmentProblem(
             f"env.factory {config.factory!r} cannot be loaded: {error}"
         ) from error
-    env = factory(num_envs=config.num_envs, **config.args)
+    env = factory(num_envs=config.num_envs, **config.args, **(extra or {}))
     if not isinstance(env, VectorEnv):
         raise EnvironmentProblem(
             f"env.factory {config.factory!r} returned {type(env).__name__}, "
