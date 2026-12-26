@@ -43,8 +43,8 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
   to `main` in a small `docs/` PR that says which machine it was (P02 spec §6.7). No session could take
   it: other sessions kept the machine busy.
 
-- P10, after the question of `foot_slide` under "Needs Jann" is settled: the full run of R3 (about 10 hours on the CPU, 472 million steps; the run folder is `runs/imitation`),
-  from the root of a clean checkout of `main` with the clips fetched and nothing else running:
+- P10, after the question of `foot_slide` under "Needs Jann" is settled: the full run of R3 (about 10 hours
+  on the CPU, 472 million steps; the run folder is `runs/imitation`), from the root of a clean checkout of `main` with the clips fetched and nothing else running:
   `cargo run --release --locked -p motion-cli -- train imitation`.
   A stopped run goes on from its last checkpoint, and `--iterations <total>` trains longer (a multiple of 200):
   `cargo run --release --locked -p motion-cli -- train imitation --resume runs/imitation`.
@@ -101,6 +101,7 @@ pass  github
   segment loses at most 0.1; else keep 0.5. It was not a blind choice: the check of `motion eval imitation` on
   the smoke run had already shown 94 mm of sliding per footstep on the fixed walks (limit 20 mm). The system
   stopped the probe for lack of memory. Either Jann lets a session run it, or 0.5 stays.
-- P10: R2 is answered with 69 of 100 survivals (limit 95). PPO learns in Rapier, so the full run of P10 can
-  start, but its last levels ask for the same without a helper: it may stop rising before level 12. The
-  result is then the last level that was passed, as the spec says.
+- P10: R2 is answered with 69 of 100 survivals (limit 95). PPO learns in Rapier, so R2 no longer stands in
+  the way of the full run of P10, which still waits for the question above. Its last levels ask for the
+  same without a helper: it may stop rising before level 12. The result is then the last level that was
+  passed, as the spec says.
