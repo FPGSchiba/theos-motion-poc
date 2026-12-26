@@ -277,3 +277,84 @@ fn the_last_step_keeps_the_rewards_written() {
         }
     }
 }
+
+/// The numbers Decision 1's draw order fixes for one seed.
+fn golden_numbers() -> (f32, u32, f64, f64, u32, f64, f64) {
+    let base = human();
+    let mut env = standing(&[]);
+    let mut observation = vec![0.0; OBSERVATION];
+    env.reset(12345, &mut observation).expect("reset");
+    let info = env.episode().expect("an episode");
+    let friction = info.body.parts[0].friction;
+    let mass = f64::from(info.body.parts[0].mass) / f64::from(base.parts[0].mass);
+    let axis = |b: &Body| b.joints[0].axes[0].motor.stiffness;
+    let stiffness = f64::from(axis(&info.body)) / f64::from(axis(&base));
+    let shoves = info.scene.shoves.as_ref().expect("shoves");
+    let first = &shoves[0];
+    let total: f64 = info.body.parts.iter().map(|p| f64::from(p.mass)).sum();
+    let [x, _, z] = first.force.map(f64::from);
+    let speed = x.hypot(z) * 6.0 / 60.0 / total;
+    let direction = z.atan2(x);
+    (
+        friction,
+        info.delay_steps,
+        mass,
+        stiffness,
+        first.start_step,
+        speed,
+        direction,
+    )
+}
+
+// AC: MP-09.1
+#[test]
+fn the_draw_order_of_decision_1_is_pinned_for_seed_12345() {
+    // These literals pin Decision 1's order (the draws of the episode build); a change of the
+    // order changes old seeds' episodes and must do so on purpose.
+    let (friction, delay, mass, stiffness, start, speed, direction) = golden_numbers();
+    let close = |a: f64, b: f64, what: &str| assert!((a - b).abs() < 1e-6, "{what}: {a} {b}");
+    close(f64::from(friction), 0.458_963_36, "friction");
+    assert_eq!(delay, 1);
+    close(mass, 0.862_736_619_7, "mass factor of the first part");
+    close(
+        stiffness,
+        0.922_060_913_1,
+        "stiffness factor of the first axis",
+    );
+    assert_eq!(start, 325);
+    close(speed, 0.909_200_657_5, "shove speed");
+    close(direction, 1.322_777_943_9, "shove direction");
+}
+
+// AC: MP-09.1
+#[test]
+fn a_reset_after_other_episodes_equals_a_reset_on_a_fresh_environment() {
+    let first_100 = |env: &mut Standing| {
+        let mut observation = vec![0.0; OBSERVATION];
+        let mut rewards = vec![0.0; TERMS];
+        env.reset(5, &mut observation).expect("reset");
+        let mut bits: Vec<u32> = observation.iter().map(|x| x.to_bits()).collect();
+        for step in 0..100_u8 {
+            let action: Vec<f32> = (0..32_u8)
+                .map(|i| f32::from((step + i) % 7) * 0.02 - 0.06)
+                .collect();
+            let outcome = env
+                .step(&action, &mut observation, &mut rewards)
+                .expect("step");
+            bits.extend(observation.iter().map(|x| x.to_bits()));
+            if outcome != Outcome::Running {
+                break;
+            }
+        }
+        bits
+    };
+    let mut used = standing(&[]);
+    let mut observation = vec![0.0; OBSERVATION];
+    let mut rewards = vec![0.0; TERMS];
+    used.reset(6, &mut observation).expect("reset");
+    for _ in 0..4 {
+        used.step(&rest(0), &mut observation, &mut rewards)
+            .expect("step");
+    }
+    assert_eq!(first_100(&mut used), first_100(&mut standing(&[])));
+}
