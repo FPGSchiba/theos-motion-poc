@@ -16,7 +16,7 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
 | P07 | Metrics | 1 | done | #10 | #24 |
 | P08 | Driven doll | 2 | done | #36 | #38 |
 | P09 | Standing task | 2 | done | #43 | #44 |
-| P10 | Imitation | 3 | pr-open | #47 | #49 |
+| P10 | Imitation | 3 | done | #47 | #49 |
 | P11 | Comparison and answer | 4 | todo | | |
 | P12 | Strike toward a target (optional) | 4 | todo | | |
 
@@ -24,7 +24,6 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
 
 | Phase | Worktree | Branch | Owns | Uses |
 |---|---|---|---|---|
-| P10 (build) | `.claude/worktrees/P10-imitation` | `phase/P10-imitation-walk` | `crates/motion-tasks`, `crates/motion-cli/src/commands/eval*`, `python/motion_trainer`, `configs/imitation.toml`, `layouts/imitation.v1.json`, `tests/tasks`; small additions to `crates/motion-metrics`, `crates/motion-drive`, `crates/motion-bridge` | all contracts, `scenes/`, `bodies/`, `docs/results/r1.json` |
 
 ## Result questions
 
