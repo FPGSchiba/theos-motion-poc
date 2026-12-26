@@ -2,6 +2,7 @@
 
 use std::path::Path;
 
+use motion_drive::DriveError;
 use motion_drive::clips::{LoadedClip, load_same, sha256_hex};
 use motion_formats::body::Body;
 use motion_formats::envelope::{FormatName, FormatVersion};
@@ -54,7 +55,8 @@ impl Files {
     ///
     /// # Errors
     /// [`TaskError::Read`] or [`TaskError::Body`] for the body file, [`TaskError::BodyChanged`] for
-    /// another hash of it, and [`TaskError::Drive`] for a clip that is missing, changed or not valid.
+    /// another hash of it, [`TaskError::ClipChanged`] for another hash of the clip, and
+    /// [`TaskError::Drive`] for a clip that is missing or not valid.
     pub fn load(settings: &Settings, root: &Path) -> Result<Self, TaskError> {
         let path = root.join(&settings.body);
         let (text, body) = read_body(&path)?;
@@ -71,7 +73,18 @@ impl Files {
         }];
         let data = root.join(&settings.data);
         let clips =
-            load_same(&scene_of(settings), &body, &data, &hashes).map_err(TaskError::Drive)?;
+            load_same(&scene_of(settings), &body, &data, &hashes).map_err(|error| match error {
+                DriveError::ClipChanged {
+                    path,
+                    expected,
+                    found,
+                } => TaskError::ClipChanged {
+                    path,
+                    expected,
+                    found,
+                },
+                other => TaskError::Drive(other),
+            })?;
         let clip = clips
             .into_iter()
             .next()

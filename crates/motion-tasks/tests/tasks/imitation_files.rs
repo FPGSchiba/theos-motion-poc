@@ -1,7 +1,6 @@
 //! The files of an imitation run: the body and the clip, held to their hashes. The clip is the
 //! synthetic walk; no motion data is needed.
 
-use motion_drive::DriveError;
 use motion_drive::clips::sha256_hex;
 use motion_tasks::TaskError;
 use motion_tasks::imitation::files::Files;
@@ -85,10 +84,12 @@ fn a_changed_clip_is_refused_with_both_hashes() {
     setup.settings.clip_sha256 = "0".repeat(64);
     let error = refusal(&setup);
     let message = error.to_string();
-    assert!(
-        matches!(error, TaskError::Drive(DriveError::ClipChanged { .. })),
-        "{message}"
-    );
+    let TaskError::ClipChanged { path, .. } = &error else {
+        panic!("not a changed clip: {message}");
+    };
+    assert!(path.ends_with("walk.clip.json"), "{}", path.display());
+    assert!(message.contains(&path.display().to_string()), "{message}");
+    assert!(message.contains("clip_sha256"), "{message}");
     assert!(message.contains(&real), "{message}");
     assert!(message.contains(&"0".repeat(64)), "{message}");
 }

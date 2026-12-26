@@ -84,7 +84,20 @@ pub enum TaskError {
         /// The hash of the file, with LF line ends.
         found: String,
     },
-    /// The clip file cannot be used: missing, changed, not valid or made for another body.
+    /// The clip file is not the one the settings name: its hash differs.
+    #[error(
+        "the clip file {} was changed: its hash is {found}, the settings have {expected} in          `clip_sha256`",
+        path.display()
+    )]
+    ClipChanged {
+        /// The file.
+        path: PathBuf,
+        /// The hash in the settings.
+        expected: String,
+        /// The hash of the file.
+        found: String,
+    },
+    /// The clip file cannot be used: missing, not valid or made for another body.
     #[error(transparent)]
     Drive(DriveError),
     /// The part a shove pushes cannot be driven.
