@@ -3,4 +3,7 @@
 
 #![cfg(test)]
 
+mod delay;
+mod randomise;
 mod settings;
+mod shoves;

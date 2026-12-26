@@ -3,8 +3,11 @@
 //! A shared part (such as [`ranges`]) knows nothing of any task; a task is one module (such as
 //! [`standing`]).
 
+pub mod delay;
 mod error;
+pub mod randomise;
 pub mod ranges;
+pub mod shoves;
 pub mod standing;
 
 pub use error::TaskError;

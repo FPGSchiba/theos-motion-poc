@@ -2754,6 +2754,7 @@ dependencies = [
 name = "motion-tasks"
 version = "0.1.0"
 dependencies = [
+ "libm",
  "motion-drive",
  "motion-env",
  "motion-formats",
