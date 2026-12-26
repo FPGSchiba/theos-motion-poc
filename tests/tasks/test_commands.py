@@ -55,3 +55,5 @@ def test_train_then_eval_on_the_run_folder(task_repo: Path) -> None:
     result = json.loads((task_repo / "r2.json").read_text(encoding="utf-8"))
     assert result["question"] == "R2"
     assert len(result["seeds"]) == 2  # one seed per episode
+    episodes = [value for value in result["values"] if value["name"] == "episodes"]
+    assert [value["value"] for value in episodes] == [2]
