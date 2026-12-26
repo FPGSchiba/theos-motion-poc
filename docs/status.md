@@ -16,7 +16,7 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
 | P07 | Metrics | 1 | done | #10 | #24 |
 | P08 | Driven doll | 2 | done | #36 | #38 |
 | P09 | Standing task | 2 | done | #43 | #44 |
-| P10 | Imitation | 3 | todo | | |
+| P10 | Imitation | 3 | spec-pr | #47 | |
 | P11 | Comparison and answer | 4 | todo | | |
 | P12 | Strike toward a target (optional) | 4 | todo | | |
 
@@ -24,6 +24,7 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
 
 | Phase | Worktree | Branch | Owns | Uses |
 |---|---|---|---|---|
+| P10 (spec) | `.claude/worktrees/P10-imitation-spec` | `spec/P10-imitation` | `docs/specs/phases/P10-imitation.md`, `docs/decisions/0016-*` | all contracts, `docs/results/r1.json` |
 
 ## Result questions
 
@@ -90,20 +91,5 @@ pass  github
 - P04: the gate and the viewer have not run on a Windows machine. To check both: `cargo xtask gate`,
   and `cargo run -p motion-cli -- replay docs/contracts/examples/fall.episode.msgpack`, which opens a
   window (it needs `uv`) and ends when the window is closed.
-- P08: the rule for the best setting of R1 (lowest helper share among those that stay up and keep pace,
-  decision 0013) picks a doll that does not walk. In the first full sweep it is 0.90 m, 2000 N/m, 450 N
-  up: the share is 61 %, "good" by R1, but the hips sink to about 0.70 m, the feet trail behind and slide
-  2.4 m per footstep, and the helper pulls sideways with 48 % of the weight. The fall rule only sees hips
-  below 0.49 m. At the setting of §5.7 (0.95 m, 10000 N/m, 500 N) the hips stay at 0.88 m, the share is
-  70 % and the feet slide 0.5 m, still without a step in front of the body. It is no error of the driving:
-  with the feet in the air the legs follow the clip. Nothing was tuned. To decide: whether P10 starts from
-  this setting and R3 compares with it, or whether "keeps pace" also needs a limit, for example on the
-  joint error. Recommendation: keep R1 and its rule as they are and report the values beside it, and let
-  P10's spec choose its start from the usable settings. The official R1 (`docs/results/r1.json`, 2 internal
-  PGS iterations, Windows) picks the same setting with 32 usable: share 60.9 %, the feet slide 1.26 to
-  1.48 m per footstep on the bumps and the helper pulls sideways with 43 % of the weight.
-- P09: `motion eval standing` reads the body file named in the run's settings from the working folder, as
-  spec §5.6 and §5.9 say. An edit of `bodies/human.body.ron` between Jann's full run and its evaluation changes
-  the evaluation without a warning unless the number of axes changes (the layout check catches that). To
-  decide: whether a later phase copies the body into the run folder. Recommendation: leave it for the full run
-  of R2 (nothing edits the body before then) and let P10's spec decide.
+- P10: run R2 (above, "Runs for Jann") before the full run of P10. If the doll does not learn to stand,
+  the reason should be found before a night of imitation.
