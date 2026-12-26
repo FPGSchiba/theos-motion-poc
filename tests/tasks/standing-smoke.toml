@@ -1,0 +1,54 @@
+# The smoke run of the standing task (P09 spec §5.8): one segment, 128 environments, one thread.
+name = "standing-smoke"
+seed = 0
+device = "cpu"
+torch_threads = 1
+
+[env]
+factory = "motion_bridge:make_task"
+num_envs = 128
+
+[env.args]
+task = "standing"
+
+[env.args.settings]
+body = "bodies/human.body.ron"
+episode_seconds = 20
+friction = [0.4, 1.2]
+mass_scale = [0.85, 1.15]
+motor_scale = [0.85, 1.15]
+delay_steps = [0, 2]
+shove_speed = [0.3, 1.5]
+shove_interval = [3.0, 8.0]
+
+[env.args.settings.reward]
+alive = 1.0
+upright = 2.0
+height = 2.0
+still = 0.1
+pose = 0.05
+action_rate = 0.01
+fall = 50.0
+
+[train]
+steps_per_env = 24
+# One segment: checkpoint_every equals iterations, so no checkpoint cuts episodes off.
+checkpoint_every = 400
+iterations = 400
+reward_scale = 1.0
+
+[ppo]
+gamma = 0.99
+lam = 0.95
+clip = 0.2
+epochs = 5
+minibatches = 4
+learning_rate = 1e-3
+desired_kl = 0.01
+entropy_coef = 0.01
+value_coef = 1.0
+max_grad_norm = 1.0
+
+[network]
+hidden = [64, 64]
+activation = "elu"
