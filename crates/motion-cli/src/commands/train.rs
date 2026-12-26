@@ -58,22 +58,26 @@ pub fn run(args: &Args) -> anyhow::Result<ExitCode> {
         .context("cannot set the Ctrl+C handler")?;
     let shown: Vec<_> = child_args.iter().map(|arg| arg.to_string_lossy()).collect();
     tracing::info!("starting {PROGRAM} {}", shown.join(" "));
-    match child::run(OsStr::new(PROGRAM), &child_args, &stop)? {
-        Ended::Exited(status) => {
-            tracing::info!("the trainer ended: {status}");
-            Ok(exit_code(status.code()))
-        }
+    let ended = child::run(OsStr::new(PROGRAM), &child_args, &stop)?;
+    match &ended {
+        Ended::Exited(status) => tracing::info!("the trainer ended: {status}"),
         Ended::Stopped => {
             tracing::info!("stopped by Ctrl+C; the trainer and its processes are ended");
-            Ok(ExitCode::from(INTERRUPTED))
         }
     }
+    Ok(exit_code(&ended))
 }
 
-/// The child's exit code; one ended by a signal, or with a code beyond 255, gives 1.
-fn exit_code(code: Option<i32>) -> ExitCode {
-    code.and_then(|code| u8::try_from(code).ok())
-        .map_or(ExitCode::FAILURE, ExitCode::from)
+/// The exit code of `motion train` (Decision 6): the child's; 1 for a child ended by a signal or
+/// with a code beyond 0..=255; 130 after Ctrl+C.
+fn exit_code(ended: &Ended) -> ExitCode {
+    match ended {
+        Ended::Exited(status) => status
+            .code()
+            .and_then(|code| u8::try_from(code).ok())
+            .map_or(ExitCode::FAILURE, ExitCode::from),
+        Ended::Stopped => ExitCode::from(INTERRUPTED),
+    }
 }
 
 /// The arguments after `uv`: `run --locked [--no-group cpu --group cuda] motion-train <config>` or
@@ -207,11 +211,42 @@ mod tests {
         assert!(args_of(&["standing", "--config", "x.toml", "--resume", "runs/a"]).is_err());
     }
 
+    /// A status that exited with `code`.
+    #[cfg(unix)]
+    fn exited(code: u8) -> Ended {
+        use std::os::unix::process::ExitStatusExt;
+        Ended::Exited(std::process::ExitStatus::from_raw(i32::from(code) << 8))
+    }
+
+    /// A status that exited with `code`.
+    #[cfg(windows)]
+    fn exited(code: u8) -> Ended {
+        use std::os::windows::process::ExitStatusExt;
+        Ended::Exited(std::process::ExitStatus::from_raw(u32::from(code)))
+    }
+
     #[test]
-    fn the_exit_code_is_the_childs_and_a_signal_gives_one() {
-        assert_eq!(exit_code(Some(0)), ExitCode::SUCCESS);
-        assert_eq!(exit_code(Some(3)), ExitCode::from(3));
-        assert_eq!(exit_code(None), ExitCode::FAILURE);
-        assert_eq!(exit_code(Some(-1_073_741_510)), ExitCode::FAILURE);
+    fn the_exit_code_is_the_childs_and_130_after_a_stop() {
+        assert_eq!(exit_code(&exited(0)), ExitCode::SUCCESS);
+        assert_eq!(exit_code(&exited(3)), ExitCode::from(3));
+        assert_eq!(exit_code(&Ended::Stopped), ExitCode::from(130));
+    }
+
+    /// Killed by SIGKILL: no code at all.
+    #[cfg(unix)]
+    #[test]
+    fn a_child_ended_by_a_signal_gives_one() {
+        use std::os::unix::process::ExitStatusExt;
+        let killed = Ended::Exited(std::process::ExitStatus::from_raw(9));
+        assert_eq!(exit_code(&killed), ExitCode::FAILURE);
+    }
+
+    /// `STATUS_CONTROL_C_EXIT`, a code beyond 0..=255.
+    #[cfg(windows)]
+    #[test]
+    fn a_code_beyond_a_byte_gives_one() {
+        use std::os::windows::process::ExitStatusExt;
+        let interrupted = Ended::Exited(std::process::ExitStatus::from_raw(0xC000_013A));
+        assert_eq!(exit_code(&interrupted), ExitCode::FAILURE);
     }
 }

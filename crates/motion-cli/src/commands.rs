@@ -2,9 +2,10 @@
 //!
 //! A command is one file `commands/<name>.rs` with its `Args` struct and
 //! `pub fn run(args: Args) -> anyhow::Result<()>`, one line in [`Command`] and one match arm in
-//! [`Command::run`]. A command whose exit code is not just success or failure (`train`, which
-//! passes on the trainer's) returns `anyhow::Result<ExitCode>` and its arm returns that. What a command will write is listed and checked with
-//! `commands/outputs.rs`, and written with `commands/files.rs`.
+//! [`Command::run`]. A command with an exit code of its own (`train`, which passes on the
+//! trainer's) has `pub fn run(args: &Args) -> anyhow::Result<ExitCode>`, and its arm returns that.
+//! What a command will write is listed and checked with `commands/outputs.rs`, and written with
+//! `commands/files.rs`.
 
 mod bench;
 mod fetch_clips;

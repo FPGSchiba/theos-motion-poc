@@ -2,13 +2,13 @@
 //! elsewhere, killed when dropped (`process-wrap`).
 
 use std::ffi::{OsStr, OsString};
-use std::process::{Command, ExitStatus};
+use std::process::{Command, ExitStatus, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::time::Duration;
 
 use anyhow::Context;
-use process_wrap::std::{CommandWrap, KillOnDrop};
+use process_wrap::std::{ChildWrapper, CommandWrap, KillOnDrop};
 
 /// How often the wait loop looks at the child and at the stop flag.
 const POLL: Duration = Duration::from_millis(100);
@@ -25,7 +25,10 @@ pub enum Ended {
 /// Starts `program args` in a job object (Windows) / process group (else), kill on drop; waits,
 /// polling `stop` every 100 ms; on `stop` kills the whole tree and returns [`Ended::Stopped`].
 ///
-/// Input and output are inherited.
+/// Output is inherited; input is closed.
+///
+/// On Windows the child counts as ended only when every process of its job has ended: a trainer
+/// that leaves a process behind keeps this waiting until `stop` is set (Ctrl+C).
 ///
 /// # Errors
 /// A child that cannot be started, waited for or killed.
@@ -40,8 +43,20 @@ fn run_configured(
     stop: &AtomicBool,
     configure: impl FnOnce(&mut Command),
 ) -> anyhow::Result<Ended> {
+    let mut child = spawn(program, args, configure)?;
+    wait(&mut *child, stop, &program.to_string_lossy())
+}
+
+/// Starts the child in its job object or process group, killed when dropped.
+fn spawn(
+    program: &OsStr,
+    args: &[OsString],
+    configure: impl FnOnce(&mut Command),
+) -> anyhow::Result<Box<dyn ChildWrapper>> {
     let mut command = CommandWrap::with_new(program, |command| {
-        command.args(args);
+        // The trainer reads no input, and a process group in the background that read the
+        // terminal would be stopped by SIGTTIN.
+        command.args(args).stdin(Stdio::null());
         configure(command);
     });
     #[cfg(windows)]
@@ -49,28 +64,42 @@ fn run_configured(
     #[cfg(unix)]
     command.wrap(process_wrap::std::ProcessGroup::leader());
     command.wrap(KillOnDrop);
-    let shown = program.to_string_lossy();
-    let mut child = command
-        .spawn()
-        .with_context(|| format!("cannot start {shown}; is it installed and on the PATH?"))?;
+    command.spawn().with_context(|| {
+        format!(
+            "cannot start {}; is it installed and on the PATH?",
+            program.to_string_lossy()
+        )
+    })
+}
+
+/// Waits for `child`, polling `stop` every [`POLL`]; on `stop` kills the tree if it still runs.
+fn wait(child: &mut dyn ChildWrapper, stop: &AtomicBool, shown: &str) -> anyhow::Result<Ended> {
     loop {
-        if let Some(status) = child
-            .try_wait()
-            .with_context(|| format!("cannot wait for {shown}"))?
-        {
-            return Ok(Ended::Exited(status));
-        }
+        // The flag first: after Ctrl+C the trainer often ends by itself (on Windows the console
+        // sends Ctrl+C to it too), and that is still a stop, not an ordinary end.
         if stop.load(Ordering::SeqCst) {
-            child
-                .start_kill()
-                .with_context(|| format!("cannot stop {shown} and its processes"))?;
-            child
-                .wait()
-                .with_context(|| format!("cannot wait for {shown} after stopping it"))?;
+            if try_wait(child, shown)?.is_none() {
+                child
+                    .start_kill()
+                    .with_context(|| format!("cannot stop {shown} and its processes"))?;
+                child
+                    .wait()
+                    .with_context(|| format!("cannot wait for {shown} after stopping it"))?;
+            }
             return Ok(Ended::Stopped);
+        }
+        if let Some(status) = try_wait(child, shown)? {
+            return Ok(Ended::Exited(status));
         }
         thread::sleep(POLL);
     }
+}
+
+/// The child's status if the child (on Windows: every process of its job) has ended.
+fn try_wait(child: &mut dyn ChildWrapper, shown: &str) -> anyhow::Result<Option<ExitStatus>> {
+    child
+        .try_wait()
+        .with_context(|| format!("cannot wait for {shown}"))
 }
 
 #[cfg(test)]
@@ -168,6 +197,15 @@ mod tests {
         })
     }
 
+    /// Sets the flag when dropped, also on an early return.
+    struct StopOnDrop<'a>(&'a AtomicBool);
+
+    impl Drop for StopOnDrop<'_> {
+        fn drop(&mut self) {
+            self.0.store(true, Ordering::SeqCst);
+        }
+    }
+
     // AC: MP-09.3
     #[test]
     fn stop_kills_the_whole_tree() -> TestResult {
@@ -183,6 +221,8 @@ mod tests {
                     &[(ROLE, "parent"), (DIR, &dir.path().to_string_lossy())],
                 )
             });
+            // A failed pid read stops the tree too, instead of waiting out the stand-ins' sleep.
+            let _stop_on_return = StopOnDrop(&stop);
             let ended = || waiting.is_finished();
             let pids = [
                 read_pid(dir.path(), "parent", &ended)?,
@@ -223,6 +263,26 @@ mod tests {
             matches!(&ended, Ended::Exited(status) if status.code() == Some(3)),
             "{ended:?}"
         );
+        Ok(())
+    }
+
+    // AC: MP-09.3
+    #[test]
+    fn a_stop_wins_over_an_exit() -> TestResult {
+        let program = std::env::current_exe()?;
+        let mut child = spawn(program.as_os_str(), &standin_args(), |command| {
+            command.env(ROLE, "exit3");
+        })?;
+        // The child has ended by itself before the flag is looked at, as after a Ctrl+C that
+        // reached the trainer too.
+        let started = Instant::now();
+        while child.try_wait()?.is_none() {
+            assert!(started.elapsed() < START_LIMIT, "the stand-in did not end");
+            thread::sleep(POLL);
+        }
+        let stop = AtomicBool::new(true);
+        let ended = wait(&mut *child, &stop, "the stand-in")?;
+        assert!(matches!(ended, Ended::Stopped), "{ended:?}");
         Ok(())
     }
 
