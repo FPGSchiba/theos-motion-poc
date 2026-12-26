@@ -54,6 +54,7 @@ pub(crate) fn local_of(state: &PartState, world: DVec3) -> DVec3 {
 }
 
 /// A joint's position (spec §5.6): its anchor, which the child part carries.
+#[derive(Debug, Clone)]
 pub(crate) struct Anchor {
     /// The place of the child part in the body.
     pub child: usize,
