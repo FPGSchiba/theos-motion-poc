@@ -9,7 +9,7 @@ import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).parent.parent.parent
-BUILD_SECONDS = 1800
+BUILD_SECONDS = 1500
 TRAIN_SECONDS = 600
 EVAL_SECONDS = 300
 FORMAT = "json-render-diagnostics"

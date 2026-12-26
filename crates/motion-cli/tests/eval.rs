@@ -126,6 +126,9 @@ fn the_values_do_not_depend_on_the_threads() -> TestResult {
     succeeded(&eval(&run, &four, &["--threads", "4"])?);
     let (one, four) = (load(&one)?, load(&four)?);
     assert_eq!(one.seeds, four.seeds);
+    assert_eq!(one.values.len(), four.values.len());
+    let names = |r: &Results| r.values.iter().map(|m| m.name.clone()).collect::<Vec<_>>();
+    assert_eq!(names(&one), names(&four));
     for (a, b) in one.values.iter().zip(&four.values) {
         assert_eq!(a.name, b.name);
         if a.name == "eval_steps_per_second" {
@@ -142,6 +145,17 @@ fn the_values_do_not_depend_on_the_threads() -> TestResult {
         assert_eq!(a.value.to_bits(), b.value.to_bits(), "{}", a.name);
         assert_eq!(a.conditions, b.conditions, "{}", a.name);
     }
+    Ok(())
+}
+
+// AC: MP-09.3
+#[test]
+fn zero_threads_is_a_usage_error_and_writes_nothing() -> TestResult {
+    let (temp, run) = copy()?;
+    let out = temp.path().join("r2.json");
+    let output = eval(&run, &out, &["--threads", "0"])?;
+    assert_eq!(output.status.code(), Some(2));
+    assert!(!out.exists());
     Ok(())
 }
 

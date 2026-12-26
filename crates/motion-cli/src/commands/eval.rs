@@ -53,9 +53,10 @@ pub struct Args {
     /// The seed of the episodes: episode `i` has `episode_seed(seed, 0, i)`.
     #[arg(long, default_value_t = 9000)]
     seed: u64,
-    /// The threads the episodes run on; one per logical processor when it is not given.
+    /// The threads the episodes run on, at least 1; one per logical processor when it is not
+    /// given.
     #[arg(long)]
-    threads: Option<usize>,
+    threads: Option<std::num::NonZeroUsize>,
     /// A folder for one episode file per episode; created when it is missing, and no recording in
     /// it may exist.
     #[arg(long)]
@@ -91,7 +92,9 @@ pub fn run(args: &Args) -> anyhow::Result<()> {
     let seeds: Vec<u64> = (0..u64::from(args.episodes))
         .map(|i| episode_seed(args.seed, 0, i))
         .collect();
-    let threads = args.threads.unwrap_or_else(motion_env::default_threads);
+    let threads = args
+        .threads
+        .map_or_else(motion_env::default_threads, std::num::NonZeroUsize::get);
     let run_text = args.run.to_string_lossy().into_owned();
     let parts = HeaderParts {
         controller: format!("policy {run_text}/{iteration}"),
