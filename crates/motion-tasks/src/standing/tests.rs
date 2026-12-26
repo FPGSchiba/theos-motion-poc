@@ -6,6 +6,7 @@
 
 use motion_env::{Environment, Outcome};
 use motion_formats::body;
+use motion_metrics::is_broken;
 use motion_sim::Push;
 
 use super::settings::Settings;
@@ -55,6 +56,9 @@ fn a_push_of_1e30_newton_breaks_the_episode_with_finite_numbers() {
     let mut env = standing();
     let outcomes = pushed(&mut env, [1e30, 0.0, 0.0]);
     assert_eq!(outcomes.last(), Some(&Outcome::Terminated));
+    // The distance ends it, not a number the metrics cannot read.
+    assert!(far_but_finite(&env), "{:?}", env.last_step().parts);
+    assert!(!is_broken(env.last_step()), "{:?}", env.last_step());
     assert_eq!(env.ending(), Some(Ending::Broken));
 }
 
@@ -87,12 +91,17 @@ fn a_push_that_carries_a_part_beyond_100_m_breaks_the_episode() {
         let mut env = standing();
         let outcomes = pushed(&mut env, [force, 0.0, 0.0]);
         if outcomes.last() == Some(&Outcome::Terminated) && far_but_finite(&env) {
-            found = Some((force, env.ending()));
+            found = Some((force, env.ending(), is_broken(env.last_step())));
             break;
         }
         force *= 2.0;
     }
-    let (force, ending) = found.expect("some force carries a part beyond 100 m with finite states");
+    let (force, ending, unreadable) =
+        found.expect("some force carries a part beyond 100 m with finite states");
     eprintln!("a push of {force} N carries a part beyond 100 m");
+    assert!(
+        !unreadable,
+        "force {force} N: the step is broken by the metrics' rule, not the distance"
+    );
     assert_eq!(ending, Some(Ending::Broken), "force {force} N");
 }

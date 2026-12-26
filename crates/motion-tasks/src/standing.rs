@@ -316,6 +316,9 @@ impl Environment for Standing {
         }
         make_finite(observation);
         make_finite(rewards);
+        // The episode step keeps its rewards, as the episode contract records them.
+        self.step.rewards.clear();
+        self.step.rewards.extend_from_slice(rewards);
         let outcome = self.conclude(ending);
         Ok(outcome)
     }

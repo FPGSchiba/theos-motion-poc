@@ -251,3 +251,29 @@ fn wrong_lengths_are_errors() {
     assert!(env.step(&[0.0; 3], &mut observation, &mut rewards).is_err());
     assert!(env.step(&rest(0), &mut observation, &mut [0.0; 3]).is_err());
 }
+
+// AC: MP-09.1
+#[test]
+fn the_last_step_keeps_the_rewards_written() {
+    let mut env = standing(&[]);
+    let mut observation = vec![0.0; OBSERVATION];
+    let mut rewards = vec![0.0; TERMS];
+    env.reset(8, &mut observation).expect("reset");
+    for _ in 0..120 {
+        let outcome = env
+            .step(&[0.05; AXES], &mut observation, &mut rewards)
+            .expect("step");
+        let kept: Vec<u32> = env
+            .last_step()
+            .rewards
+            .iter()
+            .map(|x| x.to_bits())
+            .collect();
+        let written: Vec<u32> = rewards.iter().map(|x| x.to_bits()).collect();
+        assert_eq!(kept.len(), TERMS);
+        assert_eq!(kept, written);
+        if outcome != Outcome::Running {
+            break;
+        }
+    }
+}
