@@ -127,11 +127,12 @@ mod tests {
 
     use super::*;
 
-    type TestResult = Result<(), Box<dyn std::error::Error>>;
+    type TestError = Box<dyn std::error::Error>;
+    type TestResult = Result<(), TestError>;
 
     const CONFIG: &str = include_str!("../../../../tests/fixtures/imitation-run/config.toml");
 
-    fn folder() -> Result<RunFolder<Settings>, Box<dyn std::error::Error>> {
+    fn folder() -> Result<RunFolder<Settings>, TestError> {
         Ok(RunFolder {
             settings: Settings::from_training_config(CONFIG)?,
             checkpoint: (4, PathBuf::from("run/checkpoints/000004")),
@@ -167,8 +168,6 @@ mod tests {
         let values = single(&context);
         Ok(values.into_iter().map(|m| (m.name.clone(), m)).collect())
     }
-
-    type TestError = Box<dyn std::error::Error>;
 
     // AC: MP-10.3
     #[test]

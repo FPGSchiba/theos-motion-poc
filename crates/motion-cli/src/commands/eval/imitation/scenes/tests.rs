@@ -1,5 +1,6 @@
 //! Tests of the scenes, on the real plan and scenes with the synthetic clips of the fixtures.
 
+use motion_drive::clips::sha256_hex;
 use motion_drive::sweep::Plan;
 
 use super::*;
@@ -167,6 +168,17 @@ fn a_walk_or_a_body_that_is_not_the_runs_is_refused() -> TestResult {
     let text = format!("{error:#}");
     assert!(text.contains(&settings.clip_sha256), "{text}");
     assert!(text.contains(&other_clip.clip_sha256), "{text}");
+    // A run on another clip: its file is as its own hash says, but the scenes have the walk.
+    let punch = "clips/cross_right.clip.json";
+    let other_name = Settings {
+        clip: punch.to_owned(),
+        clip_sha256: sha256_hex(&std::fs::read(root().join(&settings.data).join(punch))?),
+        ..settings.clone()
+    };
+    let error = Scenes::load(&plan()?, &root(), &other_name, &files, 60).expect_err("a clip");
+    let text = format!("{error:#}");
+    assert!(text.contains(&settings.clip_sha256), "{text}");
+    assert!(text.contains(&other_name.clip_sha256), "{text}");
     let mut other_body = files;
     other_body.body.parts[0].mass *= 2.0;
     let error = Scenes::load(&plan()?, &root(), &settings, &other_body, 60).expect_err("body");

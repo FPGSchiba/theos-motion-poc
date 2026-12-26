@@ -153,7 +153,7 @@ impl Prepared {
         };
         let player = player(&chosen, files, physics, header, recordings)?;
         let jobs = scenes.jobs(player.level.helper(&settings.helper), &best.setting);
-        player.check(&jobs[..scenes.fixed.len()])?;
+        player.check(&jobs)?;
         Ok(Self {
             out: outputs.files.swap_remove(0).path,
             record: outputs.folders.pop().map(|folder| folder.path),

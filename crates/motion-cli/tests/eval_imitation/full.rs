@@ -5,6 +5,7 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::io::BufReader;
 
+use motion_drive::sweep::{Plan, best_of_results};
 use motion_formats::body;
 use motion_formats::conditions::ConditionValue;
 use motion_formats::episode::EpisodeReader;
@@ -43,7 +44,7 @@ const SINGLE: [&str; 7] = [
 ];
 
 /// The names, parts, bits and units of `values`, without the other conditions.
-fn bits(values: &[&Measure]) -> Vec<(String, Option<String>, u64, String)> {
+pub fn bits(values: &[&Measure]) -> Vec<(String, Option<String>, u64, String)> {
     let of = |m: &&Measure| {
         let part = text(m, "part").map(str::to_owned);
         (m.name.clone(), part, m.value.to_bits(), m.unit.clone())
@@ -56,6 +57,7 @@ pub fn check(results: &Results, repo: &Repo) -> TestResult {
     assert_groups(results);
     assert_values_of_groups(results);
     assert_single_values(results, &repo.results("docs/results/r1.json")?);
+    assert_only_the_policy_differs(results, repo)?;
     assert_seeds(results, repo)?;
     assert_recordings(repo)?;
     assert_measured_the_same(results, repo)
@@ -149,6 +151,20 @@ fn assert_single_values(results: &Results, r1: &Results) {
             .and_then(|c| c.get("checkpoint"));
         assert_eq!(checkpoint, Some(&ConditionValue::Number(4.0)));
     }
+}
+
+/// The level leaves the whole helper, which is the best setting of R1: so what tells the values of
+/// the two controllers on the same scenes apart is the policy alone.
+fn assert_only_the_policy_differs(results: &Results, repo: &Repo) -> TestResult {
+    let plan = Plan::parse(&fs::read_to_string(repo.path("scenes/r1.sweep.ron"))?)?;
+    let best = best_of_results(&repo.results("docs/results/r1.json")?, &plan)?;
+    let config = fs::read_to_string(repo.path("runs/imitation/config.toml"))?;
+    let settings = Settings::from_training_config(&config)?;
+    let own = repo.scene("walk-shoves-1")?.helper.ok_or("a helper")?;
+    assert_eq!(best.setting.helper(&own), settings.helper);
+    let of = |controller| bits(&group(results, controller, "generated-shoves"));
+    assert_ne!(of("policy"), of("r1_best"));
+    Ok(())
 }
 
 /// The seeds are those of the ten scenes and 40 more.

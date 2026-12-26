@@ -169,10 +169,12 @@ fn check_stage(stage: &Stage, settings: &Settings, files: &Files) -> anyhow::Res
         bail!("the scene {name} has no clip to follow");
     };
     ensure!(
-        entry.file != settings.clip || clip.sha256 == settings.clip_sha256,
-        "the clip {} of the scene {name} has the hash {}, but the run has {}",
+        clip.sha256 == settings.clip_sha256,
+        "the clip {} of the scene {name} has the hash {}, but the run was trained on {} \
+         with {}",
         entry.file,
         clip.sha256,
+        settings.clip,
         settings.clip_sha256
     );
     check_strikers(&stage.body).with_context(|| format!("the scene {name} cannot be measured"))
