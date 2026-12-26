@@ -27,7 +27,7 @@ to the clip's targets: a correction of 0 is P08's doll, bit for bit.
 | Part | Job |
 |---|---|
 | `settings`, `levels`, `files` | the settings; the levels of the curriculum and their rules; the body and the clip, held to the hashes of the settings |
-| `episode`, `generated` | an episode from a seed and a level; the 40 fixed scenes of R3 |
+| `episode`, `generated` | an episode from a seed and a level; the 40 generated shove scenes of R3 |
 | `reference`, `layout`, `observe`, `correction` | the clip at a time; the layout `imitation`; what the policy sees; the corrected target |
 | `reward`, `lost` | the reward terms; when the doll is too far from the clip |
 

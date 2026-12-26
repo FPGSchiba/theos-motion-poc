@@ -102,9 +102,9 @@ pub struct State<'a> {
     pub now: &'a Step,
     /// The state of every part of the clip at the end of this step, in body order.
     pub clip: &'a [PartState],
-    /// The targets the policy gave in this step, in rad.
+    /// The corrections the policy gave in this step, before the delay, in rad.
     pub action: &'a [f32],
-    /// The targets it gave in the step before; 0 in the first step of an episode.
+    /// The corrections it gave in the step before; 0 in the first step of an episode.
     pub last_action: &'a [f32],
     /// Whether this step ends the episode inside the task.
     pub terminated: bool,
