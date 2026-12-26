@@ -29,8 +29,8 @@ def build_motion() -> Path:
     raise AssertionError("cargo reported no executable of the target `motion`")
 
 
+# AC: MP-09.3
 def test_train_then_eval_on_the_run_folder(task_repo: Path) -> None:
-    # AC: MP-09.3
     motion = build_motion()
     shutil.copyfile(Path(__file__).parent / "tiny.toml", task_repo / "tiny.toml")
     # `motion train` runs `uv run --locked motion-train` in the current folder; UV_PROJECT makes uv
