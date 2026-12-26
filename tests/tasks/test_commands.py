@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import shutil
@@ -21,8 +22,10 @@ def run_motion(
 ) -> subprocess.CompletedProcess[str]:
     """Run `motion`; on a timeout the whole process tree dies, not only `motion`.
 
-    On POSIX the command gets its own process group, so uv and Python die with it; on Windows the
-    job object of the test run kills the tree.
+    On POSIX `motion` gets its own session and `motion train` puts uv into a further process group,
+    so SIGINT goes to `motion` first: its ctrl-c handler kills the uv group and exits; SIGKILL of
+    the `motion` group is the fallback. On Windows killing `motion` closes its job object, whose
+    kill-on-close ends the tree.
     """
     posix = os.name == "posix"
     with subprocess.Popen(
@@ -32,11 +35,18 @@ def run_motion(
         try:
             stdout, stderr = process.communicate(timeout=timeout)
         except subprocess.TimeoutExpired:
-            if posix:
-                os.killpg(process.pid, signal.SIGKILL)
-            else:
+            if not posix:
                 process.kill()
-            process.communicate()
+                process.communicate()
+                raise
+            os.killpg(process.pid, signal.SIGINT)
+            try:
+                process.communicate(timeout=30)
+            except subprocess.TimeoutExpired:
+                os.killpg(process.pid, signal.SIGKILL)
+                # Orphans may keep the pipes open: then raise the first timeout without waiting.
+                with contextlib.suppress(subprocess.TimeoutExpired):
+                    process.communicate(timeout=30)
             raise
         return subprocess.CompletedProcess(args, process.returncode, stdout, stderr)
 

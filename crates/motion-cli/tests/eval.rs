@@ -117,14 +117,51 @@ fn writes_the_results_of_r2() -> TestResult {
     Ok(())
 }
 
+/// The scene seed, the steps and the end reason of one episode file.
+type Recorded = (u64, u32, EndReason);
+
+/// Per episode file of a folder, sorted by file name (the seed order): the scene seed of the header
+/// and the steps and reason of the end record.
+fn recorded(folder: &Path) -> Result<Vec<Recorded>, Box<dyn std::error::Error>> {
+    let mut paths: Vec<PathBuf> = fs::read_dir(folder)?
+        .map(|e| e.map(|e| e.path()))
+        .collect::<Result<_, _>>()?;
+    paths.sort();
+    let mut episodes = Vec::new();
+    for path in paths {
+        let mut reader = EpisodeReader::new(BufReader::new(fs::File::open(path)?))?;
+        let seed = reader.header().scene.seed;
+        reader.by_ref().collect::<Result<Vec<_>, _>>()?;
+        let end = reader.end().ok_or("no end record")?;
+        episodes.push((seed, end.steps, end.reason));
+    }
+    Ok(episodes)
+}
+
 // AC: MP-09.3
 #[test]
 fn the_values_do_not_depend_on_the_threads() -> TestResult {
     let (temp, run) = copy()?;
     let [one, four] = ["one.json", "four.json"].map(|name| temp.path().join(name));
-    succeeded(&eval(&run, &one, &["--threads", "1"])?);
-    succeeded(&eval(&run, &four, &["--threads", "4"])?);
+    let [rec_one, rec_four] = ["rec-one", "rec-four"].map(|name| temp.path().join(name));
+    let record = |folder: &Path| folder.to_string_lossy().into_owned();
+    succeeded(&eval(
+        &run,
+        &one,
+        &["--threads", "1", "--record", &record(&rec_one)],
+    )?);
+    succeeded(&eval(
+        &run,
+        &four,
+        &["--threads", "4", "--record", &record(&rec_four)],
+    )?);
+    // Every episode file, in seed order: the scene seed, the steps and the reason of its end.
+    let episodes = recorded(&rec_one)?;
+    assert_eq!(episodes.len(), 4);
+    assert_eq!(episodes, recorded(&rec_four)?);
     let (one, four) = (load(&one)?, load(&four)?);
+    let seeds: Vec<u64> = episodes.iter().map(|(seed, _, _)| *seed).collect();
+    assert_eq!(seeds, one.seeds);
     assert_eq!(one.seeds, four.seeds);
     assert_eq!(one.values.len(), four.values.len());
     let names = |r: &Results| r.values.iter().map(|m| m.name.clone()).collect::<Vec<_>>();
