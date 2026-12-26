@@ -15,7 +15,7 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
 | P06 | PPO trainer | 1 | done | #16 | #25 |
 | P07 | Metrics | 1 | done | #10 | #24 |
 | P08 | Driven doll | 2 | done | #36 | #38 |
-| P09 | Standing task | 2 | in-progress | #43 | |
+| P09 | Standing task | 2 | pr-open | #43 | #44 |
 | P10 | Imitation | 3 | todo | | |
 | P11 | Comparison and answer | 4 | todo | | |
 | P12 | Strike toward a target (optional) | 4 | todo | | |
@@ -103,3 +103,8 @@ pass  github
   P10's spec choose its start from the usable settings. The official R1 (`docs/results/r1.json`, 2 internal
   PGS iterations, Windows) picks the same setting with 32 usable: share 60.9 %, the feet slide 1.26 to
   1.48 m per footstep on the bumps and the helper pulls sideways with 43 % of the weight.
+- P09: `motion eval standing` reads the body file named in the run's settings from the working folder, as
+  spec §5.6 and §5.9 say. An edit of `bodies/human.body.ron` between Jann's full run and its evaluation changes
+  the evaluation without a warning unless the number of axes changes (the layout check catches that). To
+  decide: whether a later phase copies the body into the run folder. Recommendation: leave it for the full run
+  of R2 (nothing edits the body before then) and let P10's spec decide.

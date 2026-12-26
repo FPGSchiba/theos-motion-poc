@@ -583,5 +583,47 @@ Where the spec leaves something open. Each is a `Ruling:` in the ledger and in t
 
 Rulings, deferred and parked items of the build, in order. Every line goes into the PR.
 
-- Ruling: the build session took over the refinement session's "Active sessions" row — the spec PR #43 is
-  merged and the skill allows it — none.
+- Ruling: the build session took over the refinement session's "Active sessions" row — the spec PR #43 is merged and the skill allows it — none.
+- Ruling: `process-wrap` and `ctrlc` pins are added in Task 7, where they are used — no unused workspace pins — none.
+- Ruling: `motion-env`, `motion-metrics`, `tracing` declared in Task 1 before use — the gate has no unused-dependency check and Task 4 uses them — none.
+- Ruling: `Weights::named` repeats field names — a test covers every weight key — a new weight without a line skips its check.
+- Ruling: `shove_interval.low` > 0 is guaranteed by the AC limit [3, 8] checked in Task 1 — the schedule needs no own guard — none.
+- Ruling: `total_mass` test repeats the sum — kept as a smoke test; the shove-force test uses it — none.
+- Ruling: the joint-velocity test compares the backward difference with the mean of the velocities at n and n−1, gravity 0, small targets — Rapier integrates with sub-step means, contacts and limits break the plain central difference; the test still proves frame and sign — a frame error that only shows at large angles would pass.
+- Ruling: `BodyFrame` methods index slices of the layout's fixed sizes (a short slice panics) — the environment sizes every buffer from the layout once; clippy's `panic` lint is about the macro — a caller with a wrong buffer panics instead of getting an error.
+- Ruling: the non-finite path is proven by `judge` unit tests and the env-level Broken test goes through the 100 m rule — Rapier keeps huge pushes finite for many steps — an env-level NaN path that writes non-finite numbers would only be caught by conformance.
+- Ruling: the helper is `NO_HELPER` by construction in the one place controls are built; the test checks every step of a falling episode — the shoves' own physics test covers steps with pushes — a later change that adds a helper only during shoves would pass.
+- Ruling: an f32 overflow of a step's numbers with finite states ends `Broken` — the trait promises finite numbers in every step — an episode the fall rule would call standing ends early (has never happened in tests).
+- Ruling: `factory_at(config, root)` is public beside `factory` — tests find the body without changing the working folder — one more public item.
+- Ruling: the delay-leak test resets after 5 running steps, not after an ended episode — same reset path — none.
+- Ruling: P05's test `test_the_shipped_module_has_no_task_yet` became `…_has_only_its_own_tasks` — its premise ended when `standing` shipped; the new one still proves the stand-in is not shipped and the listing is exact — none.
+- Ruling: `task_repo` repeats the trainer's ~10-line git isolation — sibling test folders cannot share a fixture without moving P06's — a change of the trainer's isolation does not reach it.
+- Ruling: the "no tasks yet" branch of `tasks.rs::find` stays — P05 code the stand-in module shares — unreachable text in the shipped module.
+- Ruling: commit trailers name the model that wrote the commit (Sonnet or Opus 5.5) — honest attribution — none.
+- Ruling: the plan's passing unit case (slope 3 per line) cannot reach 50 across windows 12 apart; the test uses slope 5 — a plan arithmetic slip — none.
+- Ruling: the smoke verdict keeps lines where both mean_return and mean_length are non-null — the trainer computes both over the same ended episodes, so they are null together — a trainer change that logs one without the other would count fewer iterations.
+- Ruling: no pass-side boundary tests at exactly 20 lines / +50 / +30 — the `>=` is read in review — a change to `>` would go unnoticed by tests.
+- Ruling: `Command::run` returns `anyhow::Result<ExitCode>` — `clippy::exit` is denied and `motion train` must pass the child's code — every command's signature changed by one type.
+- Ruling: SIGHUP to the shell can leave a Unix trainer running (only SIGINT is handled) — outside Decision 7, Jann trains on Windows where the job object covers it — a closed Unix terminal can orphan a run.
+- Ruling: a failed kill or wait after Ctrl+C exits 1 with the cause named, not 130 — an error path — a script that tests for 130 sees 1 there.
+- Ruling: `eval_steps_per_second` counts recording I/O when `--record` is given — "over its wall time" (§5.9); R2's official run is without --record — a recorded run reads slower.
+- Ruling: a broken episode is recorded with end reason `Stopped` — the episode contract has only Finished/Fell/Stopped — a replay shows "stopped" for a broken simulation.
+- Ruling: the `run` condition is the `--run` text as typed — provenance as given — the same folder typed with backslashes gives another condition value.
+- Ruling: `copy_dir` helper exists in unit and integration tests — they cannot share code — none.
+- Ruling: the full run is 6000 iterations (147 M steps, ~2.8 h CPU) — standing is easier than the 50–200 M steps of locomotion in the sources, and Jann can resume with --iterations if the curve still rises — a too-short run gives a worse R2 than PPO could reach.
+- Ruling: a new reward term touches the function, TERMS, Weights and its arity — a map of weights keyed by TERMS would be one line; P10 adds its own task and terms and can make that change — a second task copies the pattern.
+- Ruling: the cold motion-cli build adds ~10 min to CI's python job (30-min limit) — the end-to-end test is what spec §7 asks for; the build shares no cache with the bridge's release build — a slower runner could hit the job timeout.
+- Ruling: `motion eval` is written for the one task it plays (concrete `Standing`, standing `Settings`) — one implementation is no basis for an abstraction; P10 generalises eval/{play,run_folder}.rs when it adds imitation — P10 touches more than one line there.
+- Ruling: crates/motion-tasks/README.md lists only Task 1's parts — documentation only, no behaviour — a reader of the README misses randomise/shoves/delay/observe/standing until P10 updates it.
+- Ruling: the recording's `controller` reads `policy <run>/<checkpoint number>` — cosmetic — it looks like a path but is not one.
+- Ruling: the smoke run goes from 400 to 600 iterations — seed 7 cleared the return limit by 1.3 and §5.8 asks for margin; iterations are the build's choice, the limits are not touched — about 1.5 more minutes of CI per code PR.
+
+Measurements and notes:
+
+- Probe CI seeds 1-4 (400 it): return rise 87.4/60.6/75.8/76.8, length rise 89.3/58.9/74.4/78.7, 166-170 s each. Local seed 0: +57.9/+51.9, 153 s.
+- Local full config timing (Windows, 1024 envs, 4 torch threads): ~1.65 s/iteration (collect 0.33, learn 1.3), ~15k env steps/s.
+- Probe CI seeds 0,5: return rise 77.7/87.1, length 77.0/88.2, 134-136 s.
+- Note for Jann (PR): `motion eval` reads the body file from the working folder as spec §5.6/§5.9 say; an edit of bodies/human.body.ron after training changes the evaluation silently unless the axis count changes.
+- Probe CI seeds 6,7 (400 it): return rise 66.9/51.3, length 69.9/48.6, 202-207 s.
+- 8-seed spread at 400 it (CI): return rise 51.3–87.4 (seeds 0..7: 77.7, 87.4, 60.6, 75.8, 76.8, 87.1, 66.9, 51.3); length rise 48.6–89.3; 134–207 s. Local Windows seed 0: +57.9.
+- Probe CI seed 7 at 600 it: return rise 139.1, length rise 147.6, 254 s; committed smoke (seed 0, 600 it) passed in the same run.
