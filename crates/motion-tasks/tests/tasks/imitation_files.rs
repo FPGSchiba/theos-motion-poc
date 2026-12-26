@@ -73,10 +73,8 @@ fn an_edited_body_is_refused_with_both_hashes() {
     let message = error.to_string();
     assert!(matches!(error, TaskError::BodyChanged { .. }), "{message}");
     assert!(message.contains(&setup.settings.body_sha256), "{message}");
-    assert!(
-        message.contains(&sha256_hex(edited.as_bytes())),
-        "{message}"
-    );
+    let lf = edited.replace("\r\n", "\n");
+    assert!(message.contains(&sha256_hex(lf.as_bytes())), "{message}");
 }
 
 // AC: MP-10.1
