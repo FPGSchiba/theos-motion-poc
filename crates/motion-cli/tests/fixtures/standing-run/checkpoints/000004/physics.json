@@ -1,0 +1,1 @@
+{"rapier_version":"0.36.1","features":["dim3","f32","std"],"steps_per_second":60,"gravity":[0.0,-9.81,0.0],"joints":"Impulse","solver_iterations":8,"internal_pgs_iterations":2,"stabilization_iterations":1,"warmstart_joints":false,"max_ccd_substeps":1}

@@ -1,0 +1,21 @@
+{
+  "name": "standing",
+  "seed": 0,
+  "device": "cpu",
+  "starts": [
+    {
+      "time": "2026-12-26T12:42:09+00:00",
+      "first_iteration": 0,
+      "iterations": 4,
+      "command": "motion-train standing.toml",
+      "commit": "4e17a5dec6fc3d335ab9c4a8c0cc2852b7b0aa43",
+      "dirty": false,
+      "versions": {
+        "python": "3.14.7",
+        "torch": "2.16.0+cpu",
+        "rsl_rl": "6.1.0",
+        "gymnasium": "1.4.0"
+      }
+    }
+  ]
+}
