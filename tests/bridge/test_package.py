@@ -56,6 +56,7 @@ def test_every_rust_input_is_in_the_cache_keys(crate: str) -> None:
 # What a crate's build reads, relative to the folder of the crate (the Rust sources of a neighbour
 # are deep and flat on purpose).
 INPUTS = [
+    "pyproject.toml",
     "src/own.rs",
     "build.rs",
     "Cargo.toml",
@@ -72,7 +73,13 @@ INPUTS = [
 
 def _uv_sync(project: Path, *args: str) -> str:
     """Run `uv sync` in a project of its own, away from the environment of this test run."""
-    env = {name: value for name, value in os.environ.items() if name != "VIRTUAL_ENV"}
+    # No inherited UV_* setting (UV_PROJECT_ENVIRONMENT could point into the repository), except
+    # the cache folder, so that the cases do not download the build backend again and again.
+    env = {
+        name: value
+        for name, value in os.environ.items()
+        if name != "VIRTUAL_ENV" and (not name.startswith("UV_") or name == "UV_CACHE_DIR")
+    }
     done = subprocess.run(
         ["uv", "sync", *args], cwd=project, env=env, check=True, capture_output=True, text=True
     )
@@ -111,6 +118,16 @@ def throwaway(tmp_path: Path, request: pytest.FixtureRequest) -> Path:
 def test_uv_leaves_an_unchanged_package_alone(throwaway: Path) -> None:
     """Asked by uv itself: with no change there is nothing to do."""
     assert "Would make no changes" in _uv_sync(throwaway, "--dry-run")
+
+
+@pytest.mark.parametrize("throwaway", ["motion-bridge", "motion-bridge-standin"], indirect=True)
+def test_every_cache_key_has_an_input_here(throwaway: Path) -> None:
+    """A new key in a crate's list needs an input in `INPUTS`, or its test would never run."""
+    keys = tomllib.loads((throwaway / "pyproject.toml").read_text("utf-8"))["tool"]["uv"][
+        "cache-keys"
+    ]
+    for key in keys:
+        assert _resolve(throwaway, key["file"]), f"no input of INPUTS is watched by {key['file']}"
 
 
 @pytest.mark.parametrize("input_file", INPUTS)
