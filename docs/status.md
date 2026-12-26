@@ -24,7 +24,7 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
 
 | Phase | Worktree | Branch | Owns | Uses |
 |---|---|---|---|---|
-| P10 (build) | `.claude/worktrees/P10-imitation` | `phase/P10-imitation` | `crates/motion-tasks`, `crates/motion-cli/src/commands/eval*`, `python/motion_trainer`, `configs/imitation.toml`, `layouts/imitation.v1.json`, `tests/tasks`; small additions to `crates/motion-metrics`, `crates/motion-drive`, `crates/motion-bridge` | all contracts, `scenes/`, `bodies/`, `docs/results/r1.json` |
+| P10 (build) | `.claude/worktrees/P10-imitation` | `phase/P10-imitation-walk` | `crates/motion-tasks`, `crates/motion-cli/src/commands/eval*`, `python/motion_trainer`, `configs/imitation.toml`, `layouts/imitation.v1.json`, `tests/tasks`; small additions to `crates/motion-metrics`, `crates/motion-drive`, `crates/motion-bridge` | all contracts, `scenes/`, `bodies/`, `docs/results/r1.json` |
 
 ## Result questions
 
