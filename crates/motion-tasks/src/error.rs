@@ -14,6 +14,14 @@ fn settings_text(key: &str, message: &str) -> String {
     }
 }
 
+fn observe_text(part: &str, message: &str) -> String {
+    if part.is_empty() {
+        format!("body: {message}")
+    } else {
+        format!("body part `{part}`: {message}")
+    }
+}
+
 /// Why a task refused something. A text names the key, file or part.
 #[derive(Debug, thiserror::Error)]
 pub enum TaskError {
@@ -32,6 +40,14 @@ pub enum TaskError {
         path: PathBuf,
         /// The broken rules.
         source: FormatError,
+    },
+    /// The body cannot be observed: it has no pelvis, or a joint names a part it lacks.
+    #[error("{}", observe_text(part, message))]
+    Observe {
+        /// The part at fault; empty when the whole body is.
+        part: String,
+        /// What is wrong.
+        message: String,
     },
     /// The simulation refused something.
     #[error(transparent)]

@@ -5,6 +5,8 @@
 
 pub mod delay;
 mod error;
+pub mod observe;
+mod quat;
 pub mod randomise;
 pub mod ranges;
 pub mod shoves;
