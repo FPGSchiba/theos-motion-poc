@@ -29,7 +29,7 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
 
 | Question | Phase | State | Results file |
 |---|---|---|---|
-| R1 How far without learning? | P08 | open | |
+| R1 How far without learning? | P08 | open, runs after `standard()` uses 2 internal PGS iterations (decision 0014) | |
 | R2 Does PPO learn inside Rapier? | P09 | open | |
 | R3 Does learning beat no learning? | P10 | open | |
 | R4 Can a learned strike be timed? | P12 | open | |
@@ -61,12 +61,6 @@ pass  github
   saves the Windows and macOS caches; otherwise they wait for the weekly run.
 - P01: the gate has not run in full on a Windows machine; the `windows` job of `platforms` stands in.
   To run it on `main`: `cargo xtask gate`.
-- P02: motors are softer under load than the body file says, because Rapier's default is one internal
-  PGS iteration (`internal_pgs_iterations`, spec §6.1). The human's left elbow, arm free, 60 N·m: 0.81 rad
-  instead of 0.20; with 4 iterations 0.39, with 100 exactly 0.20. Plain Rapier without our code does the
-  same. Without load targets hold within 5e-6 rad. Kept as the spec says. Recommendation: P08 measures
-  tracking and step time with 1, 4 and 8 iterations before it tunes gains, and a decision settles it
-  before P09 trains, since the setting is part of every policy.
 - P06: a short run on CUDA (GeForce GTX 5080), which no session can test:
   `uv run --no-group cpu --group cuda pytest tests/trainer/test_gpu.py --needs cuda`. A plain
   `uv run` afterwards puts the CPU build back.
@@ -94,20 +88,6 @@ pass  github
 - P04: the gate and the viewer have not run on a Windows machine. To check both: `cargo xtask gate`,
   and `cargo run -p motion-cli -- replay docs/contracts/examples/fall.episode.msgpack`, which opens a
   window (it needs `uv`) and ends when the window is closed.
-- P08: `internal_pgs_iterations` has to be decided before P09 trains, since it is part of every policy
-  (phase spec §5.7). Measured on macOS (Apple silicon) with `scenes/pgs.sweep.ron` and `motion bench`,
-  nothing else running; the elbow is that of P02, whose body file asks for 0.20 rad:
-
-  | Iterations | Step, 1 doll | Joint error on bumps | Helper share | Peak fist speed over the clip's | Spread | Elbow under load |
-  |---|---|---|---|---|---|---|
-  | 1 (now) | 0.095 ms | 11.1 cm | 69.9 % | 125 % | 7.2 % | 0.81 rad |
-  | 2 | 0.118 ms | 11.0 cm | 70.6 % | 111 % | 3.7 % | not measured |
-  | 4 | 0.166 ms | 14.0 cm | 71.0 % | 103 % | 3.9 % | 0.39 rad |
-  | 8 | 0.265 ms | 14.9 cm | 71.1 % | 99 % | 3.8 % | not measured |
-
-  The spec expected 4 at a fifth more time. The numbers do not confirm that: 4 costs 75 % more and follows
-  the walk worse. Recommendation: 2, which takes most of the gain in the punch for 24 % more time and no
-  loss in the walk. R1 is run after this decision.
 - P08: the rule for the best setting of R1 (lowest helper share among those that stay up and keep pace,
   decision 0013) picks a doll that does not walk. In the first full sweep it is 0.90 m, 2000 N/m, 450 N
   up: the share is 61 %, "good" by R1, but the hips sink to about 0.70 m, the feet trail behind and slide
