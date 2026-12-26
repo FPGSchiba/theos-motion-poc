@@ -162,8 +162,10 @@ helper_factor = 0.0
 steps_per_env = 24
 # Four episodes of 1200 steps, as in P09.
 checkpoint_every = 200
-# 2400 is the least that can pass all 12 levels (a level needs a segment of 200 iterations).
-iterations = 2400
+# 19200 iterations of 1024 x 24 steps: about 472 million environment steps, about 10 hours on the CPU
+# of the build machine (1.88 s per iteration). 2400 is the least that can pass all 12 levels, since a
+# level needs a segment of 200 iterations.
+iterations = 19200
 reward_scale = 1.0
 
 [ppo]

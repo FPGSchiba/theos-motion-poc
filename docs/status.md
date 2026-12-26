@@ -43,6 +43,16 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
   to `main` in a small `docs/` PR that says which machine it was (P02 spec §6.7). No session could take
   it: other sessions kept the machine busy.
 
+- P10, the full run of R3 (about 10 hours on the CPU, 472 million steps; the run folder is `runs/imitation`),
+  from the root of a clean checkout of `main` with the clips fetched and nothing else running:
+  `cargo run --release --locked -p motion-cli -- train imitation`.
+  A stopped run goes on from its last checkpoint, and `--iterations <total>` trains longer (a multiple of 200):
+  `cargo run --release --locked -p motion-cli -- train imitation --resume runs/imitation`.
+  The log names the level and its success at every checkpoint. When it has ended, the numbers of R3, and the
+  recordings of the ten fixed scenes for P11:
+  `cargo run --release --locked -p motion-cli -- eval imitation --run runs/imitation --record runs/imitation-fixed-scenes --out docs/results/r3.json`.
+  The file goes to `main` in a small `docs/` PR.
+
 ## GitHub settings
 
 `cargo xtask github apply` was run by Jann on 2026-12-24, before #3 was merged. `cargo xtask github
@@ -83,5 +93,6 @@ pass  github
 - P04: the gate and the viewer have not run on a Windows machine. To check both: `cargo xtask gate`,
   and `cargo run -p motion-cli -- replay docs/contracts/examples/fall.episode.msgpack`, which opens a
   window (it needs `uv`) and ends when the window is closed.
-- P10: run R2 (above, "Runs for Jann") before the full run of P10. If the doll does not learn to stand,
-  the reason should be found before a night of imitation.
+- P10: R2 is answered with 69 of 100 survivals (limit 95). PPO learns in Rapier, so the full run of P10 can
+  start, but its last levels ask for the same without a helper: it may stop rising before level 12. The
+  result is then the last level that was passed, as the spec says.
