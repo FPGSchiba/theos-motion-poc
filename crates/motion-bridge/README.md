@@ -7,8 +7,8 @@ private. Python: `gymnasium`, `numpy`.
 
 A new task is one line in `TASKS` of `src/tasks.rs`: a name and a factory; the crate of the task
 becomes a dependency of this crate. The `cache-keys` of both extensions watch every `.rs` file below
-`crates/` (`../**/*.rs`, which covers build scripts too; the pattern `../*/src/**/*.rs` matches
-nothing in uv), so uv builds again after a change; `tests/bridge/test_package.py` asks uv itself.
+`crates/` (`../**/*.rs`, which covers build scripts too; the older pattern `../*/src/**/*.rs` was
+seen to match nothing with uv 0.13.10 on Windows), so uv builds again after a change; `tests/bridge/test_package.py` asks uv itself.
 (`motion-bridge-standin` has its own test-only list.) `src/errors.rs` is the one place that maps
 errors to Python exceptions. The bench of the bridge is `tests/bridge/bench.py`; see
 `motion-bridge-standin`.
