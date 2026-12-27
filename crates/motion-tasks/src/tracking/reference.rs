@@ -42,8 +42,7 @@ pub fn targets(driver: &Driver, body: &Body, step: u32) -> Vec<Target> {
 
 /// Where the pelvis starts, so that the middle between the start and the end of the path walked in
 /// `seconds` from the clip's time `from` is above the origin.
-#[must_use]
-pub fn centred(sampler: &ClipSampler, from: f64, seconds: f64) -> [f32; 2] {
+pub(crate) fn centred(sampler: &ClipSampler, from: f64, seconds: f64) -> [f32; 2] {
     let at = |time: f64| sampler.sample_held_exact(time).root.position;
     let [x, _, z] = array3((at(from) - at(from + seconds)) / 2.0);
     [x, z]

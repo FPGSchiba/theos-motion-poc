@@ -7,7 +7,6 @@ use motion_formats::body::Body;
 
 use super::settings::Settings;
 use crate::TaskError;
-use crate::config::refuse;
 use crate::tracking::files::load;
 
 /// The body and the clip of a run, read once and checked against their hashes.
@@ -26,16 +25,12 @@ impl Files {
     /// # Errors
     /// Those of [`load`].
     pub fn load(settings: &Settings, root: &Path) -> Result<Self, TaskError> {
-        let (body, clips) = load(
+        let (body, [clip]) = load(
             (&settings.body, &settings.body_sha256),
             &settings.data,
             &[("clip_sha256", &settings.clip, &settings.clip_sha256)],
             root,
         )?;
-        let clip = clips
-            .into_iter()
-            .next()
-            .ok_or_else(|| refuse("clip", "the scene has no clip".to_owned()))?;
         Ok(Self { body, clip })
     }
 }

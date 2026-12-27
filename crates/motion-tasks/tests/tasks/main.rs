@@ -8,6 +8,7 @@
 //! and `imitation_observe`, the reward and the lost rule in `imitation_reward` and `imitation_lost`.
 //! The imitation environment is tested in `imitation` (its helpers, the conformance check and P08's
 //! doll), `imitation_episode`, `imitation_stage` and `imitation_generated`.
+//! What the environment asks of every task that follows clips is tested in `tracker`.
 //! They need no motion data, but for `imitation_real`, whose tests are ignored by default.
 
 #![cfg(test)]
@@ -41,3 +42,4 @@ mod standing_physics;
     reason = "the tests of the files use a part of the synthetic stand-ins"
 )]
 mod synthetic;
+mod tracker;

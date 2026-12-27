@@ -10,6 +10,7 @@ use motion_formats::episode::ClipHash;
 use motion_formats::scene::{Ground, Pose, Scene, SceneClip, Start};
 
 use crate::TaskError;
+use crate::config::refuse;
 use crate::parts::read_body;
 
 /// The one-clip scene that `load_same` needs to find `file`; nothing else of it is used.
@@ -47,12 +48,12 @@ fn scene_of(body: &str, file: &str) -> Scene {
 /// [`TaskError::Read`] or [`TaskError::Body`] for the body file, [`TaskError::BodyChanged`] for
 /// another hash of it, [`TaskError::ClipChanged`] with the key for another hash of a clip, and
 /// [`TaskError::Drive`] for a clip that is missing or not valid.
-pub fn load(
+pub fn load<const N: usize>(
     body: (&str, &str),
     data: &str,
-    clips: &[(&str, &str, &str)],
+    clips: &[(&str, &str, &str); N],
     root: &Path,
-) -> Result<(Body, Vec<LoadedClip>), TaskError> {
+) -> Result<(Body, [LoadedClip; N]), TaskError> {
     let (body_file, body_sha256) = body;
     let path = root.join(body_file);
     let (text, body) = read_body(&path)?;
@@ -65,7 +66,7 @@ pub fn load(
         });
     }
     let data = root.join(data);
-    let mut loaded = Vec::with_capacity(clips.len());
+    let mut loaded = Vec::with_capacity(N);
     // One at a time, so that the error can name the key of the clip that was changed.
     for &(key, file, sha256) in clips {
         let hashes = [ClipHash {
@@ -74,7 +75,11 @@ pub fn load(
         let clip = load_same(&scene_of(body_file, file), &body, &data, &hashes);
         loaded.extend(clip.map_err(|error| refusal(key, error))?);
     }
-    Ok((body, loaded))
+    // `load_same` gives one clip for each scene of one clip, so there are N.
+    let clips = loaded
+        .try_into()
+        .map_err(|_| refuse("data", format!("does not give {N} clips")))?;
+    Ok((body, clips))
 }
 
 /// `error` as the task gives it; a changed clip names the `key` of its hash.

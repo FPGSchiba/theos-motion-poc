@@ -60,13 +60,15 @@ impl<R: Rules> Tracker<R> {
     ///
     /// # Errors
     /// [`TaskError::Observe`] for a body the observation or the reward cannot be made from: it
-    /// needs a pelvis, a hand and two feet.
+    /// needs a pelvis, a hand and two feet. [`TaskError::Rules`] for a task whose layout or reward
+    /// terms do not begin with the shared ones, or whose action is not the shared one.
     pub fn new(task: Arc<R>) -> Result<Self, TaskError> {
         // The episodes build these again for their own bodies; here they only refuse.
         let shared = task.shared();
         let body = &shared.body;
         Fixed::new(body, &shared.helper, &shared.physics)?;
         Observer::new(body)?;
+        shared.check()?;
         let axes = body.axis_count();
         Ok(Self {
             observation_size: shared.layout.observation_size(),

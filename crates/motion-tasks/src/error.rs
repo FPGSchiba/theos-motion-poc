@@ -65,6 +65,14 @@ pub enum TaskError {
         /// What is wrong with it, such as "has no clip to follow".
         problem: String,
     },
+    /// A task does not begin with what every task that follows clips shares.
+    #[error("the {task} task {problem}")]
+    Rules {
+        /// The task's name.
+        task: &'static str,
+        /// What is wrong with it.
+        problem: &'static str,
+    },
     /// The simulation refused something.
     #[error(transparent)]
     Sim(#[from] SimError),

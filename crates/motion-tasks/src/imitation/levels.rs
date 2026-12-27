@@ -8,7 +8,7 @@ use crate::TaskError;
 use crate::config::refuse;
 use crate::limits::LIMITS;
 use crate::ranges::Range;
-use crate::tracking::settings::scaled;
+use crate::tracking::settings::{factors, scaled};
 
 /// What one level of the curriculum plays.
 #[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
@@ -41,9 +41,6 @@ impl Level {
 /// # Errors
 /// [`TaskError::Settings`] naming the first key that is wrong.
 pub fn check(levels: &[Level]) -> Result<(), TaskError> {
-    if levels.is_empty() {
-        return Err(refuse("levels", "the list has no level".to_owned()));
-    }
     let ground = Range::new(0.0, MAX_GROUND_HEIGHT);
     for (place, level) in levels.iter().enumerate() {
         let at = |key: &str| format!("levels[{place}].{key}");
@@ -51,29 +48,14 @@ pub fn check(levels: &[Level]) -> Result<(), TaskError> {
         if let Some(speed) = level.shove_speed {
             speed.check(&at("shove_speed"), LIMITS.shove_speed)?;
         }
-        let factor = level.helper_factor;
-        if !(factor.is_finite() && (0.0..=1.0).contains(&factor)) {
-            return Err(refuse(
-                &at("helper_factor"),
-                format!("{factor} is not a number from 0 to 1"),
-            ));
-        }
     }
-    check_order(levels)
+    check_order(levels)?;
+    let helper: Vec<f64> = levels.iter().map(|level| level.helper_factor).collect();
+    factors(&helper)
 }
 
-/// Along the list the highest ground and the fastest shove never fall and the factor never rises,
-/// starting at 1.
+/// Along the list the highest ground and the fastest shove never fall.
 fn check_order(levels: &[Level]) -> Result<(), TaskError> {
-    if (levels[0].helper_factor - 1.0).abs() > f64::EPSILON {
-        return Err(refuse(
-            "levels[0].helper_factor",
-            format!(
-                "the first level has factor {}, not 1",
-                levels[0].helper_factor
-            ),
-        ));
-    }
     for (place, pair) in levels.windows(2).enumerate() {
         let (before, now) = (&pair[0], &pair[1]);
         let at = |key: &str| format!("levels[{}].{key}", place + 1);
@@ -93,15 +75,6 @@ fn check_order(levels: &[Level]) -> Result<(), TaskError> {
                     "the fastest shove falls from {} to {} (a level without shoves counts as 0)",
                     before.fastest_shove(),
                     now.fastest_shove()
-                ),
-            ));
-        }
-        if now.helper_factor > before.helper_factor {
-            return Err(refuse(
-                &at("helper_factor"),
-                format!(
-                    "the factor rises from {} to {}",
-                    before.helper_factor, now.helper_factor
                 ),
             ));
         }

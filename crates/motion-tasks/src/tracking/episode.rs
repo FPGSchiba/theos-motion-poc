@@ -15,7 +15,7 @@ use super::layout::{corrections, observations};
 use super::lost::is_lost;
 use super::observe::Observer;
 use super::reference::{Moment, moment, targets};
-use super::reward::{Fixed, Weighted};
+use super::reward::{Fixed, TERMS, Weighted};
 use super::settings::LostLimits;
 use crate::TaskError;
 use crate::broken::is_out_of_bounds;
@@ -54,6 +54,33 @@ pub struct Shared {
     pub helper: HelperSettings,
     /// When an episode in training is lost.
     pub lost: LostLimits,
+}
+
+impl Shared {
+    /// The layout and the reward terms begin with the shared ones, which [`Tracker`](super::Tracker)
+    /// writes, and the action is the shared one.
+    ///
+    /// # Errors
+    /// [`TaskError::Rules`] naming the task.
+    pub(super) fn check(&self) -> Result<(), TaskError> {
+        let refuse = |problem| {
+            Err(TaskError::Rules {
+                task: self.name,
+                problem,
+            })
+        };
+        if !fits(&self.layout, &self.body) {
+            return refuse(
+                "has a layout that does not begin with the shared observations and end in the shared \
+                 action",
+            );
+        }
+        let names = self.terms.iter().take(TERMS.len());
+        if !names.eq(TERMS.iter().map(|term| term.name)) {
+            return refuse("has reward terms that do not begin with the shared ones");
+        }
+        Ok(())
+    }
 }
 
 /// One episode as a seed gives it.

@@ -1,6 +1,7 @@
 //! What the settings of every tracking task have in common: their types and their checks.
 
 use motion_clips::ClipSampler;
+use motion_formats::physics::PhysicsSettings;
 use motion_formats::scene::HelperSettings;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
@@ -42,7 +43,7 @@ pub struct TermSettings {
 ///
 /// # Errors
 /// [`TaskError::Settings`] naming `key`.
-pub fn number(key: &str, value: f64, above: bool) -> Result<(), TaskError> {
+pub(crate) fn number(key: &str, value: f64, above: bool) -> Result<(), TaskError> {
     let good = value.is_finite() && if above { value > 0.0 } else { value >= 0.0 };
     if good {
         return Ok(());
@@ -58,7 +59,7 @@ pub fn number(key: &str, value: f64, above: bool) -> Result<(), TaskError> {
 ///
 /// # Errors
 /// [`TaskError::Settings`] naming `key`.
-pub fn hash(key: &str, text: &str) -> Result<(), TaskError> {
+pub(crate) fn hash(key: &str, text: &str) -> Result<(), TaskError> {
     let digit = |b: u8| b.is_ascii_digit() || (b'a'..=b'f').contains(&b);
     if text.len() == 64 && text.bytes().all(digit) {
         return Ok(());
@@ -73,7 +74,7 @@ pub fn hash(key: &str, text: &str) -> Result<(), TaskError> {
 ///
 /// # Errors
 /// [`TaskError::Settings`] naming the first key that is wrong.
-pub fn lost(limits: &LostLimits) -> Result<(), TaskError> {
+pub(crate) fn lost(limits: &LostLimits) -> Result<(), TaskError> {
     number("lost.distance", limits.distance, true)?;
     number("lost.below", limits.below, true)?;
     number("lost.angle", limits.angle, true)
@@ -83,7 +84,7 @@ pub fn lost(limits: &LostLimits) -> Result<(), TaskError> {
 ///
 /// # Errors
 /// [`TaskError::Settings`] naming the first key that is wrong.
-pub fn helper(h: &HelperSettings) -> Result<(), TaskError> {
+pub(crate) fn helper(h: &HelperSettings) -> Result<(), TaskError> {
     let named = [
         ("hip_height", h.hip_height),
         ("stiffness", h.stiffness),
@@ -106,7 +107,7 @@ pub fn helper(h: &HelperSettings) -> Result<(), TaskError> {
 ///
 /// # Errors
 /// [`TaskError::Settings`] naming `ground_size`.
-pub fn ground(size: f64) -> Result<(), TaskError> {
+pub(crate) fn ground(size: f64) -> Result<(), TaskError> {
     number("ground_size", size, true)?;
     let cells = size / f64::from(CELL);
     if (cells - cells.round()).abs() > 1e-9 * cells.max(1.0) {
@@ -123,7 +124,7 @@ pub fn ground(size: f64) -> Result<(), TaskError> {
 ///
 /// # Errors
 /// [`TaskError::Settings`] naming `ground_size`.
-pub fn path(
+pub(crate) fn path(
     ground_size: f64,
     sampler: &ClipSampler,
     steps: u32,
@@ -154,10 +155,74 @@ pub fn path(
     ))
 }
 
+/// The length of a step of `physics`, in s.
+pub(crate) fn step_seconds(physics: &PhysicsSettings) -> f64 {
+    1.0 / f64::from(physics.steps_per_second)
+}
+
+/// The clip an episode begins with is cyclic.
+///
+/// # Errors
+/// [`TaskError::Settings`] naming `clip`.
+pub(crate) fn cyclic(sampler: &ClipSampler) -> Result<(), TaskError> {
+    if sampler.is_cyclic() {
+        return Ok(());
+    }
+    Err(refuse(
+        "clip",
+        "the clip is not cyclic; an episode begins anywhere in its cycle".to_owned(),
+    ))
+}
+
+/// The entry of `level`, from 1, in the list `levels`.
+///
+/// # Errors
+/// [`TaskError::Settings`] naming `curriculum.level` for a level that is not in the list.
+pub(crate) fn level_of<L: Copy>(levels: &[L], level: usize) -> Result<L, TaskError> {
+    let found = level.checked_sub(1).and_then(|at| levels.get(at));
+    found.copied().ok_or_else(|| {
+        let count = levels.len();
+        refuse(
+            "curriculum.level",
+            format!("{level} is not a level from 1 to {count}"),
+        )
+    })
+}
+
+/// The `helper_factor` of every level: from 0 to 1, starting at 1 and never rising.
+///
+/// # Errors
+/// [`TaskError::Settings`] naming `levels` for a list without a level, else the first
+/// `helper_factor` that is wrong.
+pub(crate) fn factors(levels: &[f64]) -> Result<(), TaskError> {
+    let wrong =
+        |place: usize, message| Err(refuse(&format!("levels[{place}].helper_factor"), message));
+    let Some(first) = levels.first() else {
+        return Err(refuse("levels", "the list has no level".to_owned()));
+    };
+    for (place, factor) in levels.iter().enumerate() {
+        if !(0.0..=1.0).contains(factor) {
+            return wrong(place, format!("{factor} is not a number from 0 to 1"));
+        }
+    }
+    if (first - 1.0).abs() > f64::EPSILON {
+        return wrong(0, format!("the first level has factor {first}, not 1"));
+    }
+    for (place, pair) in levels.windows(2).enumerate() {
+        let (before, now) = (pair[0], pair[1]);
+        if now > before {
+            return wrong(
+                place + 1,
+                format!("the factor rises from {before} to {now}"),
+            );
+        }
+    }
+    Ok(())
+}
+
 /// The helper of a level: `full` with its three limits times `factor`; `None` at factor 0. The
 /// springs stay as they are.
-#[must_use]
-pub fn scaled(full: &HelperSettings, factor: f64) -> Option<HelperSettings> {
+pub(crate) fn scaled(full: &HelperSettings, factor: f64) -> Option<HelperSettings> {
     if factor <= 0.0 {
         return None;
     }
@@ -196,7 +261,7 @@ fn under(prefix: &str, error: TaskError) -> TaskError {
 /// # Errors
 /// [`TaskError::Settings`] naming the key that is unknown, missing or malformed, a `level` that is 0
 /// or above `levels`, or a `levels` that is not the number of levels; and those of `levels`.
-pub fn read_request<S: DeserializeOwned>(
+pub(crate) fn read_request<S: DeserializeOwned>(
     text: &str,
     levels: impl Fn(&S) -> Result<usize, TaskError>,
 ) -> Result<(S, usize), TaskError> {
