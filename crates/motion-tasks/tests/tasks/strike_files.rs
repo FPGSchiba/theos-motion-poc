@@ -41,6 +41,15 @@ fn load(settings: &Settings) -> Result<Files, Box<TaskError>> {
     Files::load(settings, &root()).map_err(Box::new)
 }
 
+/// The files of the committed config, with the real clips, and its settings.
+pub(crate) fn real() -> (Files, Settings) {
+    let mut settings = committed();
+    if let Some(data) = std::env::var_os("MOTION_DATA") {
+        settings.data = data.to_string_lossy().into_owned();
+    }
+    (load(&settings).expect("the real files"), settings)
+}
+
 /// The key at fault with the synthetic walk and guard punch, after `edit`.
 fn refused(edit: impl FnOnce(&mut Settings)) -> String {
     let body = human();
@@ -145,7 +154,19 @@ fn peak(files: &Files, settings: &Settings, due: u32) -> u32 {
         body: files.body.clone(),
         clips: vec![files.walk.clone(), files.punch.clone()],
     };
-    let driver = Driver::new(&stage, &standard()).expect("a driver");
+    // As in the evaluation, with the longest notice.
+    let attempt = Attempt {
+        part: strike.part.clone(),
+        first_step: due + 1 - settings.strike.notice_steps.high,
+        last_step: due + 15,
+    };
+    peaks(&stage, &[attempt])[0]
+}
+
+/// The step of the peak that the detector finds in each of `attempts` when the reference of `stage` is
+/// played, not a doll.
+pub(crate) fn peaks(stage: &Stage, attempts: &[Attempt]) -> Vec<u32> {
+    let driver = Driver::new(stage, &standard()).expect("a driver");
     let step = |step| Step {
         step,
         parts: moment(&driver, &stage.body, driver.end_of(step))
@@ -162,18 +183,12 @@ fn peak(files: &Files, settings: &Settings, due: u32) -> u32 {
         conditions: None,
     };
     let start = driver.start().expect("a start").expect("a clip start");
-    let header = episode::header(&stage, &setup, &start);
+    let header = episode::header(stage, &setup, &start);
     let steps = (0..stage.scene.steps).map(step).collect();
     let played = Episode::new(header, steps, EndReason::Finished).expect("an episode");
-    // As in the evaluation, with the longest notice.
-    let attempt = Attempt {
-        part: strike.part.clone(),
-        first_step: due + 1 - settings.strike.notice_steps.high,
-        last_step: due + 15,
-    };
-    let found = report(&played, "reference", &DETECTION, Some(&[attempt])).expect("a report");
-    assert_eq!(found.strikes.len(), 1, "{found:?}");
-    found.strikes[0].step
+    let found = report(&played, "reference", &DETECTION, Some(attempts)).expect("a report");
+    assert_eq!(found.strikes.len(), attempts.len(), "{found:?}");
+    found.strikes.iter().map(|strike| strike.step).collect()
 }
 
 // AC: MP-12.1
@@ -191,11 +206,7 @@ fn the_guard_punch_peaks_at_the_frame_of_the_settings() {
 #[test]
 #[ignore = "needs data"]
 fn the_real_punch_peaks_at_the_frame_of_the_settings() {
-    let mut settings = committed();
-    if let Some(data) = std::env::var_os("MOTION_DATA") {
-        settings.data = data.to_string_lossy().into_owned();
-    }
-    let files = load(&settings).expect("the real files");
+    let (files, settings) = real();
     for due in [81, 100, 133] {
         assert_eq!(peak(&files, &settings, due), due);
     }
