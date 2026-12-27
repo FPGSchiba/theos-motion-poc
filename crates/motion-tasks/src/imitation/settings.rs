@@ -8,19 +8,16 @@ use serde::Deserialize;
 
 use super::levels::{self, Level};
 use crate::TaskError;
-use crate::config::{self, refuse};
+use crate::config;
 use crate::limits::LIMITS;
 use crate::ranges::{Range, StepRange};
 use crate::tracking::reward::Weighted;
-use crate::tracking::settings::number;
+use crate::tracking::settings::{ground, hash, helper, lost, number, read_request};
 
-pub use crate::tracking::settings::{LostLimits, TermSettings};
+pub use crate::tracking::settings::{CELL, LostLimits, TermSettings};
 
 /// The highest bump of the ground that any level may have, in m.
 pub const MAX_GROUND_HEIGHT: f64 = 0.05;
-
-/// The size of a cell of the bumpy ground, in m; the ground is a whole number of cells wide.
-pub const CELL: f32 = 0.25;
 
 /// The settings of the imitation task; every key is required and an unknown key is an error.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
@@ -60,14 +57,6 @@ pub struct Settings {
     pub levels: Vec<Level>,
 }
 
-/// The curriculum a factory adds to the settings (plan decision 1).
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Curriculum {
-    level: usize,
-    levels: usize,
-}
-
 /// What the bridge gives: the settings and the level to play, from 1.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Request {
@@ -77,69 +66,19 @@ pub struct Request {
     pub level: usize,
 }
 
-/// `error` with `prefix` before the key it names.
-fn under(prefix: &str, error: TaskError) -> TaskError {
-    match error {
-        TaskError::Settings { key, message } => TaskError::Settings {
-            key: format!("{prefix}.{key}"),
-            message,
-        },
-        other => other,
-    }
-}
-
 impl Request {
-    /// Reads the JSON text of the factory: the settings and the key `curriculum`. The key is taken
-    /// out before the settings are read, so an unknown key of the settings is still named.
+    /// Reads the JSON text of the factory: the settings and the key `curriculum`.
     ///
     /// # Errors
     /// [`TaskError::Settings`] naming the key that is unknown, missing, malformed or out of range,
     /// a `level` that is 0 or above `levels`, or a `levels` that is not the length of the list.
     pub fn from_json(text: &str) -> Result<Self, TaskError> {
-        let value: serde_json::Value =
-            serde_json::from_str(text).map_err(|e| refuse("", e.to_string()))?;
-        let serde_json::Value::Object(mut object) = value else {
-            return Err(refuse("", "the settings are not an object".to_owned()));
-        };
-        let curriculum = object.remove("curriculum").ok_or_else(|| {
-            refuse(
-                "curriculum",
-                "missing; the level to play is needed".to_owned(),
-            )
+        let (settings, level) = read_request(text, |settings: &Settings| {
+            settings.check()?;
+            Ok(settings.levels.len())
         })?;
-        let curriculum: Curriculum =
-            config::from_value(curriculum).map_err(|e| under("curriculum", e))?;
-        let settings: Settings = config::from_value(serde_json::Value::Object(object))?;
-        settings.check()?;
-        let count = settings.levels.len();
-        if curriculum.levels != count {
-            return Err(refuse(
-                "curriculum.levels",
-                format!(
-                    "{} levels asked for, the list has {count}",
-                    curriculum.levels
-                ),
-            ));
-        }
-        if !(1..=count).contains(&curriculum.level) {
-            return Err(refuse(
-                "curriculum.level",
-                format!("{} is not a level from 1 to {count}", curriculum.level),
-            ));
-        }
-        Ok(Self {
-            settings,
-            level: curriculum.level,
-        })
+        Ok(Self { settings, level })
     }
-}
-
-/// 64 lower-case hex digits.
-fn is_hash(text: &str) -> bool {
-    text.len() == 64
-        && text
-            .bytes()
-            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
 }
 
 impl Settings {
@@ -168,17 +107,8 @@ impl Settings {
     /// # Errors
     /// [`TaskError::Settings`] naming the first key that is wrong.
     pub fn check(&self) -> Result<(), TaskError> {
-        for (key, hash) in [
-            ("body_sha256", &self.body_sha256),
-            ("clip_sha256", &self.clip_sha256),
-        ] {
-            if !is_hash(hash) {
-                return Err(refuse(
-                    key,
-                    format!("`{hash}` is not 64 lower-case hex digits"),
-                ));
-            }
-        }
+        hash("body_sha256", &self.body_sha256)?;
+        hash("clip_sha256", &self.clip_sha256)?;
         self.friction.check("friction", LIMITS.friction)?;
         self.mass_scale.check("mass_scale", LIMITS.mass_scale)?;
         self.motor_scale.check("motor_scale", LIMITS.motor_scale)?;
@@ -186,50 +116,11 @@ impl Settings {
         self.shove_interval
             .check("shove_interval", LIMITS.shove_interval)?;
         number("episode_seconds", self.episode_seconds, true)?;
-        self.check_ground()?;
-        number("lost.distance", self.lost.distance, true)?;
-        number("lost.below", self.lost.below, true)?;
-        number("lost.angle", self.lost.angle, true)?;
-        self.check_helper()?;
+        ground(self.ground_size)?;
+        lost(&self.lost)?;
+        helper(&self.helper)?;
         self.check_reward()?;
         levels::check(&self.levels)
-    }
-
-    /// The ground is a whole number of cells wide.
-    fn check_ground(&self) -> Result<(), TaskError> {
-        number("ground_size", self.ground_size, true)?;
-        let cells = self.ground_size / f64::from(CELL);
-        if (cells - cells.round()).abs() > 1e-9 * cells.max(1.0) {
-            return Err(refuse(
-                "ground_size",
-                format!(
-                    "{} m is not a whole number of cells of {CELL} m",
-                    self.ground_size
-                ),
-            ));
-        }
-        Ok(())
-    }
-
-    /// Every number of the helper is finite and not negative.
-    fn check_helper(&self) -> Result<(), TaskError> {
-        let h = &self.helper;
-        let named = [
-            ("hip_height", h.hip_height),
-            ("stiffness", h.stiffness),
-            ("damping", h.damping),
-            ("side_stiffness", h.side_stiffness),
-            ("side_damping", h.side_damping),
-            ("upright_stiffness", h.upright_stiffness),
-            ("upright_damping", h.upright_damping),
-            ("max_up_force", h.max_up_force),
-            ("max_side_force", h.max_side_force),
-            ("max_upright_torque", h.max_upright_torque),
-        ];
-        for (name, value) in named {
-            number(&format!("helper.{name}"), f64::from(value), false)?;
-        }
-        Ok(())
     }
 
     /// `reward` names exactly the terms of the reward, with a `sigma` for the tracking ones.

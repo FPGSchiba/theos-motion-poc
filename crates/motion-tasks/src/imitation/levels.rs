@@ -8,6 +8,7 @@ use crate::TaskError;
 use crate::config::refuse;
 use crate::limits::LIMITS;
 use crate::ranges::Range;
+use crate::tracking::settings::scaled;
 
 /// What one level of the curriculum plays.
 #[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
@@ -21,30 +22,12 @@ pub struct Level {
     pub helper_factor: f64,
 }
 
-/// An `f64` factor as the `f32` of a scene file.
-#[expect(
-    clippy::cast_possible_truncation,
-    reason = "f32 is the precision of a scene file; the factor is between 0 and 1"
-)]
-fn narrow(x: f64) -> f32 {
-    x as f32
-}
-
 impl Level {
     /// The helper of this level: `full` with its three limits times the factor; `None` at factor 0.
     /// The springs stay as they are.
     #[must_use]
     pub fn helper(&self, full: &HelperSettings) -> Option<HelperSettings> {
-        if self.helper_factor <= 0.0 {
-            return None;
-        }
-        let factor = narrow(self.helper_factor);
-        Some(HelperSettings {
-            max_up_force: full.max_up_force * factor,
-            max_side_force: full.max_side_force * factor,
-            max_upright_torque: full.max_upright_torque * factor,
-            ..*full
-        })
+        scaled(full, self.helper_factor)
     }
 
     /// The fastest shove of the level; 0 for a level without shoves.

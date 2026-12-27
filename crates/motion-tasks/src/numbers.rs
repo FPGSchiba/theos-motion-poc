@@ -1,6 +1,15 @@
-//! Small checks on the number buffers of an environment.
+//! Small helpers for the numbers of a task, and checks on the buffers of an environment.
 
 use motion_env::EnvError;
+
+/// An `f64` as the `f32` of a scene file.
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "f32 is the precision of a scene file"
+)]
+pub(crate) fn narrow(x: f64) -> f32 {
+    x as f32
+}
 
 /// Checks that a buffer has the length a task needs.
 ///
