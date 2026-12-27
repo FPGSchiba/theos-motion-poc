@@ -1,0 +1,2209 @@
+{
+  "format": "results",
+  "version": 1,
+  "question": "R3",
+  "command": "motion eval imitation --run runs/imitation --record runs/imitation-fixed-scenes --out docs/results/r3.json",
+  "commit": "7b9092c9d4adbd8fb4c6d9fc6884518f6917066d",
+  "dirty": false,
+  "machine": {
+    "os": "windows",
+    "arch": "x86_64",
+    "cpu": "Intel(R) Core(TM) Ultra 7 270K Plus",
+    "cores": 24
+  },
+  "physics": {
+    "rapier": {
+      "rapier_version": "0.36.1",
+      "features": [
+        "dim3",
+        "f32",
+        "std"
+      ],
+      "steps_per_second": 60,
+      "gravity": [
+        0.0,
+        -9.81,
+        0.0
+      ],
+      "joints": "Impulse",
+      "solver_iterations": 8,
+      "internal_pgs_iterations": 2,
+      "stabilization_iterations": 1,
+      "warmstart_joints": false,
+      "max_ccd_substeps": 1
+    }
+  },
+  "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    451968967075207752,
+    1925388487277175764,
+    2003596753255050171,
+    2077653940735158924,
+    2632698568620763778,
+    3748696418885514898,
+    3863084872832574907,
+    5579492643763812802,
+    6047170774836574927,
+    6512173044443113986,
+    6682431210065647274,
+    6720257348604310168,
+    7311344539476802843,
+    7673182975393640365,
+    7804716815428264446,
+    7980644330382000087,
+    8519535118296012790,
+    8575461205123666440,
+    8578922323482061571,
+    9067834208778201275,
+    9482690621865318746,
+    10083862650431233536,
+    10222559526603250722,
+    10272750206405956221,
+    11302403177378897081,
+    11374455560359725507,
+    11671039815502642441,
+    11920743275804816276,
+    12190569673736799327,
+    12697296335545307663,
+    13076253515080166950,
+    13577570033475838919,
+    13811818440418851615,
+    13866501886287737810,
+    15370135382282864281,
+    16373955507277032654,
+    16955430712401951566,
+    17298828546675515177,
+    17348346349016546323,
+    17702878350154302290
+  ],
+  "values": [
+    {
+      "name": "episodes",
+      "value": 5.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "bumps"
+      }
+    },
+    {
+      "name": "broken_episodes",
+      "value": 0.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "bumps"
+      }
+    },
+    {
+      "name": "falls",
+      "value": 0.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "bumps"
+      }
+    },
+    {
+      "name": "measured_time",
+      "value": 150.0,
+      "unit": "s",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "bumps"
+      }
+    },
+    {
+      "name": "falls_per_minute",
+      "value": 0.0,
+      "unit": "1/min",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "bumps"
+      }
+    },
+    {
+      "name": "helper_share",
+      "value": 2.3041225447098745,
+      "unit": "%",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "bumps"
+      }
+    },
+    {
+      "name": "helper_side_share",
+      "value": 5.17159097919682,
+      "unit": "%",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "bumps"
+      }
+    },
+    {
+      "name": "footsteps",
+      "value": 307.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "bumps"
+      }
+    },
+    {
+      "name": "foot_sliding",
+      "value": 65.31860889894793,
+      "unit": "mm per footstep",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "bumps"
+      }
+    },
+    {
+      "name": "compared_time",
+      "value": 150.0,
+      "unit": "s",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "bumps"
+      }
+    },
+    {
+      "name": "joint_error",
+      "value": 1.7055432867087388,
+      "unit": "cm",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "bumps"
+      }
+    },
+    {
+      "name": "pelvis_drift",
+      "value": 1.3768592756577533,
+      "unit": "cm",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "bumps"
+      }
+    },
+    {
+      "name": "strikes",
+      "value": 0.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "part": "left_hand",
+        "scenes": "bumps"
+      }
+    },
+    {
+      "name": "strikes",
+      "value": 0.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "part": "right_hand",
+        "scenes": "bumps"
+      }
+    },
+    {
+      "name": "episodes",
+      "value": 9.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walks"
+      }
+    },
+    {
+      "name": "broken_episodes",
+      "value": 0.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walks"
+      }
+    },
+    {
+      "name": "falls",
+      "value": 0.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walks"
+      }
+    },
+    {
+      "name": "measured_time",
+      "value": 270.0,
+      "unit": "s",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walks"
+      }
+    },
+    {
+      "name": "falls_per_minute",
+      "value": 0.0,
+      "unit": "1/min",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walks"
+      }
+    },
+    {
+      "name": "helper_share",
+      "value": 2.4826099859096455,
+      "unit": "%",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walks"
+      }
+    },
+    {
+      "name": "helper_side_share",
+      "value": 5.69301694381129,
+      "unit": "%",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walks"
+      }
+    },
+    {
+      "name": "footsteps",
+      "value": 567.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walks"
+      }
+    },
+    {
+      "name": "foot_sliding",
+      "value": 67.83613741886863,
+      "unit": "mm per footstep",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walks"
+      }
+    },
+    {
+      "name": "compared_time",
+      "value": 270.0,
+      "unit": "s",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walks"
+      }
+    },
+    {
+      "name": "joint_error",
+      "value": 1.9299641147090842,
+      "unit": "cm",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walks"
+      }
+    },
+    {
+      "name": "pelvis_drift",
+      "value": 4.397272520346929,
+      "unit": "cm",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walks"
+      }
+    },
+    {
+      "name": "strikes",
+      "value": 1.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "part": "left_hand",
+        "scenes": "walks"
+      }
+    },
+    {
+      "name": "peak_limb_speed",
+      "value": 3.152155170044748,
+      "unit": "m/s",
+      "conditions": {
+        "controller": "policy",
+        "part": "left_hand",
+        "scenes": "walks"
+      }
+    },
+    {
+      "name": "strikes",
+      "value": 0.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "part": "right_hand",
+        "scenes": "walks"
+      }
+    },
+    {
+      "name": "episodes",
+      "value": 3.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "shoves"
+      }
+    },
+    {
+      "name": "broken_episodes",
+      "value": 0.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "shoves"
+      }
+    },
+    {
+      "name": "falls",
+      "value": 0.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "shoves"
+      }
+    },
+    {
+      "name": "measured_time",
+      "value": 90.0,
+      "unit": "s",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "shoves"
+      }
+    },
+    {
+      "name": "falls_per_minute",
+      "value": 0.0,
+      "unit": "1/min",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "shoves"
+      }
+    },
+    {
+      "name": "helper_share",
+      "value": 2.483892801568253,
+      "unit": "%",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "shoves"
+      }
+    },
+    {
+      "name": "helper_side_share",
+      "value": 7.1904884434552025,
+      "unit": "%",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "shoves"
+      }
+    },
+    {
+      "name": "footsteps",
+      "value": 200.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "shoves"
+      }
+    },
+    {
+      "name": "foot_sliding",
+      "value": 71.7096853062962,
+      "unit": "mm per footstep",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "shoves"
+      }
+    },
+    {
+      "name": "compared_time",
+      "value": 90.0,
+      "unit": "s",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "shoves"
+      }
+    },
+    {
+      "name": "joint_error",
+      "value": 2.3906424813934115,
+      "unit": "cm",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "shoves"
+      }
+    },
+    {
+      "name": "pelvis_drift",
+      "value": 10.579437114243998,
+      "unit": "cm",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "shoves"
+      }
+    },
+    {
+      "name": "strikes",
+      "value": 1.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "part": "left_hand",
+        "scenes": "shoves"
+      }
+    },
+    {
+      "name": "peak_limb_speed",
+      "value": 3.152155170044748,
+      "unit": "m/s",
+      "conditions": {
+        "controller": "policy",
+        "part": "left_hand",
+        "scenes": "shoves"
+      }
+    },
+    {
+      "name": "strikes",
+      "value": 0.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "part": "right_hand",
+        "scenes": "shoves"
+      }
+    },
+    {
+      "name": "episodes",
+      "value": 40.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "generated-shoves"
+      }
+    },
+    {
+      "name": "broken_episodes",
+      "value": 0.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "generated-shoves"
+      }
+    },
+    {
+      "name": "falls",
+      "value": 1.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "generated-shoves"
+      }
+    },
+    {
+      "name": "measured_time",
+      "value": 1188.7,
+      "unit": "s",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "generated-shoves"
+      }
+    },
+    {
+      "name": "falls_per_minute",
+      "value": 0.05047530916126861,
+      "unit": "1/min",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "generated-shoves"
+      }
+    },
+    {
+      "name": "helper_share",
+      "value": 2.4957276278453144,
+      "unit": "%",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "generated-shoves"
+      }
+    },
+    {
+      "name": "helper_side_share",
+      "value": 6.752085651864296,
+      "unit": "%",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "generated-shoves"
+      }
+    },
+    {
+      "name": "footsteps",
+      "value": 2530.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "generated-shoves"
+      }
+    },
+    {
+      "name": "foot_sliding",
+      "value": 72.20684724655783,
+      "unit": "mm per footstep",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "generated-shoves"
+      }
+    },
+    {
+      "name": "compared_time",
+      "value": 1188.7,
+      "unit": "s",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "generated-shoves"
+      }
+    },
+    {
+      "name": "joint_error",
+      "value": 2.1809200732902614,
+      "unit": "cm",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "generated-shoves"
+      }
+    },
+    {
+      "name": "pelvis_drift",
+      "value": 6.7435203011497595,
+      "unit": "cm",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "generated-shoves"
+      }
+    },
+    {
+      "name": "strikes",
+      "value": 1.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "part": "left_hand",
+        "scenes": "generated-shoves"
+      }
+    },
+    {
+      "name": "peak_limb_speed",
+      "value": 3.823204060810846,
+      "unit": "m/s",
+      "conditions": {
+        "controller": "policy",
+        "part": "left_hand",
+        "scenes": "generated-shoves"
+      }
+    },
+    {
+      "name": "strikes",
+      "value": 2.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "part": "right_hand",
+        "scenes": "generated-shoves"
+      }
+    },
+    {
+      "name": "peak_limb_speed",
+      "value": 3.09456976920372,
+      "unit": "m/s",
+      "conditions": {
+        "controller": "policy",
+        "part": "right_hand",
+        "scenes": "generated-shoves"
+      }
+    },
+    {
+      "name": "peak_limb_speed_spread",
+      "value": 3.74972943622648,
+      "unit": "%",
+      "conditions": {
+        "controller": "policy",
+        "part": "right_hand",
+        "scenes": "generated-shoves"
+      }
+    },
+    {
+      "name": "momentum_change_spread",
+      "value": 14.526855438058282,
+      "unit": "%",
+      "conditions": {
+        "controller": "policy",
+        "part": "right_hand",
+        "scenes": "generated-shoves"
+      }
+    },
+    {
+      "name": "episodes",
+      "value": 1.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-bumps-1"
+      }
+    },
+    {
+      "name": "broken_episodes",
+      "value": 0.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-bumps-1"
+      }
+    },
+    {
+      "name": "falls",
+      "value": 0.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-bumps-1"
+      }
+    },
+    {
+      "name": "measured_time",
+      "value": 30.0,
+      "unit": "s",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-bumps-1"
+      }
+    },
+    {
+      "name": "falls_per_minute",
+      "value": 0.0,
+      "unit": "1/min",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-bumps-1"
+      }
+    },
+    {
+      "name": "helper_share",
+      "value": 2.4440280441538476,
+      "unit": "%",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-bumps-1"
+      }
+    },
+    {
+      "name": "helper_side_share",
+      "value": 5.3809881074145265,
+      "unit": "%",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-bumps-1"
+      }
+    },
+    {
+      "name": "footsteps",
+      "value": 62.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-bumps-1"
+      }
+    },
+    {
+      "name": "foot_sliding",
+      "value": 65.20509298388315,
+      "unit": "mm per footstep",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-bumps-1"
+      }
+    },
+    {
+      "name": "compared_time",
+      "value": 30.0,
+      "unit": "s",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-bumps-1"
+      }
+    },
+    {
+      "name": "joint_error",
+      "value": 1.7362948867507662,
+      "unit": "cm",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-bumps-1"
+      }
+    },
+    {
+      "name": "pelvis_drift",
+      "value": 1.437264889039746,
+      "unit": "cm",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-bumps-1"
+      }
+    },
+    {
+      "name": "strikes",
+      "value": 0.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "part": "left_hand",
+        "scenes": "walk-bumps-1"
+      }
+    },
+    {
+      "name": "strikes",
+      "value": 0.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "part": "right_hand",
+        "scenes": "walk-bumps-1"
+      }
+    },
+    {
+      "name": "episodes",
+      "value": 1.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-bumps-2"
+      }
+    },
+    {
+      "name": "broken_episodes",
+      "value": 0.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-bumps-2"
+      }
+    },
+    {
+      "name": "falls",
+      "value": 0.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-bumps-2"
+      }
+    },
+    {
+      "name": "measured_time",
+      "value": 30.0,
+      "unit": "s",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-bumps-2"
+      }
+    },
+    {
+      "name": "falls_per_minute",
+      "value": 0.0,
+      "unit": "1/min",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-bumps-2"
+      }
+    },
+    {
+      "name": "helper_share",
+      "value": 2.3418957224806376,
+      "unit": "%",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-bumps-2"
+      }
+    },
+    {
+      "name": "helper_side_share",
+      "value": 5.127339808482844,
+      "unit": "%",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-bumps-2"
+      }
+    },
+    {
+      "name": "footsteps",
+      "value": 61.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-bumps-2"
+      }
+    },
+    {
+      "name": "foot_sliding",
+      "value": 66.93987516890688,
+      "unit": "mm per footstep",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-bumps-2"
+      }
+    },
+    {
+      "name": "compared_time",
+      "value": 30.0,
+      "unit": "s",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-bumps-2"
+      }
+    },
+    {
+      "name": "joint_error",
+      "value": 1.659486620594115,
+      "unit": "cm",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-bumps-2"
+      }
+    },
+    {
+      "name": "pelvis_drift",
+      "value": 1.3703926804423883,
+      "unit": "cm",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-bumps-2"
+      }
+    },
+    {
+      "name": "strikes",
+      "value": 0.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "part": "left_hand",
+        "scenes": "walk-bumps-2"
+      }
+    },
+    {
+      "name": "strikes",
+      "value": 0.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "part": "right_hand",
+        "scenes": "walk-bumps-2"
+      }
+    },
+    {
+      "name": "episodes",
+      "value": 1.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-bumps-3"
+      }
+    },
+    {
+      "name": "broken_episodes",
+      "value": 0.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-bumps-3"
+      }
+    },
+    {
+      "name": "falls",
+      "value": 0.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-bumps-3"
+      }
+    },
+    {
+      "name": "measured_time",
+      "value": 30.0,
+      "unit": "s",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-bumps-3"
+      }
+    },
+    {
+      "name": "falls_per_minute",
+      "value": 0.0,
+      "unit": "1/min",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-bumps-3"
+      }
+    },
+    {
+      "name": "helper_share",
+      "value": 2.1737161102642384,
+      "unit": "%",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-bumps-3"
+      }
+    },
+    {
+      "name": "helper_side_share",
+      "value": 5.252057872783266,
+      "unit": "%",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-bumps-3"
+      }
+    },
+    {
+      "name": "footsteps",
+      "value": 63.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-bumps-3"
+      }
+    },
+    {
+      "name": "foot_sliding",
+      "value": 63.50460116253371,
+      "unit": "mm per footstep",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-bumps-3"
+      }
+    },
+    {
+      "name": "compared_time",
+      "value": 30.0,
+      "unit": "s",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-bumps-3"
+      }
+    },
+    {
+      "name": "joint_error",
+      "value": 1.7402242479030063,
+      "unit": "cm",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-bumps-3"
+      }
+    },
+    {
+      "name": "pelvis_drift",
+      "value": 1.39900800549236,
+      "unit": "cm",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-bumps-3"
+      }
+    },
+    {
+      "name": "strikes",
+      "value": 0.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "part": "left_hand",
+        "scenes": "walk-bumps-3"
+      }
+    },
+    {
+      "name": "strikes",
+      "value": 0.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "part": "right_hand",
+        "scenes": "walk-bumps-3"
+      }
+    },
+    {
+      "name": "episodes",
+      "value": 1.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-bumps-4"
+      }
+    },
+    {
+      "name": "broken_episodes",
+      "value": 0.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-bumps-4"
+      }
+    },
+    {
+      "name": "falls",
+      "value": 0.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-bumps-4"
+      }
+    },
+    {
+      "name": "measured_time",
+      "value": 30.0,
+      "unit": "s",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-bumps-4"
+      }
+    },
+    {
+      "name": "falls_per_minute",
+      "value": 0.0,
+      "unit": "1/min",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-bumps-4"
+      }
+    },
+    {
+      "name": "helper_share",
+      "value": 2.377429604607342,
+      "unit": "%",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-bumps-4"
+      }
+    },
+    {
+      "name": "helper_side_share",
+      "value": 5.01093127413602,
+      "unit": "%",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-bumps-4"
+      }
+    },
+    {
+      "name": "footsteps",
+      "value": 61.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-bumps-4"
+      }
+    },
+    {
+      "name": "foot_sliding",
+      "value": 64.8982801747397,
+      "unit": "mm per footstep",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-bumps-4"
+      }
+    },
+    {
+      "name": "compared_time",
+      "value": 30.0,
+      "unit": "s",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-bumps-4"
+      }
+    },
+    {
+      "name": "joint_error",
+      "value": 1.7255698499088086,
+      "unit": "cm",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-bumps-4"
+      }
+    },
+    {
+      "name": "pelvis_drift",
+      "value": 1.3408061746790725,
+      "unit": "cm",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-bumps-4"
+      }
+    },
+    {
+      "name": "strikes",
+      "value": 0.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "part": "left_hand",
+        "scenes": "walk-bumps-4"
+      }
+    },
+    {
+      "name": "strikes",
+      "value": 0.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "part": "right_hand",
+        "scenes": "walk-bumps-4"
+      }
+    },
+    {
+      "name": "episodes",
+      "value": 1.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-bumps-5"
+      }
+    },
+    {
+      "name": "broken_episodes",
+      "value": 0.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-bumps-5"
+      }
+    },
+    {
+      "name": "falls",
+      "value": 0.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-bumps-5"
+      }
+    },
+    {
+      "name": "measured_time",
+      "value": 30.0,
+      "unit": "s",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-bumps-5"
+      }
+    },
+    {
+      "name": "falls_per_minute",
+      "value": 0.0,
+      "unit": "1/min",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-bumps-5"
+      }
+    },
+    {
+      "name": "helper_share",
+      "value": 2.1835432420433056,
+      "unit": "%",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-bumps-5"
+      }
+    },
+    {
+      "name": "helper_side_share",
+      "value": 5.086637833167441,
+      "unit": "%",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-bumps-5"
+      }
+    },
+    {
+      "name": "footsteps",
+      "value": 60.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-bumps-5"
+      }
+    },
+    {
+      "name": "foot_sliding",
+      "value": 66.11966362956984,
+      "unit": "mm per footstep",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-bumps-5"
+      }
+    },
+    {
+      "name": "compared_time",
+      "value": 30.0,
+      "unit": "s",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-bumps-5"
+      }
+    },
+    {
+      "name": "joint_error",
+      "value": 1.6661408283869967,
+      "unit": "cm",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-bumps-5"
+      }
+    },
+    {
+      "name": "pelvis_drift",
+      "value": 1.3368246286351997,
+      "unit": "cm",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-bumps-5"
+      }
+    },
+    {
+      "name": "strikes",
+      "value": 0.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "part": "left_hand",
+        "scenes": "walk-bumps-5"
+      }
+    },
+    {
+      "name": "strikes",
+      "value": 0.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "part": "right_hand",
+        "scenes": "walk-bumps-5"
+      }
+    },
+    {
+      "name": "episodes",
+      "value": 1.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-flat"
+      }
+    },
+    {
+      "name": "broken_episodes",
+      "value": 0.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-flat"
+      }
+    },
+    {
+      "name": "falls",
+      "value": 0.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-flat"
+      }
+    },
+    {
+      "name": "measured_time",
+      "value": 30.0,
+      "unit": "s",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-flat"
+      }
+    },
+    {
+      "name": "falls_per_minute",
+      "value": 0.0,
+      "unit": "1/min",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-flat"
+      }
+    },
+    {
+      "name": "helper_share",
+      "value": 3.371198744932677,
+      "unit": "%",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-flat"
+      }
+    },
+    {
+      "name": "helper_side_share",
+      "value": 3.8077322679518995,
+      "unit": "%",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-flat"
+      }
+    },
+    {
+      "name": "footsteps",
+      "value": 60.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-flat"
+      }
+    },
+    {
+      "name": "foot_sliding",
+      "value": 67.80566538770451,
+      "unit": "mm per footstep",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-flat"
+      }
+    },
+    {
+      "name": "compared_time",
+      "value": 30.0,
+      "unit": "s",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-flat"
+      }
+    },
+    {
+      "name": "joint_error",
+      "value": 1.6700331546578358,
+      "unit": "cm",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-flat"
+      }
+    },
+    {
+      "name": "pelvis_drift",
+      "value": 0.9528449621015886,
+      "unit": "cm",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-flat"
+      }
+    },
+    {
+      "name": "strikes",
+      "value": 0.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "part": "left_hand",
+        "scenes": "walk-flat"
+      }
+    },
+    {
+      "name": "strikes",
+      "value": 0.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "part": "right_hand",
+        "scenes": "walk-flat"
+      }
+    },
+    {
+      "name": "episodes",
+      "value": 1.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-shoves-1"
+      }
+    },
+    {
+      "name": "broken_episodes",
+      "value": 0.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-shoves-1"
+      }
+    },
+    {
+      "name": "falls",
+      "value": 0.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-shoves-1"
+      }
+    },
+    {
+      "name": "measured_time",
+      "value": 30.0,
+      "unit": "s",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-shoves-1"
+      }
+    },
+    {
+      "name": "falls_per_minute",
+      "value": 0.0,
+      "unit": "1/min",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-shoves-1"
+      }
+    },
+    {
+      "name": "helper_share",
+      "value": 2.4498226274340493,
+      "unit": "%",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-shoves-1"
+      }
+    },
+    {
+      "name": "helper_side_share",
+      "value": 7.388909261719077,
+      "unit": "%",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-shoves-1"
+      }
+    },
+    {
+      "name": "footsteps",
+      "value": 64.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-shoves-1"
+      }
+    },
+    {
+      "name": "foot_sliding",
+      "value": 77.01912000586813,
+      "unit": "mm per footstep",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-shoves-1"
+      }
+    },
+    {
+      "name": "compared_time",
+      "value": 30.0,
+      "unit": "s",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-shoves-1"
+      }
+    },
+    {
+      "name": "joint_error",
+      "value": 2.6573307802197337,
+      "unit": "cm",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-shoves-1"
+      }
+    },
+    {
+      "name": "pelvis_drift",
+      "value": 16.03358626133754,
+      "unit": "cm",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-shoves-1"
+      }
+    },
+    {
+      "name": "strikes",
+      "value": 0.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "part": "left_hand",
+        "scenes": "walk-shoves-1"
+      }
+    },
+    {
+      "name": "strikes",
+      "value": 0.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "part": "right_hand",
+        "scenes": "walk-shoves-1"
+      }
+    },
+    {
+      "name": "episodes",
+      "value": 1.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-shoves-2"
+      }
+    },
+    {
+      "name": "broken_episodes",
+      "value": 0.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-shoves-2"
+      }
+    },
+    {
+      "name": "falls",
+      "value": 0.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-shoves-2"
+      }
+    },
+    {
+      "name": "measured_time",
+      "value": 30.0,
+      "unit": "s",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-shoves-2"
+      }
+    },
+    {
+      "name": "falls_per_minute",
+      "value": 0.0,
+      "unit": "1/min",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-shoves-2"
+      }
+    },
+    {
+      "name": "helper_share",
+      "value": 2.52187867791217,
+      "unit": "%",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-shoves-2"
+      }
+    },
+    {
+      "name": "helper_side_share",
+      "value": 6.676770533996852,
+      "unit": "%",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-shoves-2"
+      }
+    },
+    {
+      "name": "footsteps",
+      "value": 70.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-shoves-2"
+      }
+    },
+    {
+      "name": "foot_sliding",
+      "value": 68.29298237081564,
+      "unit": "mm per footstep",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-shoves-2"
+      }
+    },
+    {
+      "name": "compared_time",
+      "value": 30.0,
+      "unit": "s",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-shoves-2"
+      }
+    },
+    {
+      "name": "joint_error",
+      "value": 2.43014309677599,
+      "unit": "cm",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-shoves-2"
+      }
+    },
+    {
+      "name": "pelvis_drift",
+      "value": 7.121354156826043,
+      "unit": "cm",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-shoves-2"
+      }
+    },
+    {
+      "name": "strikes",
+      "value": 1.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "part": "left_hand",
+        "scenes": "walk-shoves-2"
+      }
+    },
+    {
+      "name": "peak_limb_speed",
+      "value": 3.152155170044748,
+      "unit": "m/s",
+      "conditions": {
+        "controller": "policy",
+        "part": "left_hand",
+        "scenes": "walk-shoves-2"
+      }
+    },
+    {
+      "name": "strikes",
+      "value": 0.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "part": "right_hand",
+        "scenes": "walk-shoves-2"
+      }
+    },
+    {
+      "name": "episodes",
+      "value": 1.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-shoves-3"
+      }
+    },
+    {
+      "name": "broken_episodes",
+      "value": 0.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-shoves-3"
+      }
+    },
+    {
+      "name": "falls",
+      "value": 0.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-shoves-3"
+      }
+    },
+    {
+      "name": "measured_time",
+      "value": 30.0,
+      "unit": "s",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-shoves-3"
+      }
+    },
+    {
+      "name": "falls_per_minute",
+      "value": 0.0,
+      "unit": "1/min",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-shoves-3"
+      }
+    },
+    {
+      "name": "helper_share",
+      "value": 2.479977099358539,
+      "unit": "%",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-shoves-3"
+      }
+    },
+    {
+      "name": "helper_side_share",
+      "value": 7.505785534649676,
+      "unit": "%",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-shoves-3"
+      }
+    },
+    {
+      "name": "footsteps",
+      "value": 66.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-shoves-3"
+      }
+    },
+    {
+      "name": "foot_sliding",
+      "value": 70.18491840797851,
+      "unit": "mm per footstep",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-shoves-3"
+      }
+    },
+    {
+      "name": "compared_time",
+      "value": 30.0,
+      "unit": "s",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-shoves-3"
+      }
+    },
+    {
+      "name": "joint_error",
+      "value": 2.0844535671845095,
+      "unit": "cm",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-shoves-3"
+      }
+    },
+    {
+      "name": "pelvis_drift",
+      "value": 8.583370924568413,
+      "unit": "cm",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-shoves-3"
+      }
+    },
+    {
+      "name": "strikes",
+      "value": 0.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "part": "left_hand",
+        "scenes": "walk-shoves-3"
+      }
+    },
+    {
+      "name": "strikes",
+      "value": 0.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "part": "right_hand",
+        "scenes": "walk-shoves-3"
+      }
+    },
+    {
+      "name": "episodes",
+      "value": 1.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-punch"
+      }
+    },
+    {
+      "name": "broken_episodes",
+      "value": 0.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-punch"
+      }
+    },
+    {
+      "name": "falls",
+      "value": 1.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-punch"
+      }
+    },
+    {
+      "name": "measured_time",
+      "value": 3.033333333333333,
+      "unit": "s",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-punch"
+      }
+    },
+    {
+      "name": "falls_per_minute",
+      "value": 19.78021978021978,
+      "unit": "1/min",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-punch"
+      }
+    },
+    {
+      "name": "helper_share",
+      "value": 5.101939779886027,
+      "unit": "%",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-punch"
+      }
+    },
+    {
+      "name": "helper_side_share",
+      "value": 5.614082379833672,
+      "unit": "%",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-punch"
+      }
+    },
+    {
+      "name": "footsteps",
+      "value": 8.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-punch"
+      }
+    },
+    {
+      "name": "foot_sliding",
+      "value": 120.58663388301025,
+      "unit": "mm per footstep",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-punch"
+      }
+    },
+    {
+      "name": "compared_time",
+      "value": 3.033333333333333,
+      "unit": "s",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-punch"
+      }
+    },
+    {
+      "name": "joint_error",
+      "value": 7.205661193521033,
+      "unit": "cm",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-punch"
+      }
+    },
+    {
+      "name": "pelvis_drift",
+      "value": 4.965938645690978,
+      "unit": "cm",
+      "conditions": {
+        "controller": "policy",
+        "scenes": "walk-punch"
+      }
+    },
+    {
+      "name": "strikes",
+      "value": 1.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "part": "left_hand",
+        "scenes": "walk-punch"
+      }
+    },
+    {
+      "name": "peak_limb_speed",
+      "value": 4.04195689344967,
+      "unit": "m/s",
+      "conditions": {
+        "controller": "policy",
+        "part": "left_hand",
+        "scenes": "walk-punch"
+      }
+    },
+    {
+      "name": "strikes",
+      "value": 1.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "policy",
+        "part": "right_hand",
+        "scenes": "walk-punch"
+      }
+    },
+    {
+      "name": "peak_limb_speed",
+      "value": 7.4705029787201,
+      "unit": "m/s",
+      "conditions": {
+        "controller": "policy",
+        "part": "right_hand",
+        "scenes": "walk-punch"
+      }
+    },
+    {
+      "name": "episodes",
+      "value": 40.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "r1_best",
+        "scenes": "generated-shoves"
+      }
+    },
+    {
+      "name": "broken_episodes",
+      "value": 0.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "r1_best",
+        "scenes": "generated-shoves"
+      }
+    },
+    {
+      "name": "falls",
+      "value": 2.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "r1_best",
+        "scenes": "generated-shoves"
+      }
+    },
+    {
+      "name": "measured_time",
+      "value": 1179.2166666666667,
+      "unit": "s",
+      "conditions": {
+        "controller": "r1_best",
+        "scenes": "generated-shoves"
+      }
+    },
+    {
+      "name": "falls_per_minute",
+      "value": 0.10176246943592498,
+      "unit": "1/min",
+      "conditions": {
+        "controller": "r1_best",
+        "scenes": "generated-shoves"
+      }
+    },
+    {
+      "name": "helper_share",
+      "value": 61.041095010108805,
+      "unit": "%",
+      "conditions": {
+        "controller": "r1_best",
+        "scenes": "generated-shoves"
+      }
+    },
+    {
+      "name": "helper_side_share",
+      "value": 44.206870134961406,
+      "unit": "%",
+      "conditions": {
+        "controller": "r1_best",
+        "scenes": "generated-shoves"
+      }
+    },
+    {
+      "name": "footsteps",
+      "value": 2063.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "r1_best",
+        "scenes": "generated-shoves"
+      }
+    },
+    {
+      "name": "foot_sliding",
+      "value": 1406.6843531378115,
+      "unit": "mm per footstep",
+      "conditions": {
+        "controller": "r1_best",
+        "scenes": "generated-shoves"
+      }
+    },
+    {
+      "name": "compared_time",
+      "value": 1179.2166666666667,
+      "unit": "s",
+      "conditions": {
+        "controller": "r1_best",
+        "scenes": "generated-shoves"
+      }
+    },
+    {
+      "name": "joint_error",
+      "value": 17.55827088426395,
+      "unit": "cm",
+      "conditions": {
+        "controller": "r1_best",
+        "scenes": "generated-shoves"
+      }
+    },
+    {
+      "name": "pelvis_drift",
+      "value": 16.648431233596867,
+      "unit": "cm",
+      "conditions": {
+        "controller": "r1_best",
+        "scenes": "generated-shoves"
+      }
+    },
+    {
+      "name": "strikes",
+      "value": 0.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "r1_best",
+        "part": "left_hand",
+        "scenes": "generated-shoves"
+      }
+    },
+    {
+      "name": "strikes",
+      "value": 37.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "r1_best",
+        "part": "right_hand",
+        "scenes": "generated-shoves"
+      }
+    },
+    {
+      "name": "peak_limb_speed",
+      "value": 3.093618457220103,
+      "unit": "m/s",
+      "conditions": {
+        "controller": "r1_best",
+        "part": "right_hand",
+        "scenes": "generated-shoves"
+      }
+    },
+    {
+      "name": "peak_limb_speed_spread",
+      "value": 2.904518529843561,
+      "unit": "%",
+      "conditions": {
+        "controller": "r1_best",
+        "part": "right_hand",
+        "scenes": "generated-shoves"
+      }
+    },
+    {
+      "name": "momentum_change_spread",
+      "value": 17.034205823989605,
+      "unit": "%",
+      "conditions": {
+        "controller": "r1_best",
+        "part": "right_hand",
+        "scenes": "generated-shoves"
+      }
+    },
+    {
+      "name": "r1_best_helper_share",
+      "value": 60.895113619427185,
+      "unit": "%"
+    },
+    {
+      "name": "level",
+      "value": 10.0,
+      "unit": "1",
+      "conditions": {
+        "checkpoint": 7400.0,
+        "checkpoint_rule": "newest passed",
+        "run": "runs/imitation",
+        "task": "imitation"
+      }
+    },
+    {
+      "name": "helper_factor",
+      "value": 0.2,
+      "unit": "1",
+      "conditions": {
+        "checkpoint": 7400.0,
+        "checkpoint_rule": "newest passed",
+        "run": "runs/imitation",
+        "task": "imitation"
+      }
+    },
+    {
+      "name": "level_passed",
+      "value": 1.0,
+      "unit": "1",
+      "conditions": {
+        "checkpoint": 7400.0,
+        "checkpoint_rule": "newest passed",
+        "run": "runs/imitation",
+        "task": "imitation"
+      }
+    },
+    {
+      "name": "train_steps_per_second",
+      "value": 11595.236907547096,
+      "unit": "steps/s",
+      "conditions": {
+        "checkpoint": 7400.0,
+        "checkpoint_rule": "newest passed",
+        "device": "cpu",
+        "num_envs": 1024.0,
+        "run": "runs/imitation",
+        "task": "imitation",
+        "torch_threads": 4.0
+      }
+    },
+    {
+      "name": "train_collect_steps_per_second",
+      "value": 58432.298470799404,
+      "unit": "steps/s",
+      "conditions": {
+        "checkpoint": 7400.0,
+        "checkpoint_rule": "newest passed",
+        "device": "cpu",
+        "num_envs": 1024.0,
+        "run": "runs/imitation",
+        "task": "imitation",
+        "torch_threads": 4.0
+      }
+    },
+    {
+      "name": "train_env_steps",
+      "value": 181862400.0,
+      "unit": "count",
+      "conditions": {
+        "checkpoint": 7400.0,
+        "checkpoint_rule": "newest passed",
+        "device": "cpu",
+        "num_envs": 1024.0,
+        "run": "runs/imitation",
+        "task": "imitation",
+        "torch_threads": 4.0
+      }
+    }
+  ]
+}
