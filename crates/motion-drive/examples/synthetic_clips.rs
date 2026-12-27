@@ -6,8 +6,9 @@
 //!
 //! `<FOLDER>/clips/walk.clip.json` is the synthetic walk and `<FOLDER>/clips/cross_right.clip.json`
 //! the synthetic punch, the names that the scenes use; `<FOLDER>/clips/guard_punch.clip.json` is the
-//! synthetic punch from a guard. All are formulas, not motion data. The tests of Python and of the CLI read these files, because `sin` of the standard library may differ
-//! between systems and a run's config holds the hash of its clip.
+//! synthetic punch from a guard. All are formulas, not motion data. The tests of Python and of the CLI
+//! read these files, because `sin` of the standard library may differ between systems and a run's config
+//! holds the hash of its clip.
 
 use std::error::Error;
 use std::fs;
