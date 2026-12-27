@@ -12,7 +12,7 @@ use motion_formats::episode::{
     Contact, ContactOther, EndReason, EpisodeReader, Header, HelperWrench, PartState, Step,
 };
 use motion_formats::ground::Ground;
-use motion_formats::results::{Physics, Results};
+use motion_formats::results::{Measure, Physics, Results};
 use motion_metrics::{Episode, Input, StrikeMode, Totals};
 
 use super::results::{CHECKPOINT, Files, Given, RUN, best_setting, conditions_of, text};
@@ -32,19 +32,21 @@ impl Files {
     /// As [`Files::valid`], but the values of the fixed scenes are those of [`episode`].
     pub fn of_episodes() -> Self {
         let mut files = Self::valid();
-        for scene in FIXED_SCENES {
+        for (place, scene) in FIXED_SCENES.into_iter().enumerate() {
+            // The episodes have no clip to measure an error against, so each value is its own.
+            let error = 1.0 + f64::from(u16::try_from(place).unwrap());
             let mut p08 = best_setting();
             p08.push(("scene", text(scene)));
-            replace(&mut files.r1, &p08, &episode(scene, Side::P08));
+            replace(&mut files.r1, &p08, &episode(scene, Side::P08), error);
             let p10 = [("controller", text("policy")), ("scenes", text(scene))];
-            replace(&mut files.r3, &p10, &episode(scene, Side::P10));
+            replace(&mut files.r3, &p10, &episode(scene, Side::P10), error + 0.5);
         }
         files
     }
 }
 
 /// Puts what `episode` measures in the place of the values at `point`.
-fn replace(results: &mut Results, point: Given<'_>, episode: &Episode) {
+fn replace(results: &mut Results, point: Given<'_>, episode: &Episode, joint_error: f64) {
     let conditions = conditions_of(point);
     results
         .values
@@ -55,8 +57,14 @@ fn replace(results: &mut Results, point: Given<'_>, episode: &Episode) {
         reference: None,
     };
     let totals = Totals::of(&input).unwrap();
-    let measured = totals.measures(&conditions.unwrap()).unwrap();
+    let measured = totals.measures(conditions.as_ref().unwrap()).unwrap();
     results.values.extend(measured);
+    results.values.push(Measure {
+        name: "joint_error".to_owned(),
+        value: joint_error,
+        unit: "cm".to_owned(),
+        conditions,
+    });
 }
 
 /// The recording of `scene` on `side`. The learned doll gets less help and slides less.

@@ -1,10 +1,12 @@
 //! That the values of the report are a valid results file.
 
+use motion_compare::recordings::FIXED_SCENES;
 use motion_compare::report::{is_report, values};
 use motion_compare::{Inputs, Sides};
 use motion_formats::results::{self, Question};
 
-use crate::report::{report, wrapped};
+use crate::report::{fits, report, wrapped};
+use crate::report_scenes::SIX;
 use crate::support::change::source;
 use crate::support::results::Files;
 
@@ -49,4 +51,26 @@ fn the_repositorys_results_give_a_valid_report() {
     let saved = results::save(&results).unwrap();
     assert_eq!(results::load(&saved).unwrap(), results);
     assert!(is_report(&results));
+}
+
+// AC: MP-11.1
+#[test]
+fn the_real_report_has_all_six_values_of_every_scene_and_controller() {
+    let read = |name: &str| {
+        let root = env!("CARGO_MANIFEST_DIR");
+        let text = std::fs::read_to_string(format!("{root}/../../docs/results/{name}.json"));
+        source(name, results::load(&text.unwrap()).unwrap())
+    };
+    let sides = Sides::new(read("r1"), read("r3")).unwrap();
+    let values = values(&Inputs::new(sides, read("r2"), None).unwrap()).unwrap();
+    for scene in FIXED_SCENES {
+        for controller in ["P08", "P10"] {
+            for name in SIX {
+                let point = [("scene", scene), ("controller", controller)];
+                let found = values.iter().filter(|value| value.name == name);
+                let found = found.filter(|value| fits(value, &point)).count();
+                assert_eq!(found, 1, "{name} {scene} {controller}");
+            }
+        }
+    }
 }

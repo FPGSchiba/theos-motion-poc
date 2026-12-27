@@ -1,15 +1,17 @@
 //! The values of the scenes, of the learned run and of the files in the report.
 
+use std::collections::BTreeSet;
+
 use motion_compare::recordings::FIXED_SCENES;
 use motion_compare::report::values;
 use motion_formats::results::Measure;
 
-use crate::report::{at, close, fits, named, names, report, text_of};
+use crate::report::{at, close, condition, fits, named, names, report, text_of};
 use crate::support::change::{GENERATED, WALKS, double, find, remove};
 use crate::support::episodes::WITHOUT_FOOTSTEP;
 use crate::support::results::Files;
 
-const SIX: [&str; 6] = [
+pub(crate) const SIX: [&str; 6] = [
     "helper_share",
     "helper_side_share",
     "joint_error",
@@ -52,12 +54,8 @@ fn six_values_of_every_scene_come_from_the_results_of_both_sides() {
                     );
                     continue;
                 }
-                // A side may lack a value: the synthetic recordings have no joint error.
-                assert!(source.len() <= 1, "{name} {scene} {controller}");
-                assert_eq!(given.len(), source.len(), "{name} {scene} {controller}");
-                if source.is_empty() {
-                    continue;
-                }
+                assert_eq!(source.len(), 1, "{name} {scene} {controller}");
+                assert_eq!(given.len(), 1, "{name} {scene} {controller}");
                 assert_eq!(given[0].value.to_bits(), source[0].value.to_bits());
                 assert_eq!(given[0].unit, source[0].unit);
                 assert_eq!(names(given[0]), ["controller", "scene"]);
@@ -65,8 +63,15 @@ fn six_values_of_every_scene_come_from_the_results_of_both_sides() {
             }
         }
     }
-    // Four values of every scene and side, and the sliding of all but the scene without footsteps.
-    assert_eq!(count, 98);
+    // Six values, ten scenes, two sides, but for the two slidings of the scene without footsteps.
+    assert_eq!(count, 6 * 10 * 2 - 2);
+    // Every joint error has a number of its own, so a swapped scene or side shows.
+    let errors: BTreeSet<_> = named(&values, "joint_error")
+        .into_iter()
+        .filter(|value| condition(value, "scene").is_some())
+        .map(|value| value.value.to_bits())
+        .collect();
+    assert_eq!(errors.len(), 20);
 }
 
 // AC: MP-11.1
