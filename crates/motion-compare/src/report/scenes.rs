@@ -6,7 +6,7 @@ use super::{measure, text};
 use crate::error::CompareError;
 use crate::find::at_most_one;
 use crate::inputs::{Inputs, Source};
-use crate::recordings::FIXED_SCENES;
+use crate::recordings::{FIXED_SCENES, Side};
 
 /// The values that stand beside every scene.
 const NAMES: [&str; 6] = [
@@ -23,16 +23,9 @@ const NAMES: [&str; 6] = [
 pub(super) fn values(inputs: &Inputs) -> Result<Vec<Measure>, CompareError> {
     let mut values = Vec::new();
     for scene in FIXED_SCENES {
-        let sides = [
-            ("P08", inputs.sides().r1(), vec![("scene", scene)]),
-            (
-                "P10",
-                inputs.sides().r3(),
-                vec![("controller", "policy"), ("scenes", scene)],
-            ),
-        ];
-        for (controller, source, point) in &sides {
-            values.extend(of_scene(source, point, scene, controller)?);
+        for side in [Side::P08, Side::P10] {
+            let source = side.source(inputs.sides());
+            values.extend(of_scene(source, &side.point(scene), scene, side.name())?);
         }
     }
     Ok(values)

@@ -65,7 +65,7 @@ impl Side {
     }
 
     /// The results file of the side.
-    fn source(self, sides: &Sides) -> &Source {
+    pub(crate) fn source(self, sides: &Sides) -> &Source {
         match self {
             Self::P08 => sides.r1(),
             Self::P10 => sides.r3(),
@@ -73,7 +73,7 @@ impl Side {
     }
 
     /// Where the side's results file has the values of `scene`.
-    fn point(self, scene: &str) -> Vec<(&'static str, &str)> {
+    pub(crate) fn point(self, scene: &str) -> Vec<(&'static str, &str)> {
         match self {
             Self::P08 => vec![("scene", scene)],
             Self::P10 => vec![("controller", "policy"), ("scenes", scene)],

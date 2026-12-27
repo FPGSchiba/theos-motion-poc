@@ -2,7 +2,7 @@
 
 use motion_formats::results::Measure;
 
-use super::{measure, text};
+use super::{count, measure, text};
 use crate::error::CompareError;
 use crate::find::one;
 use crate::inputs::{Inputs, Source};
@@ -52,7 +52,7 @@ fn file(source: &Source) -> Measure {
     let question = results
         .question
         .map_or_else(|| "none".to_owned(), |question| format!("{question:?}"));
-    let count = f64::from(u32::try_from(results.values.len()).unwrap_or(u32::MAX));
+    let count = count(results.values.len());
     measure(
         "source_values",
         count,
