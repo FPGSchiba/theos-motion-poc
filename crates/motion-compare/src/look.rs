@@ -46,7 +46,8 @@ impl Preference {
         }
     }
 
-    fn from_text(text: &str) -> Option<Self> {
+    /// The answer that the file has as `text`.
+    pub(crate) fn from_text(text: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|answer| answer.text() == text)
     }
 }

@@ -104,6 +104,18 @@ pub enum CompareError {
         /// What it must be: a text or a number.
         kind: &'static str,
     },
+    /// A condition of a value has a text that means nothing there.
+    #[error("{file}: {value} has `{found}` as `{condition}`, which is not known")]
+    UnknownText {
+        /// The file.
+        file: String,
+        /// The name of the value and its point.
+        value: String,
+        /// The name of the condition.
+        condition: &'static str,
+        /// The text that it has.
+        found: String,
+    },
     /// A recording is of another scene than the one it is given for.
     #[error("{file}: `scene.name` is `{found}`, not `{needed}`")]
     OtherScene {

@@ -10,6 +10,18 @@ use crate::report_scenes::SIX;
 use crate::support::change::source;
 use crate::support::results::Files;
 
+/// The repository's results files, without a judgement of the scenes.
+pub(crate) fn repository() -> Inputs {
+    let read = |name: &str| {
+        let file = format!("docs/results/{name}.json");
+        let root = env!("CARGO_MANIFEST_DIR");
+        let text = std::fs::read_to_string(format!("{root}/../../{file}")).unwrap();
+        source(&file, results::load(&text).unwrap())
+    };
+    let sides = Sides::new(read("r1"), read("r3")).unwrap();
+    Inputs::new(sides, read("r2"), None).unwrap()
+}
+
 // AC: MP-11.1
 #[test]
 fn the_values_are_a_valid_report_that_survives_saving() {
@@ -39,15 +51,7 @@ fn only_the_report_is_a_report() {
 // AC: MP-11.1
 #[test]
 fn the_repositorys_results_give_a_valid_report() {
-    let read = |name: &str| {
-        let root = env!("CARGO_MANIFEST_DIR");
-        let text = std::fs::read_to_string(format!("{root}/../../docs/results/{name}.json"));
-        let file = format!("docs/results/{name}.json");
-        source(&file, results::load(&text.unwrap()).unwrap())
-    };
-    let sides = Sides::new(read("r1"), read("r3")).unwrap();
-    let inputs = Inputs::new(sides, read("r2"), None).unwrap();
-    let results = wrapped(values(&inputs).unwrap());
+    let results = wrapped(values(&repository()).unwrap());
     let saved = results::save(&results).unwrap();
     assert_eq!(results::load(&saved).unwrap(), results);
     assert!(is_report(&results));
@@ -56,13 +60,7 @@ fn the_repositorys_results_give_a_valid_report() {
 // AC: MP-11.1
 #[test]
 fn the_real_report_has_all_six_values_of_every_scene_and_controller() {
-    let read = |name: &str| {
-        let root = env!("CARGO_MANIFEST_DIR");
-        let text = std::fs::read_to_string(format!("{root}/../../docs/results/{name}.json"));
-        source(name, results::load(&text.unwrap()).unwrap())
-    };
-    let sides = Sides::new(read("r1"), read("r3")).unwrap();
-    let values = values(&Inputs::new(sides, read("r2"), None).unwrap()).unwrap();
+    let values = values(&repository()).unwrap();
     for scene in FIXED_SCENES {
         for controller in ["P08", "P10"] {
             for name in SIX {

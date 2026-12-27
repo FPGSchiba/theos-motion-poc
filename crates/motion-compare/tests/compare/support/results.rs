@@ -65,7 +65,7 @@ fn r1() -> Results {
     let starts = best("walk-punch-starts");
     values.extend(episodes(&starts, 100.0, 0.0));
     values.extend(bad_strikes(&starts, "left_hand"));
-    values.extend(strikes(&starts, "right_hand", [5.0, 8.0, 90.0]));
+    values.extend(strikes(&starts, "right_hand", [5.4, 7.6, 93.0]));
     file("R1", vec![0, 3, 8], values)
 }
 
@@ -81,7 +81,7 @@ fn r2() -> Results {
         measure("falls", 3.0, "count", &run),
         measure("broken", 0.0, "count", &run),
         measure("eval_steps_per_second", 90_000.0, "steps/s", &run),
-        measure("train_steps_per_second", 9_000.0, "steps/s", &run),
+        measure("train_steps_per_second", 9_120.0, "steps/s", &run),
     ];
     file("R2", vec![70, 71, 3], values)
 }
@@ -108,11 +108,14 @@ fn r3() -> Results {
 
     let mut results = file("R3", vec![8, 0, 90], values);
     for (name, scenes, value) in [
-        ("helper_share", "bumps", 20.0),
-        ("joint_error", "walks", 2.0),
-        ("foot_sliding", "walks", 15.0),
+        ("helper_share", "bumps", 22.4),
+        ("joint_error", "walks", 2.3),
+        ("foot_sliding", "walks", 14.0),
         ("falls", "shoves", 0.0),
-        ("falls_per_minute", "generated-shoves", 0.05),
+        // One fall in 19.7 minutes.
+        ("falls", "generated-shoves", 1.0),
+        ("measured_time", "generated-shoves", 1182.0),
+        ("falls_per_minute", "generated-shoves", 60.0 / 1182.0),
     ] {
         let point = [("controller", "policy"), ("scenes", scenes)];
         let point = point.map(|(condition, value)| (condition, text(value)));
@@ -140,7 +143,10 @@ fn look() -> Results {
         })
         .collect();
     values.push(measure("prefers_p10", 1.0, "1", &[("answer", text("P10"))]));
-    file("R3", vec![0, 1], values)
+    let mut results = file("R3", vec![0, 1], values);
+    results.command = "synthetic, not a judgement: motion compare look".to_owned();
+    results.commit = "4".repeat(40);
+    results
 }
 
 /// The setting under which the synthetic R1 lists its scenes.
@@ -224,12 +230,14 @@ fn number(value: f64) -> ConditionValue {
     ConditionValue::Number(value)
 }
 
-/// A file with these values. The rest is that of the example of the contract, whose command says
-/// that it is synthetic.
+/// A file with these values. The command and the commit are its own, so that two files cannot be
+/// taken for each other. The rest is that of the example of the contract.
 fn file(question: &str, seeds: Vec<u64>, values: Vec<Measure>) -> Results {
     let example = include_str!("../../../../../docs/contracts/examples/sweep.results.json");
     let example = example.replace("\"R1\"", &format!("\"{question}\""));
     let mut results = motion_formats::results::load(&example).unwrap();
+    results.command = format!("synthetic, not a measurement: motion eval {question}");
+    results.commit = question[1..].repeat(40);
     results.seeds = seeds;
     results.values = values;
     results

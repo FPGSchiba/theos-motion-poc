@@ -2676,6 +2676,7 @@ version = "0.1.0"
 dependencies = [
  "motion-formats",
  "motion-metrics",
+ "pulldown-cmark",
  "thiserror",
 ]
 

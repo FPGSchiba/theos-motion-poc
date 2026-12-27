@@ -17,7 +17,12 @@ use crate::look::Judgement;
 use crate::measures::{Entry, Judged, Limit, Verdict, judge, verdict_of};
 
 /// The name of the value that holds the answer.
-const ANSWER: &str = "answer";
+pub(crate) const ANSWER: &str = "answer";
+
+/// The three answers.
+pub(crate) const YES: &str = "yes";
+pub(crate) const NOT_YET: &str = "not yet";
+pub(crate) const OPEN: &str = "open";
 
 /// The values of the report: every judged value, how many measures passed, the answer, the values
 /// of the ten scenes and of the learned run, and the files they come from.
@@ -161,13 +166,16 @@ pub(crate) fn count(count: usize) -> f64 {
 
 /// Yes when R2 and R3 pass, not yet as soon as one fails, else open.
 fn answer(counts: &[Count; 2]) -> Measure {
-    let verdicts = counts.each_ref().map(|count| count.verdict);
-    let (value, words) = if verdicts.iter().all(|verdict| *verdict == Verdict::Pass) {
-        (1.0, "yes")
-    } else if verdicts.contains(&Verdict::Fail) {
-        (0.0, "not yet")
-    } else {
-        (0.0, "open")
-    };
-    measure(ANSWER, value, "1", [("verdict", text(words))])
+    let whole = verdict_of(counts.each_ref().map(|count| count.verdict));
+    let value = if whole == Verdict::Pass { 1.0 } else { 0.0 };
+    measure(ANSWER, value, "1", [("verdict", text(in_words(whole)))])
+}
+
+/// The answer that the verdict of a whole gives.
+pub(crate) fn in_words(verdict: Verdict) -> &'static str {
+    match verdict {
+        Verdict::Fail => NOT_YET,
+        Verdict::Open => OPEN,
+        _ => YES,
+    }
 }

@@ -4,9 +4,10 @@
 //! every measure of the umbrella spec with its limit, and [`judge`] gives the verdicts.
 //! [`recordings`] checks that the recordings of the fixed scenes belong to the results, and
 //! [`look`] holds what was said about them, and [`report`] gathers all of it into the values of
-//! `comparison.json`. The crate reads no file and runs no simulation: its
-//! caller loads the results and the recordings.
+//! `comparison.json`, from which [`answer`] makes the page for a reader. The crate reads no file
+//! and runs no simulation: its caller loads the results and the recordings.
 
+pub mod answer;
 mod error;
 mod find;
 mod inputs;

@@ -3,6 +3,9 @@
 
 #![cfg(test)]
 
+mod answer;
+mod answer_limits;
+mod answer_page;
 mod inputs;
 mod look;
 mod measures;

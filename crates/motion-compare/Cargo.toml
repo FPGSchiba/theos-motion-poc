@@ -12,5 +12,8 @@ motion-formats.workspace = true
 motion-metrics.workspace = true
 thiserror.workspace = true
 
+[dev-dependencies]
+pulldown-cmark.workspace = true
+
 [lints]
 workspace = true

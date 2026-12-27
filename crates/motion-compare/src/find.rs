@@ -5,39 +5,89 @@
 //! one value that fits is an error, never a choice.
 
 use motion_formats::conditions::ConditionValue;
-use motion_formats::results::Measure;
+use motion_formats::results::{Measure, Results};
 
 use crate::error::CompareError;
 use crate::inputs::Source;
 
+/// The values to search, and what messages call the file that has them.
+#[derive(Clone, Copy)]
+pub(crate) struct Values<'a> {
+    file: &'a str,
+    all: &'a [Measure],
+}
+
+impl<'a> Values<'a> {
+    /// The values of a report, which is not known by a file name.
+    pub fn of_report(report: &'a Results) -> Self {
+        Self {
+            file: "the report",
+            all: &report.values,
+        }
+    }
+
+    /// Every value `name`, in the order of the file.
+    pub fn named(self, name: &str) -> impl Iterator<Item = &'a Measure> {
+        self.all.iter().filter(move |value| value.name == name)
+    }
+}
+
+impl<'a> From<&'a Source> for Values<'a> {
+    fn from(source: &'a Source) -> Self {
+        Self {
+            file: &source.file,
+            all: &source.results.values,
+        }
+    }
+}
+
 /// The only value `name` whose conditions have the texts of `point`.
 pub(crate) fn one<'a>(
-    source: &'a Source,
+    source: impl Into<Values<'a>>,
     name: &str,
     point: &[(&str, &str)],
 ) -> Result<&'a Measure, CompareError> {
-    at_most_one(source, name, point)?.ok_or_else(|| CompareError::Missing {
-        file: source.file.clone(),
-        value: describe(name, point),
-    })
+    let values = source.into();
+    at_most_one(values, name, point)?.ok_or_else(|| missing(values, name, point))
 }
 
 /// As [`one`], but `None` when there is none. More than one is still an error.
 pub(crate) fn at_most_one<'a>(
-    source: &'a Source,
+    source: impl Into<Values<'a>>,
     name: &str,
     point: &[(&str, &str)],
 ) -> Result<Option<&'a Measure>, CompareError> {
-    let fits = |measure: &&Measure| measure.name == name && has_texts(measure, point);
-    let mut found = source.results.values.iter().filter(fits);
+    let values = source.into();
+    let mut found = values
+        .named(name)
+        .filter(|measure| has_texts(measure, point));
     let first = found.next();
     if found.next().is_some() {
         return Err(CompareError::Doubled {
-            file: source.file.clone(),
+            file: values.file.to_owned(),
             value: describe(name, point),
         });
     }
     Ok(first)
+}
+
+/// That at least one value `name` fits `point`.
+pub(crate) fn check_there(
+    values: Values<'_>,
+    name: &str,
+    point: &[(&str, &str)],
+) -> Result<(), CompareError> {
+    if values.named(name).any(|value| has_texts(value, point)) {
+        return Ok(());
+    }
+    Err(missing(values, name, point))
+}
+
+fn missing(values: Values<'_>, name: &str, point: &[(&str, &str)]) -> CompareError {
+    CompareError::Missing {
+        file: values.file.to_owned(),
+        value: describe(name, point),
+    }
 }
 
 /// The name and the point in the words of a message, such as ``` `falls` (scenes `shoves`) ```.
@@ -69,26 +119,41 @@ pub(crate) fn name_of(measure: &Measure) -> String {
 }
 
 /// The text of the condition `condition` of `measure`, which is a value of `source`.
-pub(crate) fn text_of<'a>(
-    source: &Source,
+pub(crate) fn text_of<'a, 's>(
+    source: impl Into<Values<'s>>,
     measure: &'a Measure,
     condition: &'static str,
 ) -> Result<&'a str, CompareError> {
     match condition_of(measure, condition) {
         Some(ConditionValue::Text(text)) => Ok(text),
-        _ => Err(no_condition(source, measure, condition, "text")),
+        _ => Err(no_condition(source.into(), measure, condition, "text")),
     }
 }
 
 /// The number of the condition `condition` of `measure`, which is a value of `source`.
-pub(crate) fn number_of(
-    source: &Source,
+pub(crate) fn number_of<'s>(
+    source: impl Into<Values<'s>>,
     measure: &Measure,
     condition: &'static str,
 ) -> Result<f64, CompareError> {
     match condition_of(measure, condition) {
         Some(ConditionValue::Number(number)) => Ok(*number),
-        _ => Err(no_condition(source, measure, condition, "number")),
+        _ => Err(no_condition(source.into(), measure, condition, "number")),
+    }
+}
+
+/// The error for a condition of `measure` with a text that has no meaning there.
+pub(crate) fn unknown_text(
+    values: Values<'_>,
+    measure: &Measure,
+    condition: &'static str,
+    found: &str,
+) -> CompareError {
+    CompareError::UnknownText {
+        file: values.file.to_owned(),
+        value: name_of(measure),
+        condition,
+        found: found.to_owned(),
     }
 }
 
@@ -97,13 +162,13 @@ fn condition_of<'a>(measure: &'a Measure, condition: &str) -> Option<&'a Conditi
 }
 
 fn no_condition(
-    source: &Source,
+    values: Values<'_>,
     measure: &Measure,
     condition: &'static str,
     kind: &'static str,
 ) -> CompareError {
     CompareError::NoCondition {
-        file: source.file.clone(),
+        file: values.file.to_owned(),
         value: name_of(measure),
         condition,
         kind,
