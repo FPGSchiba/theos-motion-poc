@@ -56,6 +56,7 @@ pub fn stage_of(body: &Body, yaw: f32, clips: &[Played]) -> Stage {
                 file: c.file.clone(),
                 start_step: c.start_step,
                 from: c.from,
+                hold: None,
             })
             .collect(),
     );

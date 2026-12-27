@@ -1,0 +1,9 @@
+Synthetic fixtures of the scene format at version 2, kept so that version 2 stays readable.
+
+- `bumps-v2.scene.ron` is `docs/contracts/examples/bumps.scene.ron` as it was at version 2.
+- `fall-scene-v2.episode.msgpack` is `docs/contracts/examples/fall.episode.msgpack` as it was at
+  version 2: an episode whose scene says `version: 2`.
+
+Both were copied byte for byte before scene version 3 changed the examples. They must not be
+regenerated: a test reads them to prove that old scenes and old episodes still load. No clip or
+other motion data is in them.

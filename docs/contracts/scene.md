@@ -9,8 +9,10 @@ so that every run starts the same way.
   ground with two clips, a shove and a helper. The clips are not in the repository.
 - **Code:** `motion_formats::scene` has `load`, `save`, `validate` and `check_with_body`;
   `motion_formats::ground` has `heights`, which turns a bumpy ground into its grid of heights.
-- **Version:** 2. A file of another version is refused; there is no migration. Version 1 had no
-  spring for the sideways force.
+- **Version:** 3. Versions 2 and 3 are read; a scene is always written as version 3. A file of
+  another version is refused; there is no migration. Version 1 had no spring for the sideways
+  force. Version 3 brings `hold` on a later clip. A scene of version 2 means the same in version 3
+  with nothing to convert, since `hold` is optional.
 
 Optional keys may be left out. In RON they are written without `Some`, and a vector is `(x, y, z)`.
 
@@ -21,7 +23,7 @@ The top level and the keys that every format has:
 | Key | Content |
 |---|---|
 | `format` | always `"scene"` |
-| `version` | always `2` |
+| `version` | `3` when written; `2` is read too |
 | `name` | the scene's name, not empty |
 | `body` | the path of the body file from the repo root, with `/` |
 | `ground` | `Flat` or `Bumpy`, below |
@@ -66,6 +68,14 @@ One clip:
 | `file` | the clip file, relative to `data/`: a plain relative path |
 | `start_step` | the step the clip starts to play at |
 | `from?` | where in the clip it starts, in s, 0 or more; 0 when left out |
+| `hold?` | the clip stands still at a time of its own until a step, below; only on a later clip |
+
+The hold of a clip, for example `hold: (at: 0.5333, until_step: 120)`:
+
+| Key | Content |
+|---|---|
+| `at` | the time in the clip at which it is held, in s, at least `from` (at least 0 without `from`) |
+| `until_step` | the step from which it plays on, at least the clip's `start_step`; it may lie beyond the end of the scene |
 
 One shove:
 
@@ -104,7 +114,8 @@ The helper, with limits that are 0 or more like every value here:
   so it never starts inside the ground.
 - **Clips.** The first clip is the base and starts at step 0; each later clip starts at the
   same step as the clip listed before it, or later, so a punch may start at any step of a walk,
-  step 0 included. At episode time `t` a clip is played at `from + (t - start_step·dt)`.
+  step 0 included. At episode time `t` a clip is played at `from + (t - start_step·dt)`, unless it has a hold
+  (see below).
 - **Bumps.** A clip does not follow the bumps of the ground: its path stays level, at its own height.
 - **Later clips** are laid over what the clips before them give; see "A clip over another" below.
 - A shove pushes the part with `force` during the steps `start_step` to `start_step + steps - 1`.
@@ -128,6 +139,18 @@ is compared with.
 - **Blend.** The weight `w` of the later clip goes from 0 to 1 over the first 0.25 s and back over the
   last 0.25 s of the part of the clip that plays, smoothed by `3w² - 2w³`. Rotations are blended by
   slerp along the shorter way, and velocities are the derivative of the blended rotation.
+- **Hold.** A clip with `hold` plays from `from` to `at`, keeps that pose with all velocities 0
+  until the start of step `until_step`, and then plays on from `at`. With `s = from + (t - start_step·dt)`
+  and `t_at = start_step·dt + (at - from)`, the time in the clip at episode time `t` is `s` before
+  `t_at`, `at` from `t_at` until `until_step·dt`, and `at + (t - until_step·dt)` from then on.
+  velocity is the track's usual central difference. A clip that reaches `at` only after
+  `until_step` is not held at all: its poses are those of the same clip without `hold`.
+- **Hold and blend.** The blends count in episode time, so a clip can blend in while it is held.
+  The 0.5 s that a later clip has to play after its `from` include the hold.
+- **Only a later clip may have `hold`.** On the base it is refused, since the walk would stop.
+  `at` beyond the clip's end is an error when the clips are loaded.
+- **Version 2 with a hold.** A scene that says `version: 2` but has a `hold` is read: the key
+  means the same in both versions.
 - A later clip that is cyclic, or that has less than 0.5 s to play after its `from`, is an error when
   the clips are loaded. It may still be playing when the scene ends.
 
@@ -183,6 +206,9 @@ A file is refused, and the problem names the key, when it has:
 - a duration of 0 steps;
 - a shove or clip that starts at or after the end of the scene;
 - a shove of 0 steps;
+- a `hold` on the first clip (`clips[0].hold`), an `at` that is not finite, below `from` or, without
+  `from`, below 0 (`clips[1].hold.at`), or an `until_step` before the clip's `start_step`
+  (`clips[1].hold.until_step`); an `until_step` beyond the end of the scene is fine;
 - a first clip that does not start at step 0, or a clip that starts before the one ahead of it;
 - the pose `Clip` without a clip, or with an empty list of clips;
 - a `body` or clip `file` that is empty, absolute (also `C:/…`), has a `..` component or a `\`;
