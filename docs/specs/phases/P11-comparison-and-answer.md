@@ -303,8 +303,7 @@ If the P08 recordings are lost, `motion sweep --plan scenes/r1.sweep.ron --out r
 ## 6. Contracts
 
 **Used, as written:** `results`, `episode`, and in it `scene` and `body`.
-**Changes needed:** none. **Protected
-paths of the build:** none.
+**Changes needed:** none. **Protected paths of the build:** none.
 
 ## 7. How each criterion is proven
 
@@ -322,8 +321,12 @@ CI has no recordings, so tests make synthetic episodes and result files and say 
 |---|---|
 | P12 | an entry for each measure of R4 in `measures`, an option `--r4`, and `motion compare` once more |
 
-The spec session of P12 ran at the same time. Proposed to it: P11 has decision 0017, P12 takes the next
-number, and P12 adds R4 after the build of P11 is merged.
+**Agreed with P12,** whose spec session ran at the same time:
+
+- P11 has decision 0017, P12 has 0018. P12 adds R4 after the build of P11 is merged.
+- P12 may need version 3 of the scene format. Episodes hold a scene, so the recordings of §3.1 could no
+  longer be read. If Jann chooses that change, its PR merges only after `look.json`, `comparison.json`
+  and `answer.md` are on `main` (§5.8).
 
 ## 9. Risks
 
