@@ -7,39 +7,20 @@ use motion_formats::scene::HelperSettings;
 use serde::Deserialize;
 
 use super::levels::{self, Level};
-use super::reward::Weighted;
 use crate::TaskError;
 use crate::config::{self, refuse};
 use crate::limits::LIMITS;
 use crate::ranges::{Range, StepRange};
+use crate::tracking::reward::Weighted;
+use crate::tracking::settings::number;
+
+pub use crate::tracking::settings::{LostLimits, TermSettings};
 
 /// The highest bump of the ground that any level may have, in m.
 pub const MAX_GROUND_HEIGHT: f64 = 0.05;
 
 /// The size of a cell of the bumpy ground, in m; the ground is a whole number of cells wide.
 pub const CELL: f32 = 0.25;
-
-/// When an episode counts as lost: the pelvis is too far from the clip's, too low, or turned too far.
-#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct LostLimits {
-    /// The distance of the pelvis to the clip's, in m.
-    pub distance: f64,
-    /// The height of the pelvis below the clip's, in m.
-    pub below: f64,
-    /// The angle between the two pelvis rotations, in rad.
-    pub angle: f64,
-}
-
-/// The weight of a reward term, and the width of a tracking term.
-#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct TermSettings {
-    /// The weight; finite, 0 or more.
-    pub weight: f64,
-    /// The width of the tracking term, above 0; absent for the other terms.
-    pub sigma: Option<f64>,
-}
 
 /// The settings of the imitation task; every key is required and an unknown key is an error.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
@@ -159,19 +140,6 @@ fn is_hash(text: &str) -> bool {
         && text
             .bytes()
             .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
-}
-
-/// Refuses a number that is not finite, and one that is not above 0 (`above`) or not 0 or more.
-pub(super) fn number(key: &str, value: f64, above: bool) -> Result<(), TaskError> {
-    let good = value.is_finite() && if above { value > 0.0 } else { value >= 0.0 };
-    if good {
-        return Ok(());
-    }
-    let what = if above { "above 0" } else { "0 or more" };
-    Err(refuse(
-        key,
-        format!("{value} is not a finite number {what}"),
-    ))
 }
 
 impl Settings {

@@ -1,4 +1,4 @@
-//! The reward of the imitation task (spec §5.5): one function per term, one line in [`TERMS`].
+//! The reward for following the clip (P10 spec, §5.5): one function per term, one line in [`TERMS`].
 //!
 //! A tracking term is `exp(-e²/σ²)`: its function gives `e²`, the mean of the squared errors over
 //! the parts it names. The other terms give their value. [`Weighted`] holds the weights and the
@@ -142,7 +142,7 @@ const fn plain(name: &'static str, value: fn(&State<'_>) -> f64) -> Term {
     }
 }
 
-/// The terms of §5.5: the tracking terms first, in the order of its two tables.
+/// The terms of P10's §5.5: the tracking terms first, in the order of its two tables.
 pub const TERMS: &[Term] = &[
     tracking("root_position", tracking::root_position),
     tracking("root_rotation", tracking::root_rotation),
