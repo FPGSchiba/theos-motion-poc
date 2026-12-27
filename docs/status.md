@@ -44,6 +44,16 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
   to `main` in a small `docs/` PR that says which machine it was (P02 spec §6.7). No session could take
   it: other sessions kept the machine busy.
 
+- P11, the fifth measure of R3 and the answer of the PoC, once the build PR is merged. From the root of the main
+  checkout on `main`, which has `runs/p08-fixed-scenes` and `runs/imitation-fixed-scenes`:
+  1. `cargo run --release -p motion-cli -- compare look` shows the ten pairs in rerun, one after the other, and asks
+     after each and once overall which doll is better (10 to 20 minutes). Close the viewer to get to the question.
+     It writes `docs/results/look.json` only after a `y` at the end; `q` or Ctrl+C write nothing.
+  2. `cargo run --release -p motion-cli -- compare` writes `docs/results/comparison.json`, `docs/results/answer.md` and
+     the pairs in `runs/comparison` (about 10 seconds).
+
+  The three files in `docs/results` then go to `main` in one small `docs/` PR, which a session can open.
+
 ## GitHub settings
 
 `cargo xtask github apply` was run by Jann on 2026-12-24, before #3 was merged. `cargo xtask github
