@@ -95,7 +95,7 @@ fn ctrl_c_that_arrives_a_little_after_the_viewer_ended_is_seen() -> TestResult {
         thread::sleep(GRACE / 4);
         stop.stop();
     });
-    assert!(lines.is_stopped());
+    assert!(lines.is_stopped_after_viewer());
     pressed.join().map_err(|_| "the thread panicked")?;
     Ok(())
 }

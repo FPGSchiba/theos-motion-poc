@@ -147,7 +147,25 @@ fn ctrl_c_while_the_viewer_is_open_ends_it_however_the_viewer_ended() -> TestRes
 
 // AC: MP-11.1
 #[test]
-fn a_changed_recording_ends_it_unseen_and_a_failed_viewer_does_not() -> TestResult {
+fn after_ctrl_c_no_viewer_is_opened() -> TestResult {
+    let root = tempfile::tempdir()?;
+    let (_, scenes) = loaded(root.path())?;
+    let lines = lines("")?;
+    lines.stop().stop();
+    let was_opened = Cell::new(false);
+    let view = |_: &Titled, _: &Titled| {
+        was_opened.set(true);
+        Ok(())
+    };
+    let error = show(&scenes[0], &lines, &view).expect_err("it was stopped");
+    assert!(error.downcast_ref::<Final>().is_some(), "{error:#}");
+    assert!(!was_opened.get());
+    Ok(())
+}
+
+// AC: MP-11.1
+#[test]
+fn a_recording_that_changed_or_is_gone_can_be_shown_once_it_is_back() -> TestResult {
     let root = tempfile::tempdir()?;
     let (_, scenes) = loaded(root.path())?;
     let (scene, other) = (&scenes[0], &scenes[9]);
@@ -157,18 +175,32 @@ fn a_changed_recording_ends_it_unseen_and_a_failed_viewer_does_not() -> TestResu
         count.set(count.get() + 1);
         Ok(())
     };
+    let checked = fs::read(&scene.p10)?;
+    let refused = |words: &str| {
+        let error = show(scene, &lines, &view).expect_err("it is not the one that was checked");
+        assert!(error.downcast_ref::<Final>().is_none(), "{error:#}");
+        let message = format!("{error:#}");
+        assert!(message.contains(words), "{message}");
+        assert_eq!(count.get(), 0, "it was shown");
+    };
+    fs::copy(&other.p10, &scene.p10)?;
+    refused("changed since it was checked");
+    fs::remove_file(&scene.p10)?;
+    refused("cannot read");
+
+    fs::write(&scene.p10, checked)?;
     show(scene, &lines, &view)?;
     assert_eq!(count.get(), 1);
-    let failed = |_: &Titled, _: &Titled| Err(anyhow!("no window"));
-    let error = show(scene, &lines, &failed).expect_err("it failed");
-    assert!(error.downcast_ref::<Final>().is_none(), "{error:#}");
+    Ok(())
+}
 
-    fs::copy(&other.p10, &scene.p10)?;
-    let error = show(scene, &lines, &view).expect_err("it changed");
-    assert!(error.downcast_ref::<Final>().is_some(), "{error:#}");
-    let message = format!("{error:#}");
-    let words = "changed since it was checked";
-    assert!(message.contains(words), "{message}");
-    assert_eq!(count.get(), 1, "it was shown");
+// AC: MP-11.1
+#[test]
+fn a_viewer_that_fails_can_be_opened_again() -> TestResult {
+    let root = tempfile::tempdir()?;
+    let (_, scenes) = loaded(root.path())?;
+    let failed = |_: &Titled, _: &Titled| Err(anyhow!("no window"));
+    let error = show(&scenes[0], &lines("")?, &failed).expect_err("it failed");
+    assert!(error.downcast_ref::<Final>().is_none(), "{error:#}");
     Ok(())
 }

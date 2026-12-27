@@ -103,6 +103,66 @@ fn a_pair_is_shown_before_its_question() -> TestResult {
     Ok(())
 }
 
+// AC: MP-11.1
+#[test]
+fn the_title_is_there_before_each_showing() -> TestResult {
+    let screen = RefCell::new(Vec::new());
+    let before = RefCell::new(Vec::new());
+    let mut lines = ["r", "10", "r", "8"].into_iter();
+    ask(
+        &FIXED_SCENES[..2],
+        "look.json",
+        &mut || Ok(lines.next().map(str::to_owned)),
+        &mut Shared(&screen),
+        &mut |_| {
+            let text = String::from_utf8_lossy(&screen.borrow()).into_owned();
+            before.borrow_mut().push(text);
+            Ok(())
+        },
+    )?;
+    let before = before.into_inner();
+    assert_eq!(before.len(), 4);
+    for (text, title) in before.iter().zip(["1 of 2", "1 of 2", "2 of 2", "2 of 2"]) {
+        let last = text.lines().last().ok_or("nothing was written")?;
+        assert!(last.starts_with(title), "{text}");
+    }
+    Ok(())
+}
+
+/// Text that can be read while it is written.
+struct Shared<'a>(&'a RefCell<Vec<u8>>);
+
+impl Write for Shared<'_> {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        self.0.borrow_mut().write(bytes)
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+// AC: MP-11.1
+#[test]
+fn every_answer_is_said_back_at_once() {
+    let held = held(&FIXED_SCENES[..3], &["10", "r", "8", "0", "10"], Vec::new());
+    let of_lines = [
+        "walk-flat: P10",
+        "walk-bumps-1: P08",
+        "walk-bumps-2: no difference",
+    ];
+    let mut rest = held.text.as_str();
+    for line in of_lines.into_iter().chain(["over all ten scenes: P10"]) {
+        // Each comes after its question and before anything else.
+        let (_, after) = rest.split_once("[q] stop\n").expect("a question");
+        let after = after.strip_prefix("\n2 of 3").map_or(after, |again| {
+            again.split_once("[q] stop\n").expect("asked again").1
+        });
+        assert!(after.starts_with(&format!("{line}\n")), "{line}: {after}");
+        rest = after;
+    }
+}
+
 /// How many bytes were written, and how many of them had been when it was last flushed.
 #[derive(Default)]
 struct Written {
@@ -265,7 +325,9 @@ fn what_showing_again_cannot_repair_ends_the_dialogue() -> TestResult {
         let held = held(&FIXED_SCENES, &["10", "10"], vec![None, Some(failure)]);
         assert_eq!(held.shown, [0, 1]);
         assert_eq!(held.left, 1, "it asked for more");
-        assert!(!held.text.contains("2 of 10"), "{}", held.text);
+        // The title of the second pair comes before its viewer, but no question after it.
+        let after = held.text.split_once("2 of 10").ok_or("no title")?.1;
+        assert!(!after.contains("[q]"), "{after}");
         let error = held.result.err().ok_or("it went on")?;
         assert!(format!("{error:#}").contains(words), "{error:#}");
     }

@@ -57,15 +57,22 @@ fn is_rrd(path: &Path) -> bool {
 }
 
 /// Writes the recording to a temporary folder, opens the viewer and removes the folder when the
-/// viewer is closed, also when it failed. A failure of the viewer wins over one of the removal.
+/// viewer is closed, also when it failed. A folder that cannot be removed is only a warning: the
+/// episodes were shown.
 pub(super) fn view(first: &Titled, second: Option<&Titled>) -> anyhow::Result<()> {
+    in_temporary_folder(|folder| viewed(&folder.join(TEMPORARY_RECORDING), first, second))
+}
+
+/// Runs `show` with a new folder, and removes the folder.
+fn in_temporary_folder(show: impl FnOnce(&Path) -> anyhow::Result<()>) -> anyhow::Result<()> {
     let folder = TempDir::new().context("cannot make a temporary folder for the recording")?;
-    let shown = viewed(&folder.path().join(TEMPORARY_RECORDING), first, second);
-    let removed = folder
-        .close()
-        .context("cannot remove the temporary folder of the recording");
-    shown?;
-    removed
+    let path = folder.path().to_owned();
+    let shown = show(&path);
+    if let Err(error) = folder.close() {
+        let path = path.display();
+        tracing::warn!("cannot remove the temporary folder {path} of the recording: {error}");
+    }
+    shown
 }
 
 fn viewed(rrd: &Path, first: &Titled, second: Option<&Titled>) -> anyhow::Result<()> {
@@ -83,5 +90,47 @@ fn warn_if_cut(shown: &[Shown]) {
             episode.path.display(),
             episode.steps
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+
+    use anyhow::anyhow;
+
+    use super::*;
+
+    type TestResult = Result<(), Box<dyn std::error::Error>>;
+
+    #[test]
+    fn the_folder_is_gone_afterwards_and_a_failure_stays_one() {
+        for fails in [false, true] {
+            let mut used = PathBuf::new();
+            let shown = in_temporary_folder(|folder| {
+                folder.clone_into(&mut used);
+                fs::write(folder.join(TEMPORARY_RECORDING), "a recording")?;
+                if fails {
+                    Err(anyhow!("no window"))
+                } else {
+                    Ok(())
+                }
+            });
+            assert_eq!(shown.is_err(), fails);
+            assert!(used.is_absolute() && !used.exists());
+        }
+    }
+
+    #[test]
+    fn a_folder_that_cannot_be_removed_is_no_failure() -> TestResult {
+        // What is gone already cannot be removed, on any system.
+        in_temporary_folder(|folder| Ok(fs::remove_dir(folder)?))?;
+        let failed = in_temporary_folder(|folder| {
+            fs::remove_dir(folder)?;
+            Err(anyhow!("no window"))
+        });
+        let error = failed.expect_err("the viewer failed");
+        assert_eq!(error.to_string(), "no window");
+        Ok(())
     }
 }

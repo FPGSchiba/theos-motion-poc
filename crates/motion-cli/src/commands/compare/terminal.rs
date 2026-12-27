@@ -114,12 +114,12 @@ impl Lines {
     /// Input that cannot be read.
     pub fn next(&self) -> io::Result<Option<String>> {
         // What was typed before Ctrl+C stands before it in the channel, and does not count either.
-        if self.ended.load(Ordering::SeqCst) {
+        if self.is_stopped() {
             return Ok(None);
         }
         let line = self.wait()?;
         // Ctrl+C may have come together with the line.
-        if line.is_none() || self.ended.load(Ordering::SeqCst) {
+        if line.is_none() || self.is_stopped() {
             self.ended.store(true, Ordering::SeqCst);
             return Ok(None);
         }
@@ -147,11 +147,16 @@ impl Lines {
         None
     }
 
-    /// Whether the lines ended, for the moment after the viewer was closed. It waits a little,
-    /// since Ctrl+C may be why the viewer ended.
+    /// Whether the lines ended.
     pub fn is_stopped(&self) -> bool {
-        thread::sleep(GRACE);
         self.ended.load(Ordering::SeqCst)
+    }
+
+    /// [`Lines::is_stopped`] for the moment after the viewer was closed. It waits a little, since
+    /// Ctrl+C may be why the viewer ended.
+    pub fn is_stopped_after_viewer(&self) -> bool {
+        thread::sleep(GRACE);
+        self.is_stopped()
     }
 }
 

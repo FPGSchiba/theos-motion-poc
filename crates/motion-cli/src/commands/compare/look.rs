@@ -15,7 +15,7 @@ use motion_formats::results::Question;
 use motion_provenance::Provenance;
 use motion_viewer::replay::Titled;
 
-use super::ask::{Answers, Final, ask};
+use super::ask::{Answers, Final, ask, is_no_uvx};
 use super::results_text::results_text;
 use super::sides::{Scene, SideArgs};
 use super::terminal::Lines;
@@ -25,6 +25,12 @@ use crate::commands::replay::view;
 
 /// Opens the viewer with P08's recording and P10's, and waits until it is closed.
 type View<'a> = dyn Fn(&Titled, &Titled) -> anyhow::Result<()> + 'a;
+
+const STOPPED: Final = Final("stopped by Ctrl+C");
+
+/// The error without `uvx`. That of the viewer offers `--save`, which this command does not have.
+const NO_UVX: &str = "`uvx` was not found: the viewer is started with uv, \
+                      see https://docs.astral.sh/uv/ to install it";
 
 /// Arguments of `motion compare look`.
 #[derive(Debug, clap::Args)]
@@ -89,7 +95,8 @@ fn answered(
 ) -> anyhow::Result<String> {
     writeln!(
         out,
-        "{} pairs follow. Close the viewer to get to the question about a pair.",
+        "{} pairs follow. Close the viewer to get to the question about a pair.\n\
+         An answer counts only after its question is asked: type nothing before.",
         scenes.len()
     )?;
     out.flush()?;
@@ -107,7 +114,14 @@ fn answered(
         Ok(())
     };
     let path = to.path.display().to_string();
-    let answers = ask(&names, &path, &mut || lines.next(), out, &mut show_scene)?;
+    let answers = ask(&names, &path, &mut || lines.next(), out, &mut show_scene);
+    let answers = answers.map_err(|error| {
+        if is_no_uvx(&error) {
+            anyhow!(NO_UVX)
+        } else {
+            error
+        }
+    })?;
     let (Some(answers), Some(provenance)) = (answers, provenance) else {
         bail!("stopped");
     };
@@ -117,15 +131,17 @@ fn answered(
 /// Shows the pair of `scene`, if its recordings are still the ones that were checked.
 ///
 /// # Errors
-/// A viewer that fails, which may work the next time. With [`Final`]: a recording that changed, and
-/// Ctrl+C while the viewer was open.
+/// A recording that changed or cannot be read, and a viewer that fails: both may work the next
+/// time. With [`Final`]: Ctrl+C before the viewer was opened or while it was open.
 pub fn show(scene: &Scene, lines: &Lines, view: &View<'_>) -> anyhow::Result<()> {
-    let titled = scene.titled();
-    let [p08, p10] = titled.context(Final("the pair cannot be shown any more"))?;
+    let [p08, p10] = scene.titled()?;
+    if lines.is_stopped() {
+        return Err(anyhow!(STOPPED));
+    }
     let viewed = view(&p08, &p10);
     // The viewer gets Ctrl+C too, so this comes before how the viewer ended.
-    if lines.is_stopped() {
-        return Err(anyhow!(Final("stopped by Ctrl+C")));
+    if lines.is_stopped_after_viewer() {
+        return Err(anyhow!(STOPPED));
     }
     viewed
 }

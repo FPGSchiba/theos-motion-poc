@@ -29,6 +29,16 @@ type ResultOf<T> = Result<T, Box<dyn std::error::Error>>;
 /// Runs `command` with `input`. It must fail with `words` in its message and change nothing.
 /// Gives what it wrote to stdout.
 fn refused(repo: &Repo, command: &mut Command, input: &str, words: &[&str]) -> ResultOf<String> {
+    Ok(said(repo, command, input, words)?.0)
+}
+
+/// As [`refused`], with what it wrote to stdout and to stderr.
+fn said(
+    repo: &Repo,
+    command: &mut Command,
+    input: &str,
+    words: &[&str],
+) -> ResultOf<(String, String)> {
     let before = repo.everything()?;
     let mut child = command
         .stdin(Stdio::piped())
@@ -46,7 +56,7 @@ fn refused(repo: &Repo, command: &mut Command, input: &str, words: &[&str]) -> R
         assert!(message.contains(word), "`{word}` is not in: {message}");
     }
     assert!(before == repo.everything()?, "a file changed");
-    Ok(String::from_utf8(output.stdout)?)
+    Ok((String::from_utf8(output.stdout)?, message))
 }
 
 /// P10 in every scene and over all, and yes.
@@ -81,8 +91,12 @@ fn without_uvx_it_ends_at_once_and_writes_nothing() -> TestResult {
     let empty = tempfile::tempdir()?;
     let mut command = repo.command(&["look", "--p08", P08, "--p10", P10]);
     command.env("PATH", empty.path());
-    let words = ["`uvx` was not found", "nothing was written"];
-    let text = refused(&repo, &mut command, &yes_to_all(), &words)?;
+    let mut words = vec!["`uvx` was not found", "nothing was written"];
+    words.push("https://docs.astral.sh/uv/");
+    let (text, message) = said(&repo, &mut command, &yes_to_all(), &words)?;
+    // An option of `motion replay` only.
+    assert!(!message.contains("--save"), "{message}");
+    assert!(text.contains("only after its question"), "{text}");
     assert!(!text.contains("[q]"), "it asked something: {text}");
     Ok(())
 }

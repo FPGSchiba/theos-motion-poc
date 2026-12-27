@@ -59,6 +59,9 @@ const OVER_ALL: &Keys<Preference> = &[
     ("q", None),
 ];
 
+/// What the overall answer is called where the answers of the scenes have their names.
+const ALL_SCENES: &str = "over all ten scenes";
+
 const TO_WRITE: &Keys<()> = &[("y", Some(())), ("n", None), ("q", None)];
 
 /// Shows each pair and asks about it, then asks over all of them, and at last whether to write the
@@ -90,6 +93,7 @@ pub fn ask(
         let Some(answer) = dialogue.pair(scene, &title, &mut || show(index))? else {
             return Ok(None);
         };
+        dialogue.say_back(scene, answer)?;
         answers.push(answer);
     }
     let question = "\nOver all ten scenes, which do you prefer? \
@@ -97,6 +101,7 @@ pub fn ask(
     let Some(overall) = dialogue.choose(question, OVER_ALL)? else {
         return Ok(None);
     };
+    dialogue.say_back(ALL_SCENES, overall)?;
     let answers = Answers {
         scenes: answers,
         overall,
@@ -127,10 +132,13 @@ impl Dialogue<'_> {
             "walks"
         };
         loop {
+            // Before the viewer opens, so that it is clear what it shows.
+            writeln!(self.out, "\n{title}")?;
+            self.out.flush()?;
             let next = match show() {
                 Ok(()) => {
                     let question = format!(
-                        "\n{title}\nWhich {verb} better? \
+                        "Which {verb} better? \
                          [8] P08  [10] P10  [0] no difference  [r] show again  [q] stop"
                     );
                     self.choose(&question, OF_A_PAIR)?
@@ -138,7 +146,7 @@ impl Dialogue<'_> {
                 Err(error) if is_final(&error) => return Err(error),
                 Err(error) => {
                     let question = format!(
-                        "\n{title}\nThis pair could not be shown: {error:#}\n\
+                        "This pair could not be shown: {error:#}\n\
                          [r] show again  [q] stop"
                     );
                     self.choose(&question, OF_AN_UNSEEN_PAIR)?
@@ -178,14 +186,22 @@ impl Dialogue<'_> {
             writeln!(self.out, "  {scene:<20} {}", answer.text())?;
         }
         let overall = answers.overall.text();
-        writeln!(self.out, "  {:<20} {overall}\n", "over all ten scenes")
+        writeln!(self.out, "  {ALL_SCENES:<20} {overall}\n")
+    }
+
+    /// Says how an answer was understood, so that a slip is noticed at once.
+    fn say_back(&mut self, name: &str, answer: Preference) -> io::Result<()> {
+        writeln!(self.out, "{name}: {}", answer.text())
     }
 }
 
 /// Whether showing the pair again cannot repair `error`.
 fn is_final(error: &anyhow::Error) -> bool {
-    let is_no_uvx = |cause: &(dyn std::error::Error + 'static)| {
-        matches!(cause.downcast_ref(), Some(ViewerError::NoUvx))
-    };
-    error.downcast_ref::<Final>().is_some() || error.chain().any(is_no_uvx)
+    error.downcast_ref::<Final>().is_some() || is_no_uvx(error)
+}
+
+/// Whether `uvx` is missing.
+pub fn is_no_uvx(error: &anyhow::Error) -> bool {
+    let mut causes = error.chain();
+    causes.any(|cause| matches!(cause.downcast_ref(), Some(ViewerError::NoUvx)))
 }

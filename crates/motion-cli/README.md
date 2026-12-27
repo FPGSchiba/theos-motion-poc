@@ -69,13 +69,16 @@ the question comes at once.
 temporary `--out`.
 
 - The inputs are checked as by `motion compare`, and each recording once more right before it is shown.
-- An unknown answer is asked again, and `r` shows the pair again. A pair that could not be shown cannot
-  be judged, only shown again.
+- An unknown answer is asked again, and `r` shows the pair again. A pair that could not be shown, also
+  because a recording changed or cannot be read, cannot be judged, only shown again. `r` checks the
+  recordings again.
+- Each answer is said back as it was understood (`walk-bumps-2: P10`), so that a `1` typed too early
+  and a `0` after it are noticed.
 - In a terminal, a line typed before its question does not count. Through a pipe every line does.
 - At the end all answers are listed, and only `y` writes them, to a file that must not exist yet.
 
-`q`, the end of the input, Ctrl+C, `n` at the end, a missing `uvx` and a recording that changed stop it
-with exit code 1. Then nothing was written, the message says so, and the next run begins with the first
+`q`, the end of the input, Ctrl+C, `n` at the end, and a missing `uvx` or git stop it with exit code 1.
+Then nothing was written, the message says so, and the next run begins with the first
 pair. After Ctrl+C a viewer that is still open has to be closed by hand.
 
 ## `motion eval`
