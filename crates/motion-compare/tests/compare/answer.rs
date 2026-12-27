@@ -127,12 +127,12 @@ fn every_measure_of_the_table_has_a_row() {
 fn what_varies_less_compares_the_two_spreads() {
     for (peak, momentum, words) in [
         (3.8, 7.5, "peak speed (3.8 % against 7.5 %)"),
-        (7.5, 3.8, "change of momentum (7.5 % against 3.8 %)"),
+        (7.5, 3.8, "change of momentum (3.8 % against 7.5 %)"),
         (3.8, 3.8, "both the same (3.8 %)"),
         // They differ, so they must not look the same.
         (3.81, 3.84, "peak speed (3.81 % against 3.84 %)"),
         // The limits of the peak speed count here as in its own row.
-        (12.04, 7.6, "change of momentum (12.04 % against 7.6 %)"),
+        (12.04, 7.6, "change of momentum (7.6 % against 12.04 %)"),
         (12.04, 12.04, "both the same (12.04 %)"),
     ] {
         let page = page(|files| {
@@ -221,6 +221,37 @@ fn a_condition_that_the_page_cannot_read_is_named() {
         });
         assert!(message.starts_with(&format!("the report: `{name}`")));
         assert!(message.contains(&format!("as `{condition}`")), "{message}");
+    }
+}
+
+// AC: MP-11.2
+#[test]
+fn an_answer_that_its_rows_contradict_is_refused() {
+    let fails = |files: &mut Files| set(&mut files.r2, "survived", &[], 94.0);
+    let look_open = |files: &mut Files| files.look = None;
+    let reports = [
+        (report(|_| {}), "yes"),
+        (report(fails), "not yet"),
+        (report(look_open), "open"),
+    ];
+    for (values, needed) in reports {
+        for given in ["yes", "not yet", "open"] {
+            let mut results = wrapped(values.clone());
+            let mut answers = results.values.iter_mut();
+            let value = answers.find(|value| value.name == "answer").unwrap();
+            set_condition(value, "verdict", text(given));
+            let page = answer(&results);
+            if given == needed {
+                assert!(page.is_ok());
+                continue;
+            }
+            assert_eq!(
+                page.unwrap_err().to_string(),
+                format!(
+                    "the report: `answer` is `{given}`, but its rows of R2 and R3 give `{needed}`"
+                )
+            );
+        }
     }
 }
 

@@ -10,8 +10,10 @@ Can a physically simulated human in Rapier, trained with PPO inside Rapier, foll
 | Learns to stand in Rapier without a helper | not yet | R2: 69 of 100 episodes (95 needed) |
 | Follows the clip | not yet | joint error 2.3 cm (below 5 cm needed); foot sliding 68 mm per step (below 20 mm needed) |
 | Survives shoves | yes | 0.05 falls per minute (at most 0.1), 1 in 19.7 minutes; 0 on the fixed scenes with shoves (none allowed); with the helper at 20 % of its limits |
-| Needs clearly less help | yes | 22.4 % of the weight on bumps against 60.0 % without learning (at most 30.0 % needed) |
+| Needs clearly less help | yes | the helper carries 22.4 % of the body's weight on bumps, against 60.0 % without learning (at most 30.0 % needed) |
 | Looks better | open | Jann has not looked at the ten scenes yet |
+
+R1 to R4 are the questions of the proof of concept. R1 measures the body without learning, which only plays the clip (P08). R2 is a policy that learns to stand. R3 is a policy that learns to follow the clip (P10). The helper is an invisible force at the pelvis that keeps the body up; its share is the part of the body's weight that it carries.
 
 ## Every measure
 
@@ -20,7 +22,7 @@ Can a physically simulated human in Rapier, trained with PPO inside Rapier, foll
 | R1 | Helper share while walking on ±5 cm bumps, settings where the doll stays up and keeps pace | 60.0 % | good: below 70 %; in between: 70–90 %; bad: above 90 % at every setting, or never stays up | good |
 | R1 | Standard deviation of peak fist speed over 100 punches from different walk steps | 12.04 % | good: 3–12 %; in between: 1–3 % or 12–20 %; bad: below 1 % or above 20 % | in between |
 | R1 | Peak fist speed against the clip's own | 93.0 % | good: at least 80 %; in between: 50–80 %; bad: below 50 % | good |
-| R1 | Which varies less: peak speed or change of momentum | change of momentum (12.04 % against 7.6 %) | recorded, no limit | recorded |
+| R1 | Which varies less: peak speed or change of momentum | change of momentum (7.6 % against 12.04 %) | recorded, no limit | recorded |
 | R2 | shove episodes of 30 s without a helper | 69 of 100 episodes | Survives 95 of 100 | fail |
 | R2 | Throughput in steps per second | 9120 steps per second | recorded | recorded |
 | R3 | Helper share on bumps | 22.4 % | at most half of the best R1 setting that stayed up | pass |
@@ -35,7 +37,7 @@ Can a physically simulated human in Rapier, trained with PPO inside Rapier, foll
 
 Every cell is P08 / P10; helper share and joint error cover only the time before a fall.
 
-| Scene | Falls | Measured time (s) | Helper share (%) | Side share (%) | Joint error (cm) | Foot sliding (mm per step) |
+| Scene | Falls | Measured time (s) | Helper share (%) | Sideways help (%) | Joint error (cm) | Foot sliding (mm per step) |
 | --- | --- | --- | --- | --- | --- | --- |
 | walk-flat | 0 / 0 | 0.5 / 0.5 | 80.8 / 4.9 | 0.0 / 0.0 | 1.0 / 1.5 | 91 / 8 |
 | walk-bumps-1 | 0 / 0 | 0.5 / 0.5 | 81.1 / 5.2 | 0.0 / 0.0 | 2.0 / 2.5 | 91 / 8 |

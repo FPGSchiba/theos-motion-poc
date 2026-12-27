@@ -132,6 +132,7 @@ fn a_share_near_its_limit_shows_both_with_the_same_digits() {
     assert_eq!(answer, "yes");
     assert_eq!(
         measures,
-        "30.43 % of the weight on bumps against 60.9 % without learning (at most 30.45 % needed)"
+        "the helper carries 30.43 % of the body's weight on bumps, against 60.9 % without learning \
+         (at most 30.45 % needed)"
     );
 }

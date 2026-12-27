@@ -1,7 +1,8 @@
 //! The text of `answer.md`, made from the report alone.
 //!
 //! Every verdict, the counts and the answer are read from the report. Nothing is judged here
-//! again, and a value that the page needs and does not find is an error, never a hole.
+//! again; an answer that does not follow from the verdicts is refused. A value that the page needs
+//! and does not find is an error, never a hole.
 
 mod markdown;
 mod numbers;
@@ -14,7 +15,7 @@ use motion_formats::results::Results;
 use crate::error::CompareError;
 use crate::find::{Values, number_of, one, text_of, unknown_text};
 use crate::measures::{Verdict, table, verdict_of};
-use crate::report::{ANSWER, NOT_YET, OPEN, YES};
+use crate::report::{ANSWER, NOT_YET, OPEN, YES, in_words};
 use rows::Row;
 
 /// The first line of the page, which tells it from a file that somebody wrote.
@@ -26,11 +27,17 @@ const QUESTION: &str = "Can a physically simulated human in Rapier, trained with
     Rapier, follow animation clips, survive shoves, and need clearly less invisible help than the \
     same body without training?";
 
+/// What a reader has to know to read the tables.
+const TERMS: &str = "R1 to R4 are the questions of the proof of concept. R1 measures the body \
+    without learning, which only plays the clip (P08). R2 is a policy that learns to stand. R3 is a \
+    policy that learns to follow the clip (P10). The helper is an invisible force at the pelvis \
+    that keeps the body up; its share is the part of the body's weight that it carries.";
+
 /// The page. The same report gives the same bytes.
 ///
 /// # Errors
 /// A value or a condition that the page needs and the report does not have, has twice, or has with
-/// a text that is not known. Only the values of the ten scenes may be missing.
+/// a text that is not known, and an answer that its rows contradict. Only the values of the ten scenes may be missing.
 pub fn answer(report: &Results) -> Result<String, CompareError> {
     let values = Values::of_report(report);
     let rows = rows::read(values)?;
@@ -39,6 +46,7 @@ pub fn answer(report: &Results) -> Result<String, CompareError> {
         QUESTION.to_owned(),
         headline(values, &rows)?,
         parts::table(values, &rows)?,
+        TERMS.to_owned(),
         "## Every measure".to_owned(),
         every_measure(&rows),
         "## The ten fixed scenes, P08 next to P10".to_owned(),
@@ -67,17 +75,35 @@ fn headline(values: Values<'_>, rows: &[Row]) -> Result<String, CompareError> {
         format!("; {} {verb} open: {}", open.len(), open.join(", "))
     };
 
-    let answer = one(values, ANSWER, &[])?;
-    match text_of(values, answer, "verdict")? {
-        YES => Ok(format!("**Yes.** All {count} measures passed.")),
-        NOT_YET => Ok(format!(
+    Ok(match checked_answer(values, rows)? {
+        YES => format!("**Yes.** All {count} measures passed."),
+        NOT_YET => format!(
             "**Not yet.** {} of {count} measures failed: {}{is_open}",
             failed.len(),
             failed.join(", ")
-        )),
-        OPEN => Ok(format!("**Open.** No measure failed{is_open}")),
-        other => Err(unknown_text(values, answer, "verdict", other)),
+        ),
+        _ => format!("**Open.** No measure failed{is_open}"),
+    })
+}
+
+/// The answer of the report, which must be the one that its rows of R2 and R3 give. Else the
+/// headline would say something else than the tables below it.
+fn checked_answer(values: Values<'_>, rows: &[Row]) -> Result<&'static str, CompareError> {
+    let answer = one(values, ANSWER, &[])?;
+    let found = text_of(values, answer, "verdict")?;
+    if ![YES, NOT_YET, OPEN].contains(&found) {
+        return Err(unknown_text(values, answer, "verdict", found));
     }
+    let of_parts = rows.iter().filter(|row| row.entry.part.is_some());
+    let needed = in_words(verdict_of(of_parts.map(|row| row.verdict)));
+    if found == needed {
+        return Ok(needed);
+    }
+    Err(CompareError::Contradiction {
+        file: values.file().to_owned(),
+        found: found.to_owned(),
+        needed,
+    })
 }
 
 /// The measures with this verdict, each once and with its values in brackets.

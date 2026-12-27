@@ -10,8 +10,10 @@ Can a physically simulated human in Rapier, trained with PPO inside Rapier, foll
 | Learns to stand in Rapier without a helper | yes | R2: 97 of 100 episodes (95 needed) |
 | Follows the clip | yes | joint error 2.3 cm (below 5 cm needed); foot sliding 14 mm per step (below 20 mm needed) |
 | Survives shoves | yes | 0.05 falls per minute (at most 0.1), 1 in 19.7 minutes; 0 on the fixed scenes with shoves (none allowed); with the helper at 20 % of its limits |
-| Needs clearly less help | yes | 22.4 % of the weight on bumps against 60.0 % without learning (at most 30.0 % needed) |
+| Needs clearly less help | yes | the helper carries 22.4 % of the body's weight on bumps, against 60.0 % without learning (at most 30.0 % needed) |
 | Looks better | yes | Jann prefers P10 |
+
+R1 to R4 are the questions of the proof of concept. R1 measures the body without learning, which only plays the clip (P08). R2 is a policy that learns to stand. R3 is a policy that learns to follow the clip (P10). The helper is an invisible force at the pelvis that keeps the body up; its share is the part of the body's weight that it carries.
 
 ## Every measure
 
@@ -35,7 +37,7 @@ Can a physically simulated human in Rapier, trained with PPO inside Rapier, foll
 
 Every cell is P08 / P10; helper share and joint error cover only the time before a fall.
 
-| Scene | Falls | Measured time (s) | Helper share (%) | Side share (%) | Joint error (cm) | Foot sliding (mm per step) |
+| Scene | Falls | Measured time (s) | Helper share (%) | Sideways help (%) | Joint error (cm) | Foot sliding (mm per step) |
 | --- | --- | --- | --- | --- | --- | --- |
 | walk-flat | 0 / 0 | 0.5 / 0.5 | 80.8 / 4.9 | 0.0 / 0.0 | 1.0 / 1.5 | 91 / 8 |
 | walk-bumps-1 | 0 / 0 | 0.5 / 0.5 | 81.1 / 5.2 | 0.0 / 0.0 | 2.0 / 2.5 | 91 / 8 |

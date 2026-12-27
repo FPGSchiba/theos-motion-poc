@@ -257,20 +257,17 @@ fn number(
     Ok(format!("{text}{unit}"))
 }
 
-/// The peak speed stands first in both cases, as in the name of the measure.
+/// The number of the one that is named stands first.
 fn varies_less(values: Values<'_>, momentum: f64) -> Result<String, CompareError> {
     let peak = one(values, "peak_limb_speed_spread", &[("question", "R1")])?.value;
     // Its own limits count here too, so that it looks the same as in its own row.
     let [a, b, c, d] = SPREAD_LIMITS;
     let peak_text = numbers::text(peak, 1, &[a, b, c, d, momentum]);
-    let both = format!(
-        "{peak_text} % against {} %",
-        numbers::text(momentum, 1, &[peak])
-    );
+    let momentum_text = numbers::text(momentum, 1, &[peak]);
     Ok(if peak < momentum {
-        format!("peak speed ({both})")
+        format!("peak speed ({peak_text} % against {momentum_text} %)")
     } else if momentum < peak {
-        format!("change of momentum ({both})")
+        format!("change of momentum ({momentum_text} % against {peak_text} %)")
     } else {
         format!("both the same ({peak_text} %)")
     })

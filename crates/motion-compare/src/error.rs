@@ -116,6 +116,16 @@ pub enum CompareError {
         /// The text that it has.
         found: String,
     },
+    /// The answer of a report is not the one that its rows give.
+    #[error("{file}: `answer` is `{found}`, but its rows of R2 and R3 give `{needed}`")]
+    Contradiction {
+        /// The report.
+        file: String,
+        /// The answer that it has.
+        found: String,
+        /// The answer that follows from its rows.
+        needed: &'static str,
+    },
     /// A recording is of another scene than the one it is given for.
     #[error("{file}: `scene.name` is `{found}`, not `{needed}`")]
     OtherScene {

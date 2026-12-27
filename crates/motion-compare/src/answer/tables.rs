@@ -39,7 +39,7 @@ pub(super) fn scenes(values: Values<'_>) -> Result<String, CompareError> {
             "Falls",
             "Measured time (s)",
             "Helper share (%)",
-            "Side share (%)",
+            "Sideways help (%)",
             "Joint error (cm)",
             "Foot sliding (mm per step)",
         ],

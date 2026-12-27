@@ -26,6 +26,11 @@ impl<'a> Values<'a> {
         }
     }
 
+    /// What messages call the file.
+    pub fn file(self) -> &'a str {
+        self.file
+    }
+
     /// Every value `name`, in the order of the file.
     pub fn named(self, name: &str) -> impl Iterator<Item = &'a Measure> {
         self.all.iter().filter(move |value| value.name == name)

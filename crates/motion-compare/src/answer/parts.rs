@@ -53,7 +53,8 @@ fn phrase(values: Values<'_>, row: &Row) -> Result<String, CompareError> {
         "falls_per_minute" => format!("{value} ({needed}), {}", falls_in_minutes(values)?),
         "falls" => format!("{value} ({needed}); {}", helper_of_the_run(values)?),
         "helper_share" => format!(
-            "{value} of the weight on bumps against {} without learning ({needed})",
+            "the helper carries {value} of the body's weight on bumps, against {} without \
+             learning ({needed})",
             rows::best_helper_share(values)?
         ),
         _ => value.clone(),
