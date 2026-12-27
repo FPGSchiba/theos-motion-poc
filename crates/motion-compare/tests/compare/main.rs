@@ -9,5 +9,8 @@ mod measures;
 mod recorded_values;
 mod recordings;
 mod refusals;
+mod report;
+mod report_file;
+mod report_scenes;
 mod support;
 mod umbrella;

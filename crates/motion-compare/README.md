@@ -11,6 +11,7 @@ and runs no simulation: its caller loads the results and the recordings and hand
 | [`recordings`](src/recordings.rs) | whether the two recordings of a fixed scene belong to the results and to each other; three values are measured again |
 | [`recordings/values`](src/recordings/values.rs) | the values that are measured again, and how near they must be |
 | [`look`](src/look.rs) | the values of `look.json`, what was said about the ten scenes, and how they are read back |
+| [`report`](src/report.rs) | the values of `comparison.json`: judged rows, measures passed, the answer, the scene values and the files, from `judge` and the results |
 | [`measures`](src/measures.rs) | the table of measures with their limits, the verdicts, and `judge` |
 | [`measures/read`](src/measures/read.rs) | where the values of each measure are |
 | [`measures/rules`](src/measures/rules.rs) | the limits as numbers |
