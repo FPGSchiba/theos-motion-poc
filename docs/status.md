@@ -84,3 +84,7 @@ pass  github
   window (it needs `uv`) and ends when the window is closed.
 - P11: keep `runs/imitation` and `runs/imitation-fixed-scenes` in the main checkout. The second folder holds the
   recordings of the ten fixed scenes that P11 shows next to P08's; git ignores both.
+- P11, the fifth measure of R3: on 2026-12-27 Jann compared P08 and P10 in rerun and clearly prefers P10
+  ("looks sooo much better. And nearly like an animation"). Opened for that were `walk-shoves-1`, `walk-bumps-1`
+  and `walk-flat`; the measure asks for all ten scenes, so P11 shows the other seven too. P08's recordings are in
+  `runs/p08-fixed-scenes`, made with `motion sweep --recordings`.
