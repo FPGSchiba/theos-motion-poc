@@ -324,9 +324,9 @@ CI has no recordings, so tests make synthetic episodes and result files and say 
 **Agreed with P12,** whose spec session ran at the same time:
 
 - P11 has decision 0017, P12 has 0018. P12 adds R4 after the build of P11 is merged.
-- P12 may need version 3 of the scene format. Episodes hold a scene, so the recordings of §3.1 could no
-  longer be read. If Jann chooses that change, its PR merges only after `look.json`, `comparison.json`
-  and `answer.md` are on `main` (§5.8).
+- P12 brings version 3 of the scene format. Episodes hold a scene, so the recordings of §3.1 can then no
+  longer be read. Its contract PR merges only after `look.json`, `comparison.json` and `answer.md` are
+  on `main` (§5.8). **The session that merges them tells the P12 session,** which waits for it.
 
 ## 9. Risks
 
