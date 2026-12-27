@@ -124,8 +124,8 @@ fn at_the_end_of_the_hold_the_velocity_is_the_central_difference_of_the_track() 
     let mut moving = 0.0_f64;
     for part in FREE {
         let [first, last] = [&before, &after].map(|p| turn_of(&body, p, part));
-        // The velocity is in the frame of the joint, as the rotation difference from the first.
-        let want = log(first.inverse() * last) / 0.002;
+        // Seen from the parent, as the contract asks (docs/contracts/README.md).
+        let want = log(last * first.inverse()) / 0.002;
         let got = vec3(state(&body, &pose, part).angular_velocity);
         let error = (got - want).length();
         assert!(
