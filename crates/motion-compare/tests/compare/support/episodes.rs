@@ -93,6 +93,12 @@ fn header(scene: &str, side: Side) -> Header {
         panic!("the synthetic files have physics settings");
     };
     header.physics = physics;
+    // Each side has its own helper, which a pair may differ in.
+    let helper = header.scene.helper.as_mut().unwrap();
+    helper.stiffness = match side {
+        Side::P08 => 2000.0,
+        Side::P10 => 500.0,
+    };
     // Two runs, so two commits.
     (header.controller, header.conditions, header.commit) = match side {
         Side::P08 => (

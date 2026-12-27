@@ -203,6 +203,14 @@ pub enum CompareError {
         /// The number.
         number: f64,
     },
+    /// A judgement names a scene of which no pair of recordings was given.
+    #[error("{file}: the scene `{scene}` has no pair of recordings to be checked against")]
+    NoPair {
+        /// The file of the judgement.
+        file: String,
+        /// The scene.
+        scene: &'static str,
+    },
     /// A judgement was made of another recording.
     #[error("{file}: `{key}` of the scene `{scene}` is not the hash of the recording of {side}")]
     OtherRecording {

@@ -180,4 +180,6 @@ fn a_judgement_of_other_recordings_is_refused() {
     let nine = &pairs(None)[..9];
     let message = judgement.check(nine).unwrap_err().to_string();
     assert!(message.contains("`walk-punch`"), "{message}");
+    assert!(message.contains("no pair of recordings"), "{message}");
+    assert!(!message.contains("hash"), "{message}");
 }

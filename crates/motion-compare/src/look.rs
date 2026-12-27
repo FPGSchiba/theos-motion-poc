@@ -7,7 +7,7 @@ use motion_formats::conditions::{ConditionValue, Conditions};
 use motion_formats::results::Measure;
 
 use crate::error::CompareError;
-use crate::find::{describe, name_of, text_of};
+use crate::find::{self, name_of, text_of};
 use crate::inputs::Source;
 use crate::recordings::{FIXED_SCENES, Pair, Side};
 
@@ -123,7 +123,7 @@ impl Judgement {
         }
         let scenes = FIXED_SCENES
             .into_iter()
-            .map(|scene| Looked::of(source, scene, &of_scenes))
+            .map(|scene| Looked::of(source, scene))
             .collect::<Result<_, _>>()?;
         let overall = only(source, &overall, || format!("`{NAME}` over all scenes"))?;
         Ok(Self {
@@ -152,11 +152,17 @@ impl Judgement {
     pub fn check(&self, pairs: &[Pair]) -> Result<(), CompareError> {
         for looked in &self.scenes {
             let pair = pairs.iter().find(|pair| pair.scene() == looked.scene);
+            let Some(pair) = pair else {
+                return Err(CompareError::NoPair {
+                    file: self.file.clone(),
+                    scene: looked.scene,
+                });
+            };
             for (side, sha256) in [
                 (Side::P08, looked.p08_sha256.as_str()),
                 (Side::P10, looked.p10_sha256.as_str()),
             ] {
-                if pair.map(|pair| pair.sha256(side)) != Some(sha256) {
+                if pair.sha256(side) != sha256 {
                     return Err(CompareError::OtherRecording {
                         file: self.file.clone(),
                         scene: looked.scene,
@@ -171,11 +177,9 @@ impl Judgement {
 }
 
 impl Looked {
-    /// The only value of `scene` in `values`, whose answer is checked although nothing reads it.
-    fn of(source: &Source, scene: &'static str, values: &[&Measure]) -> Result<Self, CompareError> {
-        let fits = |value: &&&Measure| matches!(scene_of(value), Some(ConditionValue::Text(text)) if text == scene);
-        let found: Vec<_> = values.iter().filter(fits).copied().collect();
-        let value = only(source, &found, || describe(NAME, &[("scene", scene)]))?;
+    /// The only value of `scene`, whose answer is checked although nothing reads it.
+    fn of(source: &Source, scene: &'static str) -> Result<Self, CompareError> {
+        let value = find::one(source, NAME, &[("scene", scene)])?;
         answer_of(source, value)?;
         Ok(Self {
             scene,

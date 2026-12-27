@@ -43,7 +43,6 @@ fn the_fixed_scenes_are_those_of_the_real_r1() {
     assert_eq!(named, BTreeSet::from(FIXED_SCENES));
 }
 
-// AC: MP-11.1
 #[test]
 fn a_side_has_a_name_and_a_title() {
     assert_eq!(BOTH.map(Side::name), ["P08", "P10"]);
