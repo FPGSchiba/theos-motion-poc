@@ -1,6 +1,6 @@
 //! A later clip that is held at a time of its own until a step. Every clip is synthetic.
 
-use motion_clips::rotation::about_y;
+use motion_clips::rotation::{about_y, log, vec3};
 use motion_clips::{JointState, Pose};
 use motion_drive::{DriveError, Track};
 use motion_formats::body::Body;
@@ -112,6 +112,29 @@ fn after_the_hold_the_clip_plays_on_from_where_it_stood() {
     let pose = track.pose(3.05).expect("a pose");
     let speed = state(&body, &pose, "right_forearm").angular_velocity[1].abs();
     assert!(speed > 5.0, "the elbow opens again: {speed} rad/s");
+}
+
+#[test]
+fn at_the_end_of_the_hold_the_velocity_is_the_central_difference_of_the_track() {
+    let body = human();
+    let track = held_punch(&body);
+    // 1 ms either side of 3.0 s: the clip stands before, and plays on after.
+    let [before, after] = [2.999, 3.001].map(|t| track.pose(t).expect("a pose"));
+    let pose = track.pose(3.0).expect("a pose");
+    let mut moving = 0.0_f64;
+    for part in FREE {
+        let [first, last] = [&before, &after].map(|p| turn_of(&body, p, part));
+        // The velocity is in the frame of the joint, as the rotation difference from the first.
+        let want = log(first.inverse() * last) / 0.002;
+        let got = vec3(state(&body, &pose, part).angular_velocity);
+        let error = (got - want).length();
+        assert!(
+            error < 1e-3 * (1.0 + want.length()),
+            "{part}: {got} and {want}"
+        );
+        moving = moving.max(got.length());
+    }
+    assert!(moving > 1.0, "the free joints move at most {moving} rad/s");
 }
 
 #[test]
