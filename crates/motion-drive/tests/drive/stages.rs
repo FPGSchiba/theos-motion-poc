@@ -8,7 +8,7 @@ use motion_clips::rotation::{array, quat};
 use motion_drive::{LoadedClip, Stage, Track};
 use motion_formats::body::Body;
 use motion_formats::clip::Clip;
-use motion_formats::scene::SceneClip;
+use motion_formats::scene::{Hold, SceneClip};
 
 use crate::synthetic::{punch, walk, walk_scene};
 
@@ -24,10 +24,11 @@ pub fn time(step: u32) -> f64 {
 
 /// A clip and when it plays, as a scene writes it.
 pub struct Played {
-    clip: Clip,
+    pub clip: Clip,
     pub file: String,
     pub start_step: u32,
     pub from: Option<f32>,
+    pub hold: Option<Hold>,
 }
 
 /// `clip` from its start, from `start_step` on.
@@ -37,6 +38,7 @@ pub fn played(clip: &Clip, start_step: u32) -> Played {
         file: "clips/synthetic.clip.json".to_owned(),
         start_step,
         from: None,
+        hold: None,
     }
 }
 
@@ -56,7 +58,7 @@ pub fn stage_of(body: &Body, yaw: f32, clips: &[Played]) -> Stage {
                 file: c.file.clone(),
                 start_step: c.start_step,
                 from: c.from,
-                hold: None,
+                hold: c.hold,
             })
             .collect(),
     );
