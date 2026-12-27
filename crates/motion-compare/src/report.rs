@@ -45,15 +45,20 @@ pub fn values(inputs: &Inputs) -> Result<Vec<Measure>, CompareError> {
 /// verdict.
 #[must_use]
 pub fn is_report(results: &Results) -> bool {
+    results.question.is_none() && verdict(results).is_some()
+}
+
+/// The verdict of the only value `answer` of `results`: `yes`, `not yet` or `open` in a report.
+#[must_use]
+pub fn verdict(results: &Results) -> Option<&str> {
     let mut answers = results.values.iter().filter(|value| value.name == ANSWER);
-    let one = answers.next();
-    let has_verdict = one.is_some_and(|value| {
-        matches!(
-            value.conditions.as_ref().and_then(|all| all.get("verdict")),
-            Some(ConditionValue::Text(_))
-        )
-    });
-    results.question.is_none() && answers.next().is_none() && has_verdict
+    let (Some(answer), None) = (answers.next(), answers.next()) else {
+        return None;
+    };
+    match answer.conditions.as_ref()?.get("verdict")? {
+        ConditionValue::Text(verdict) => Some(verdict),
+        ConditionValue::Number(_) => None,
+    }
 }
 
 /// A value with these conditions.

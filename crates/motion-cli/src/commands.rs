@@ -5,9 +5,11 @@
 //! [`Command::run`]. A command with an exit code of its own (`train`, which passes on the
 //! trainer's) has `pub fn run(args: &Args) -> anyhow::Result<ExitCode>`, and its arm returns that.
 //! What a command will write is listed and checked with `commands/outputs.rs`, and written with
-//! `commands/files.rs`.
+//! `commands/files.rs`. Nothing is overwritten, with one exception: `compare` replaces the files of
+//! its last run (`commands/compare/replace.rs`).
 
 mod bench;
+mod compare;
 mod eval;
 mod fetch_clips;
 mod files;
@@ -28,6 +30,12 @@ use clap::Subcommand;
 pub enum Command {
     /// Time a step of the simulation with several dolls and write a results file.
     Bench(bench::Args),
+    /// Judge the results of R1 to R3: write the report, its page, and recordings that show P08 next
+    /// to P10.
+    ///
+    /// Run it from the root of the repository: the results, the recordings and the files it writes
+    /// are relative to the current folder. It replaces the files of its last run.
+    Compare(compare::Args),
     /// Play a trained checkpoint on its task and write the results file of the task's question.
     ///
     /// Run it from the root of the repository: the body, the clips and the scenes are relative to
@@ -63,6 +71,7 @@ impl Command {
     pub fn run(self) -> anyhow::Result<ExitCode> {
         match self {
             Self::Bench(args) => bench::run(args)?,
+            Self::Compare(args) => compare::run(&args)?,
             Self::Eval(args) => eval::run(&args)?,
             Self::FetchClips(args) => fetch_clips::run(args)?,
             Self::Measure(args) => measure::run(args)?,

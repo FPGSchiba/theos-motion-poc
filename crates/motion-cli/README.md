@@ -19,6 +19,38 @@ records which build it was. Nothing else should run on the machine meanwhile.
 `--internal-pgs-iterations` (at least 1) sets Rapier's `num_internal_pgs_iterations`; without it the
 standard settings are used, and the file records the value.
 
+## `motion compare`
+
+```text
+motion compare [--r1 docs/results/r1.json] [--r2 docs/results/r2.json] [--r3 docs/results/r3.json]
+               [--look docs/results/look.json]
+               [--p08 runs/p08-fixed-scenes] [--p10 runs/imitation-fixed-scenes]
+               [--rrd runs/comparison]
+               [--out docs/results/comparison.json] [--answer docs/results/answer.md]
+```
+
+Judges the results of R1 to R3 by the limits of the umbrella spec (`motion-compare`) and simulates
+nothing. Every option has the default shown. Run it from the root of the repository.
+
+It writes, in this order:
+
+- **`--rrd`**: `<scene>.rrd` for each of the ten fixed scenes, P08 left and P10 right, for the
+  rerun viewer. The folder is created when it is missing, and may not be in the folder of `--out` or
+  `--answer`, which holds results only.
+- **`--out`**: the report, a results file (`docs/contracts/results.md`) with every measure, its limit
+  and its verdict.
+- **`--answer`**: the page for a reader, made from the report as it was written.
+
+Everything is read and checked first. `--p08` and `--p10` hold `<scene>.episode.msgpack` for each of the
+ten scenes; other files there do not matter. Each recording must be whole and belong to the results:
+the same physics settings, setting or checkpoint, and the same values when it is measured again.
+`--look` is the judgement of the ten scenes. Without the option and without a file at its default, the
+preference is open and the command says so; a file named by hand must exist, and must have been made of
+these recordings.
+
+The command replaces the files of its last run (see [What is refused](#what-is-refused)). Each file is
+written beside its place and renamed, so a failure leaves the old one whole.
+
 ## `motion eval`
 
 ```text
@@ -118,6 +150,11 @@ Nothing is overwritten, and everything the command will write is checked before 
 - a folder that is, or lies below, something that is no folder.
 
 Paths are compared as absolute paths, with links followed and upper and lower case taken as the same.
+
+`compare` is checked in the same way, with one exception: what it writes may exist, because it follows
+from its inputs. It refuses a folder in the place of a file, a file at `--out` that is not its report,
+and one at `--answer` that does not begin with the first line of its page. An old `<scene>.rrd` is
+replaced whatever it holds.
 
 ## `motion replay`
 
