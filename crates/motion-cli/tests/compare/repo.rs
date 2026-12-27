@@ -1,25 +1,18 @@
-//! The working folder of the tests of `motion compare`: synthetic results files and recordings that
-//! agree with each other, at the places where the command looks for them.
+//! The working folder of the tests of `motion compare`, and how they run it.
 
 use std::collections::BTreeMap;
-use std::fs::{self, File};
+use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 use motion_compare::answer::FIRST_LINE;
-use motion_compare::recordings::{FIXED_SCENES, Side, file_name};
+use motion_compare::recordings::{FIXED_SCENES, file_name};
 use motion_drive::clips::sha256_hex;
-use motion_formats::episode::EpisodeWriter;
 use motion_formats::results::{self, Measure, Results};
-use motion_metrics::Episode;
 
-use crate::episodes::episode;
-use crate::results::{Files, conditions_of, text};
+use crate::inputs::{P08, P10, write_inputs};
+use crate::results::{conditions_of, text};
 use crate::{ResultOf, TestResult};
-
-/// The folders of the recordings, as the command has them by default.
-pub const P08: &str = "runs/p08-fixed-scenes";
-pub const P10: &str = "runs/imitation-fixed-scenes";
 
 fn git(dir: &Path, args: &[&str]) -> TestResult {
     let output = Command::new("git")
@@ -37,15 +30,6 @@ fn git(dir: &Path, args: &[&str]) -> TestResult {
     Ok(())
 }
 
-fn write_episode(path: &Path, episode: &Episode) -> TestResult {
-    let mut writer = EpisodeWriter::new(File::create_new(path)?, episode.header())?;
-    for step in episode.steps() {
-        writer.step(step)?;
-    }
-    writer.finish(episode.end().reason)?;
-    Ok(())
-}
-
 /// A working folder for the command.
 pub struct Repo {
     dir: tempfile::TempDir,
@@ -59,24 +43,11 @@ impl Repo {
             .prefix("motion compare ")
             .tempdir()?;
         let at = dir.path();
-        for folder in ["docs/results", P08, P10] {
-            fs::create_dir_all(at.join(folder))?;
-        }
-        let files = Files::of_episodes();
-        for (name, results) in [("r1", &files.r1), ("r2", &files.r2), ("r3", &files.r3)] {
-            let path = at.join(format!("docs/results/{name}.json"));
-            fs::write(path, results::save(results)?)?;
-        }
-        for scene in FIXED_SCENES {
-            for (side, folder) in [(Side::P08, P08), (Side::P10, P10)] {
-                let path = at.join(folder).join(file_name(scene));
-                write_episode(&path, &episode(scene, side))?;
-            }
-        }
+        let look = write_inputs(at)?;
         git(at, &["init", "--quiet"])?;
         let commit = ["commit", "--quiet", "--allow-empty", "--message", "first"];
         git(at, &commit)?;
-        let look = files.look.ok_or("the synthetic files have a judgement")?;
+        let look = look.ok_or("the synthetic files have a judgement")?;
         Ok(Self { dir, look })
     }
 

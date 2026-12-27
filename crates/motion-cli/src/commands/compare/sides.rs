@@ -3,7 +3,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use anyhow::Context;
+use anyhow::{Context, bail};
 use motion_compare::recordings::{FIXED_SCENES, Pair, Recording, Side, check_pair, file_name};
 use motion_compare::{Sides, Source};
 use motion_drive::clips::sha256_hex;
@@ -70,9 +70,20 @@ impl SideArgs {
 
 impl Scene {
     /// The two recordings with the names of their views, P08 first.
-    pub fn titled(&self) -> [Titled; 2] {
-        [(&self.p08, Side::P08), (&self.p10, Side::P10)]
-            .map(|(path, side)| Titled::new(path, side.title()))
+    ///
+    /// They are read again when they are shown, so call this right before: it checks that they are
+    /// still the ones that were checked.
+    ///
+    /// # Errors
+    /// A recording that changed since then or cannot be read.
+    pub fn titled(&self) -> anyhow::Result<[Titled; 2]> {
+        let titled = |path: &Path, side: Side| {
+            if sha256_hex(&read(path)?) != self.pair.sha256(side) {
+                bail!("{} changed since it was checked", path.display());
+            }
+            Ok(Titled::new(path, side.title()))
+        };
+        Ok([titled(&self.p08, Side::P08)?, titled(&self.p10, Side::P10)?])
     }
 }
 

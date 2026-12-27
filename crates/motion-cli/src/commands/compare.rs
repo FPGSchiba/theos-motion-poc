@@ -11,8 +11,11 @@
 mod replace;
 mod results_text;
 mod sides;
+#[cfg(test)]
+mod tests;
 
 use std::fs;
+use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, bail};
@@ -68,6 +71,12 @@ pub struct Args {
 /// file that cannot be written.
 pub fn run(args: &Args) -> anyhow::Result<()> {
     let targets = Targets::of(args)?;
+    let (text, scenes) = report(args)?;
+    targets.write(&scenes, &text)
+}
+
+/// Reads and checks everything: the text of the report, and the scenes.
+fn report(args: &Args) -> anyhow::Result<(String, Vec<Scene>)> {
     let provenance = motion_provenance::of_process().context("cannot read the provenance")?;
     let r2 = source(&args.r2)?;
     let look = look(args.look.as_deref())?;
@@ -81,13 +90,15 @@ pub fn run(args: &Args) -> anyhow::Result<()> {
     let text = results_text(None, provenance, physics, inputs.seeds(), values(&inputs)?)?;
     // A report that gives no page is found here, before anything is written.
     read_report(&text)?;
-    targets.write(&scenes, &text)
+    Ok((text, scenes))
 }
 
 /// The judgement at `given`, which must exist, or the one at the default place, if there is one.
 fn look(given: Option<&Path>) -> anyhow::Result<Option<Source>> {
     let path = given.unwrap_or(Path::new(LOOK));
-    if given.is_none() && !path.exists() {
+    // Only where nothing is. What is there but cannot be read is an error of `source`.
+    let is_missing = |error: &io::Error| error.kind() == ErrorKind::NotFound;
+    if given.is_none() && path.symlink_metadata().is_err_and(|e| is_missing(&e)) {
         tracing::warn!("{LOOK} is not there: the preference is open");
         return Ok(None);
     }
@@ -99,6 +110,16 @@ fn read_report(text: &str) -> anyhow::Result<(Results, String)> {
     let report = results::load(text)?;
     let page = answer(&report)?;
     Ok((report, page))
+}
+
+/// Makes the page `answer` from the report at `out`, and gives the report. It is read from the
+/// file, so that the page says what a reader of the report finds.
+fn write_page(out: &Path, answer: &Path) -> anyhow::Result<Results> {
+    let written =
+        fs::read_to_string(out).with_context(|| format!("cannot read {}", out.display()))?;
+    let (report, page) = read_report(&written)?;
+    replace(answer, &page)?;
+    Ok(report)
 }
 
 /// Everything the command writes.
@@ -149,16 +170,19 @@ impl Targets {
     /// Writes the pairs, then the report `text`, and last the page.
     fn write(&self, scenes: &[Scene], text: &str) -> anyhow::Result<()> {
         for scene in scenes {
-            let [p08, p10] = scene.titled();
+            let [p08, p10] = scene.titled()?;
             write_rrd(&p08, Some(&p10), &self.pair(scene.pair.scene())?.path)?;
         }
         let (out, answer) = (&self.out.path, &self.answer.path);
         replace(out, text)?;
-        // From the file, so that the page says what a reader of the report finds.
-        let written =
-            fs::read_to_string(out).with_context(|| format!("cannot read {}", out.display()))?;
-        let (report, page) = read_report(&written)?;
-        replace(answer, &page)?;
+        let report = write_page(out, answer).with_context(|| {
+            format!(
+                "the new report {} is written, but the page {} is still as it was: run the \
+                 command again to make it",
+                out.display(),
+                answer.display()
+            )
+        })?;
         let (count, folder) = (scenes.len(), self.rrd.path.display());
         tracing::info!("wrote {count} pairs to {folder}");
         tracing::info!("wrote {} and {}", out.display(), answer.display());

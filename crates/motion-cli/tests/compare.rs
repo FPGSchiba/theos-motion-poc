@@ -7,28 +7,29 @@
 
 use std::collections::BTreeSet;
 use std::ffi::OsString;
-use std::fs::{self, File};
-use std::io::BufReader;
+use std::fs;
 use std::path::Path;
 
 use motion_compare::answer::{FIRST_LINE, answer};
-use motion_compare::recordings::FIXED_SCENES;
+use motion_compare::recordings::{FIXED_SCENES, Side};
 use motion_compare::report::is_report;
-use re_log_encoding::Decoder;
-use rerun::StoreKind;
-use rerun::components::Text;
-use rerun::log::{Chunk, LogMsg};
 
 #[path = "../../motion-compare/tests/compare/support/episodes.rs"]
 mod episodes;
+#[path = "compare/inputs.rs"]
+mod inputs;
 #[path = "compare/refused.rs"]
 mod refused;
 #[path = "compare/repo.rs"]
 mod repo;
 #[path = "../../motion-compare/tests/compare/support/results.rs"]
 mod results;
+#[path = "compare/rrd.rs"]
+mod rrd;
 
-use repo::{P08, Repo, stderr, succeeded};
+use inputs::P08;
+use repo::{Repo, stderr, succeeded};
+use rrd::{shares_of, shown};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 type ResultOf<T> = Result<T, Box<dyn std::error::Error>>;
@@ -37,47 +38,37 @@ const REPORT: &str = "docs/results/comparison.json";
 const PAGE: &str = "docs/results/answer.md";
 const PAIRS: &str = "runs/comparison";
 
-/// The names of the 3D views of an `.rrd`, sorted.
-fn views(rrd: &Path) -> ResultOf<Vec<String>> {
-    let mut found = Vec::new();
-    for message in Decoder::<LogMsg>::decode_eager(BufReader::new(File::open(rrd)?))? {
-        let LogMsg::ArrowMsg(store, message) = message? else {
-            continue;
-        };
-        if store.kind() != StoreKind::Blueprint {
-            continue;
-        }
-        let chunk = Chunk::from_arrow_msg(&message)?;
-        let texts = |component: &'static str| -> Vec<String> {
-            chunk
-                .iter_component::<Text>(component.into())
-                .flat_map(|texts| texts.as_slice().to_vec())
-                .map(|text| text.to_string())
-                .collect()
-        };
-        if texts("ViewBlueprint:class_identifier").contains(&"3D".to_owned()) {
-            found.extend(texts("ViewBlueprint:display_name"));
-        }
-    }
-    found.sort();
-    Ok(found)
-}
-
 fn names_in(folder: &Path) -> std::io::Result<BTreeSet<OsString>> {
     fs::read_dir(folder)?
         .map(|entry| entry.map(|entry| entry.file_name()))
         .collect()
 }
 
-/// That each of the ten scenes, and nothing else, has a recording with both sides by name.
+/// That two lists of shares are the same, but for the rounding of the plot.
+fn assert_near(found: &[f64], expected: &[f64], what: &str) {
+    assert_eq!(found.len(), expected.len(), "{what}");
+    for (found, expected) in found.iter().zip(expected) {
+        assert!(
+            (found - expected).abs() < 1e-6,
+            "{what}: {found} {expected}"
+        );
+    }
+}
+
+/// That each of the ten scenes, and nothing else, has a recording that shows P08's episode of the
+/// scene as A and P10's as B, by name and by what is drawn.
 fn assert_pairs(repo: &Repo) -> TestResult {
     let pairs = repo.path(PAIRS);
-    let expected = FIXED_SCENES.map(|scene| format!("{scene}.rrd"));
-    let names: BTreeSet<_> = expected.iter().map(OsString::from).collect();
-    assert_eq!(names_in(&pairs)?, names);
-    for name in &expected {
-        let views = views(&pairs.join(name))?;
-        assert_eq!(views, ["A: P08, no learning", "B: P10, learned"], "{name}");
+    let names = FIXED_SCENES.map(|scene| OsString::from(format!("{scene}.rrd")));
+    assert_eq!(names_in(&pairs)?, BTreeSet::from(names));
+    for scene in FIXED_SCENES {
+        let shown = shown(&pairs.join(format!("{scene}.rrd")))?;
+        let views = ["A: P08, no learning", "B: P10, learned"];
+        assert_eq!(shown.views, views, "{scene}");
+        for (shares, side) in shown.shares.iter().zip([Side::P08, Side::P10]) {
+            let what = format!("{scene}, {}", side.name());
+            assert_near(shares, &shares_of(scene, side), &what);
+        }
     }
     Ok(())
 }

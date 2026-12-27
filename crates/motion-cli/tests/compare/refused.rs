@@ -1,11 +1,15 @@
 //! What `motion compare` refuses. Every target of an earlier run is there, and stays as it was.
 
 use std::fs;
+use std::path::Path;
+#[cfg(windows)]
+use std::process::Command;
 
 use motion_compare::recordings::file_name;
 
 use crate::TestResult;
-use crate::repo::{P08, P10, Repo, stderr};
+use crate::inputs::{P08, P10};
+use crate::repo::{Repo, stderr};
 
 /// Runs the command, which must fail with `words` in its message and change nothing.
 fn refused(repo: &Repo, args: &[&str], words: &[&str]) -> TestResult {
@@ -125,4 +129,38 @@ fn a_results_file_of_another_question_is_refused() -> TestResult {
     let repo = Repo::with_old()?;
     let args = ["--r2", "docs/results/r3.json"];
     refused(&repo, &args, &["docs/results/r3.json", "`question` is R3"])
+}
+
+/// Makes a link that leads nowhere at `look.json` in `folder`.
+#[cfg(unix)]
+fn dangling_look(folder: &Path) -> TestResult {
+    Ok(std::os::unix::fs::symlink(
+        "nowhere",
+        folder.join("look.json"),
+    )?)
+}
+
+/// The same as a junction, since on Windows only some users may make links.
+#[cfg(windows)]
+fn dangling_look(folder: &Path) -> TestResult {
+    let made = Command::new("cmd")
+        .args(["/C", "mklink", "/J", "look.json", "nowhere"])
+        .current_dir(folder)
+        .output()?;
+    assert!(made.status.success(), "{}", stderr(&made));
+    Ok(())
+}
+
+// AC: MP-11.1
+#[test]
+fn a_judgement_that_cannot_be_read_is_not_taken_for_none() -> TestResult {
+    let repo = Repo::new()?;
+    dangling_look(&repo.path("docs/results"))?;
+    let output = repo.compare(&[])?;
+    let message = stderr(&output);
+    assert_eq!(output.status.code(), Some(1), "{message}");
+    let words = "cannot read docs/results/look.json";
+    assert!(message.contains(words), "{message}");
+    assert!(!repo.path("docs/results/answer.md").exists());
+    Ok(())
 }
