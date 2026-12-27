@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 use motion_formats::scene::HelperSettings;
 use serde::Deserialize;
 
+use super::reward::TERMS;
 use super::schedule::RECOVERY_STEPS;
 use crate::TaskError;
 use crate::config::{self, refuse};
@@ -29,9 +30,6 @@ pub const BOX: [f64; 3] = [0.30, 0.25, 0.15];
 /// What `pause_steps` may be. The next guard is laid over the last punch [`RECOVERY_STEPS`] after its due
 /// step and has its full weight 15 steps later; no notice comes before that.
 const PAUSE_LIMIT: StepRange = StepRange::new(RECOVERY_STEPS + 15, PAUSE.high);
-
-/// The reward terms of the strike, both tracking terms, in their order after the shared ones.
-const TERMS: [&str; 2] = ["strike_position", "strike_speed"];
 
 /// The settings of the strike task; every key is required and an unknown key is an error.
 #[derive(Clone, Debug, PartialEq, Deserialize)]

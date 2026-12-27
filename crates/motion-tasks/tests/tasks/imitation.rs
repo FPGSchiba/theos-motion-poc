@@ -77,11 +77,11 @@ impl Buffers {
         }
     }
 
-    pub fn reset(&mut self, env: &mut Imitation, seed: u64) {
+    pub fn reset(&mut self, env: &mut impl Environment, seed: u64) {
         env.reset(seed, &mut self.observation).expect("reset");
     }
 
-    pub fn step(&mut self, env: &mut Imitation, action: &[f32]) -> Outcome {
+    pub fn step(&mut self, env: &mut impl Environment, action: &[f32]) -> Outcome {
         env.step(action, &mut self.observation, &mut self.rewards)
             .expect("step")
     }
@@ -97,7 +97,7 @@ pub fn stage(scene: Scene) -> Stage {
 }
 
 /// Every number of a step but its rewards, which P08 has none of, as bits.
-fn bits(step: &Step) -> Vec<u32> {
+pub fn bits(step: &Step) -> Vec<u32> {
     let mut all = vec![step.step];
     let mut put = |numbers: &[f32]| all.extend(numbers.iter().map(|x| x.to_bits()));
     for part in &step.parts {

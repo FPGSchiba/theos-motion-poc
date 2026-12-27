@@ -6,7 +6,7 @@ use std::path::Path;
 use motion_clips::ClipSampler;
 use motion_drive::BLEND_SECONDS;
 use motion_drive::clips::LoadedClip;
-use motion_formats::body::Body;
+use motion_formats::body::{Body, Part};
 use motion_metrics::is_striker;
 
 use super::settings::{Settings, StrikeSettings};
@@ -51,26 +51,36 @@ impl Files {
             ],
             root,
         )?;
-        check_part(&body, &settings.strike.part)?;
-        cyclic(&walk.sampler)?;
-        check_punch(&punch.sampler, &settings.strike)?;
-        Ok(Self { body, walk, punch })
+        let files = Self { body, walk, punch };
+        files.check(&settings.strike)?;
+        Ok(files)
+    }
+
+    /// Checks that the body and the clips can be used as `strike` says; gives the place of the part that
+    /// strikes, in body order.
+    ///
+    /// # Errors
+    /// Those of [`Files::load`] that are [`TaskError::Settings`].
+    pub(super) fn check(&self, strike: &StrikeSettings) -> Result<usize, TaskError> {
+        let part = place_of(&self.body, &strike.part)?;
+        cyclic(&self.walk.sampler)?;
+        check_punch(&self.punch.sampler, strike)?;
+        Ok(part)
     }
 }
 
-/// `name` is a part of `body` with the role `Striker`.
-fn check_part(body: &Body, name: &str) -> Result<(), TaskError> {
-    let found = body.parts.iter().find(|part| part.name == name);
-    if found.is_some_and(is_striker) {
-        return Ok(());
-    }
-    Err(refuse(
-        "strike.part",
-        format!(
-            "the body {} has no part `{name}` with the role Striker",
-            body.name
-        ),
-    ))
+/// The place of the part `name` of `body`, which has the role `Striker`.
+fn place_of(body: &Body, name: &str) -> Result<usize, TaskError> {
+    let is_it = |part: &Part| part.name == name && is_striker(part);
+    body.parts.iter().position(is_it).ok_or_else(|| {
+        refuse(
+            "strike.part",
+            format!(
+                "the body {} has no part `{name}` with the role Striker",
+                body.name
+            ),
+        )
+    })
 }
 
 /// The punch can be laid over the walk from `hold_frame` on, and has the frame of its peak.
