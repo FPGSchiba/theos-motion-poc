@@ -1,6 +1,6 @@
 //! The rules of a scene that a parser cannot see, apart from the body.
 
-use super::{HelperSettings, Pose, Scene, SceneClip, Shove};
+use super::{HelperSettings, Hold, Pose, Scene, SceneClip, Shove};
 use crate::checks::Checks;
 use crate::error::FormatError;
 use crate::ground;
@@ -56,8 +56,28 @@ fn clip_rules(checks: &mut Checks, clips: &[SceneClip], steps: u32) {
         if let Some(from) = clip.from {
             checks.not_negative(format_args!("{at}.from"), from);
         }
+        if let Some(hold) = clip.hold {
+            hold_rules(checks, index, clip, hold);
+        }
         previous = Some(clip.start_step);
     }
+}
+
+fn hold_rules(checks: &mut Checks, index: usize, clip: &SceneClip, hold: Hold) {
+    let at = format!("clips[{index}].hold");
+    checks.require(index > 0, &at, "must not be on the base clip");
+    let key = format!("{at}.at");
+    checks.finite(&key, &[hold.at]);
+    checks.require(
+        !hold.at.is_finite() || hold.at >= clip.from.unwrap_or(0.0).max(0.0),
+        &key,
+        "must not be before the start of the clip",
+    );
+    checks.require(
+        hold.until_step >= clip.start_step,
+        format!("{at}.until_step"),
+        "must not be before the start of the clip",
+    );
 }
 
 fn shove_rules(checks: &mut Checks, index: usize, shove: &Shove, steps: u32) {

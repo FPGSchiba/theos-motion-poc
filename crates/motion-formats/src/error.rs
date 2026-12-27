@@ -2,6 +2,9 @@
 
 use std::fmt;
 
+use crate::envelope::{Format, versions_read};
+use crate::scene::Scene;
+
 /// One broken rule of a file: where it is and what is wrong.
 ///
 /// The message is fixed text of ours. It never repeats a value from the file, so a hostile file
@@ -31,7 +34,10 @@ pub enum FormatError {
         expected: &'static str,
     },
     /// The file is of a version this build does not read. There is no migration.
-    #[error("version {version} of the `{format}` format is not supported")]
+    #[error(
+        "version {version} of the `{format}` format is not supported{}",
+        read_note(format)
+    )]
     UnsupportedVersion {
         /// The `format` key of the file.
         format: &'static str,
@@ -63,6 +69,16 @@ pub enum FormatError {
         /// Steps read before the stream ended.
         steps: u32,
     },
+}
+
+/// Says which versions are read, for the one format that reads more than one. Every other format
+/// reads only version 1, and its message stays short.
+fn read_note(format: &str) -> String {
+    if format == Scene::NAME {
+        format!(", only {}", versions_read::<Scene>())
+    } else {
+        String::new()
+    }
 }
 
 fn parse_message(path: &str, line: Option<usize>, message: &str) -> String {

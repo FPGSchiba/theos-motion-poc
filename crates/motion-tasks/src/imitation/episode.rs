@@ -161,6 +161,7 @@ impl Task {
                 file: self.settings.clip.clone(),
                 start_step: 0,
                 from: Some(from),
+                hold: None,
             }]),
             shoves: (!shoves.is_empty()).then_some(shoves),
             helper: self.level.helper(&self.settings.helper),
