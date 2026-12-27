@@ -145,12 +145,22 @@ fn check_physics(
     physics: &PhysicsSettings,
     other: &str,
 ) -> Result<(), CompareError> {
-    let keys = settings(source)?.differences(physics);
+    check_same_physics(&source.file, settings(source)?, physics, other)
+}
+
+/// `found` are the settings of `file`, and `physics` those of the file `other`.
+pub(crate) fn check_same_physics(
+    file: &str,
+    found: &PhysicsSettings,
+    physics: &PhysicsSettings,
+    other: &str,
+) -> Result<(), CompareError> {
+    let keys = found.differences(physics);
     if keys.is_empty() {
         return Ok(());
     }
     Err(CompareError::Physics {
-        file: source.file.clone(),
+        file: file.to_owned(),
         other: other.to_owned(),
         keys,
     })

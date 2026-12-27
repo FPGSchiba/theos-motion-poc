@@ -4,14 +4,11 @@ use motion_compare::judge;
 use motion_formats::conditions::ConditionValue;
 use motion_formats::results::{Physics, Question, Results};
 
-use crate::support::{Files, Point, double, find, remove, set, set_condition};
-
-const STARTS: Point<'_> = &[("scene", "walk-punch-starts")];
-const PUNCHES: Point<'_> = &[("scene", "walk-punch-starts"), ("part", "right_hand")];
-const BUMPS: Point<'_> = &[("controller", "policy"), ("scenes", "bumps")];
-const WALKS: Point<'_> = &[("controller", "policy"), ("scenes", "walks")];
-const SHOVES: Point<'_> = &[("controller", "policy"), ("scenes", "shoves")];
-const GENERATED: Point<'_> = &[("controller", "policy"), ("scenes", "generated-shoves")];
+use crate::support::change::{
+    BUMPS, GENERATED, PUNCHES, Point, SHOVES, STARTS, WALKS, double, find, remove, set,
+    set_condition,
+};
+use crate::support::results::Files;
 
 /// A change of the value of a name at a point.
 type Change = fn(&mut Results, &str, Point<'_>);

@@ -1,8 +1,9 @@
-//! Why results files cannot be compared.
+//! Why results files and recordings cannot be compared.
 
 use motion_formats::results::Question;
+use motion_metrics::{BrokenAt, MetricsError};
 
-/// Why results files cannot be compared. Every message names the file and the value or key.
+/// Why results files and recordings cannot be compared. Every message names the file and the value or key.
 #[derive(Debug, thiserror::Error)]
 pub enum CompareError {
     /// A file answers another question than the one it is given for.
@@ -91,6 +92,133 @@ pub enum CompareError {
         /// The file of R1.
         file: String,
     },
+    /// A condition of a value is missing, or a number where a text is needed or the reverse.
+    #[error("{file}: {value} has no {kind} as `{condition}`")]
+    NoCondition {
+        /// The file.
+        file: String,
+        /// The name of the value and its point.
+        value: String,
+        /// The name of the condition.
+        condition: &'static str,
+        /// What it must be: a text or a number.
+        kind: &'static str,
+    },
+    /// A recording is of another scene than the one it is given for.
+    #[error("{file}: `scene.name` is `{found}`, not `{needed}`")]
+    OtherScene {
+        /// The recording.
+        file: String,
+        /// The scene that it holds.
+        found: String,
+        /// The scene that it is given for.
+        needed: String,
+    },
+    /// A recording of P08 was made under another setting than the scenes of R1.
+    #[error("{file}: `conditions` are {found}, but {r1_file} lists the scene under {setting}")]
+    OtherSetting {
+        /// The recording.
+        file: String,
+        /// The conditions that it has.
+        found: String,
+        /// The file of R1.
+        r1_file: String,
+        /// The setting of that file.
+        setting: String,
+    },
+    /// A recording of P10 was made by another policy than the one of R3.
+    #[error("{file}: `controller` is `{found}`, but {r3_file} is of `{needed}`")]
+    OtherPolicy {
+        /// The recording.
+        file: String,
+        /// The controller that it names.
+        found: String,
+        /// The file of R3.
+        r3_file: String,
+        /// The controller that this file asks for.
+        needed: String,
+    },
+    /// The two recordings of a scene do not show the same thing.
+    #[error("{file}: `{}` differs from {other}; only the helper may", .keys.join("`, `"))]
+    PairDiffers {
+        /// The recording of P10.
+        file: String,
+        /// The recording of P08.
+        other: String,
+        /// The keys of the header that differ.
+        keys: Vec<&'static str>,
+    },
+    /// A recording holds a number that cannot be measured.
+    #[error("{file}: the recording is broken at {at}")]
+    BrokenRecording {
+        /// The recording.
+        file: String,
+        /// Where the first such number is.
+        at: BrokenAt,
+    },
+    /// A recording cannot be measured.
+    #[error("{file}: the recording cannot be measured: {error}")]
+    NotMeasured {
+        /// The recording.
+        file: String,
+        /// What is wrong with it.
+        error: MetricsError,
+    },
+    /// A recording gives another value than the results.
+    #[error(
+        "{file}: {value} is {} when measured again, but {} in {results_file}",
+        number_text(*.found),
+        number_text(*.listed)
+    )]
+    OtherValue {
+        /// The recording.
+        file: String,
+        /// The name of the value and its point.
+        value: String,
+        /// The value of the recording, if it gives one.
+        found: Option<f64>,
+        /// The results file.
+        results_file: String,
+        /// The value of that file, if it has one.
+        listed: Option<f64>,
+    },
+    /// A judgement names a scene that is none of the ten.
+    #[error("{file}: `prefers_p10` has the scene `{scene}`, which is no fixed scene")]
+    UnknownScene {
+        /// The file of the judgement.
+        file: String,
+        /// The scene.
+        scene: String,
+    },
+    /// An answer is none of the three, or does not fit its number.
+    #[error(
+        "{file}: {value} is {number}, which does not fit its answer: `P10` is 1, `P08` and \
+         `no difference` are 0, and there is no other"
+    )]
+    Answer {
+        /// The file of the judgement.
+        file: String,
+        /// The name of the value and its point, the answer included.
+        value: String,
+        /// The number.
+        number: f64,
+    },
+    /// A judgement was made of another recording.
+    #[error("{file}: `{key}` of the scene `{scene}` is not the hash of the recording of {side}")]
+    OtherRecording {
+        /// The file of the judgement.
+        file: String,
+        /// The scene.
+        scene: &'static str,
+        /// The side.
+        side: &'static str,
+        /// The condition that holds the hash.
+        key: &'static str,
+    },
+}
+
+fn number_text(number: Option<f64>) -> String {
+    number.map_or_else(|| "missing".to_owned(), |number| number.to_string())
 }
 
 fn question_text(question: Option<Question>) -> String {

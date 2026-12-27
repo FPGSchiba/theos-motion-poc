@@ -284,17 +284,18 @@ pub fn judge(inputs: &Inputs) -> Result<Vec<Judged>, CompareError> {
     Ok(rows)
 }
 
-/// The verdict of several: fail when one fails, else open when one is open, else pass.
+/// The verdict of several: fail when one fails, else open when one is open, else pass. Of none at
+/// all it is open, since nothing was measured.
 ///
 /// This is for measures that pass or fail. The grades of R1 say "how far" and never fail a whole.
 pub fn verdict_of(verdicts: impl IntoIterator<Item = Verdict>) -> Verdict {
-    let mut whole = Verdict::Pass;
+    let mut whole = None;
     for verdict in verdicts {
         match verdict {
             Verdict::Fail => return Verdict::Fail,
-            Verdict::Open => whole = Verdict::Open,
-            _ => {}
+            Verdict::Open => whole = Some(Verdict::Open),
+            _ => whole = whole.or(Some(Verdict::Pass)),
         }
     }
-    whole
+    whole.unwrap_or(Verdict::Open)
 }

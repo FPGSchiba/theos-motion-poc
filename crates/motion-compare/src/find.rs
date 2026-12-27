@@ -52,11 +52,68 @@ pub(crate) fn describe(name: &str, point: &[(&str, &str)]) -> String {
     format!("`{name}` ({})", texts.join(", "))
 }
 
+/// The name of `measure` and its text conditions but for hashes, in the words of a message.
+pub(crate) fn name_of(measure: &Measure) -> String {
+    let texts: Vec<_> = measure
+        .conditions
+        .iter()
+        .flatten()
+        .filter_map(|(condition, value)| match value {
+            ConditionValue::Text(text) if !condition.ends_with("sha256") => {
+                Some((condition.as_str(), text.as_str()))
+            }
+            _ => None,
+        })
+        .collect();
+    describe(&measure.name, &texts)
+}
+
+/// The text of the condition `condition` of `measure`, which is a value of `source`.
+pub(crate) fn text_of<'a>(
+    source: &Source,
+    measure: &'a Measure,
+    condition: &'static str,
+) -> Result<&'a str, CompareError> {
+    match condition_of(measure, condition) {
+        Some(ConditionValue::Text(text)) => Ok(text),
+        _ => Err(no_condition(source, measure, condition, "text")),
+    }
+}
+
+/// The number of the condition `condition` of `measure`, which is a value of `source`.
+pub(crate) fn number_of(
+    source: &Source,
+    measure: &Measure,
+    condition: &'static str,
+) -> Result<f64, CompareError> {
+    match condition_of(measure, condition) {
+        Some(ConditionValue::Number(number)) => Ok(*number),
+        _ => Err(no_condition(source, measure, condition, "number")),
+    }
+}
+
+fn condition_of<'a>(measure: &'a Measure, condition: &str) -> Option<&'a ConditionValue> {
+    measure.conditions.as_ref()?.get(condition)
+}
+
+fn no_condition(
+    source: &Source,
+    measure: &Measure,
+    condition: &'static str,
+    kind: &'static str,
+) -> CompareError {
+    CompareError::NoCondition {
+        file: source.file.clone(),
+        value: name_of(measure),
+        condition,
+        kind,
+    }
+}
+
 fn has_texts(measure: &Measure, point: &[(&str, &str)]) -> bool {
     point.iter().all(|(condition, text)| {
-        let conditions = measure.conditions.as_ref();
         matches!(
-            conditions.and_then(|all| all.get(condition)),
+            condition_of(measure, condition),
             Some(ConditionValue::Text(found)) if found == text
         )
     })

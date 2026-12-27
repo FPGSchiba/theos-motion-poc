@@ -4,13 +4,10 @@
 use motion_compare::{Inputs, Judged, Limit, Part, Sides, Verdict, judge, table, verdict_of};
 use motion_formats::results::{self, Question};
 
-use crate::support::{Files, Point, remove, set, source};
-
-const PUNCHES: Point<'_> = &[("scene", "walk-punch-starts"), ("part", "right_hand")];
-const BUMPS: Point<'_> = &[("controller", "policy"), ("scenes", "bumps")];
-const WALKS: Point<'_> = &[("controller", "policy"), ("scenes", "walks")];
-const SHOVES: Point<'_> = &[("controller", "policy"), ("scenes", "shoves")];
-const GENERATED: Point<'_> = &[("controller", "policy"), ("scenes", "generated-shoves")];
+use crate::support::change::{
+    BUMPS, GENERATED, PUNCHES, Point, SHOVES, WALKS, find, remove, set, set_condition, source,
+};
+use crate::support::results::{Files, text};
 
 fn judged(change: impl FnOnce(&mut Files)) -> Vec<Judged> {
     let mut files = Files::valid();
@@ -165,6 +162,13 @@ fn one_fall_on_the_fixed_shoves_fails_beside_a_rate_of_zero() {
     assert_eq!(verdict_of(falls), Verdict::Fail);
 }
 
+/// Sets an answer of the judgement that does not prefer P10.
+fn answer(files: &mut Files, point: Point<'_>, answer: &str) {
+    let value = find(files.look.as_mut().unwrap(), "prefers_p10", point);
+    value.value = 0.0;
+    set_condition(value, "answer", text(answer));
+}
+
 // AC: MP-11.1
 #[test]
 fn the_preference_is_the_one_over_all_scenes() {
@@ -175,11 +179,14 @@ fn the_preference_is_the_one_over_all_scenes() {
     };
     assert_eq!(preference(|_| {}), (10.0, Verdict::Pass));
     // P08 and "no difference" both have the number 0.
-    let other = preference(|files| set(files.look.as_mut().unwrap(), "prefers_p10", &[], 0.0));
-    assert_eq!(other, (10.0, Verdict::Fail));
+    for change in [
+        (|files| answer(files, &[], "P08")) as fn(&mut Files),
+        |files| answer(files, &[], "no difference"),
+    ] {
+        assert_eq!(preference(change), (10.0, Verdict::Fail));
+    }
     let one_scene = preference(|files| {
-        let scene = [("scene", "walk-flat")];
-        set(files.look.as_mut().unwrap(), "prefers_p10", &scene, 0.0);
+        answer(files, &[("scene", "walk-flat")], "P08");
     });
     assert_eq!(one_scene, (10.0, Verdict::Pass));
     let no_file = preference(|files| files.look = None);
@@ -194,6 +201,13 @@ fn a_question_fails_before_it_is_open() {
     assert_eq!(verdict_of([Pass, Open, Pass]), Open);
     assert_eq!(verdict_of([Open, Fail, Pass]), Fail);
     assert_eq!(verdict_of([Fail, Open]), Fail);
+}
+
+// AC: MP-11.1
+#[test]
+fn nothing_measured_is_open() {
+    assert_eq!(verdict_of([]), Verdict::Open);
+    assert_eq!(verdict_of([Verdict::Recorded]), Verdict::Pass);
 }
 
 // AC: MP-11.1

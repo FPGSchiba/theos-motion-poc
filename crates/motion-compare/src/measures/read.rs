@@ -7,6 +7,7 @@ use super::{Verdict, rules};
 use crate::error::CompareError;
 use crate::find::{describe, one};
 use crate::inputs::{Inputs, Source};
+use crate::look::Judgement;
 
 /// The texts that some conditions of a value must have.
 type Point = &'static [(&'static str, &'static str)];
@@ -123,40 +124,15 @@ pub(super) fn r3_foot_sliding(inputs: &Inputs) -> Readings {
 }
 
 /// The value is how many scenes were looked at. The verdict is that of the preference over all of
-/// them, the one without a `scene`.
+/// them.
 pub(super) fn r3_preference(inputs: &Inputs) -> Readings {
     let Some(look) = inputs.look() else {
         return Ok(vec![looked_at(0, Verdict::Open)]);
     };
-    let (of_scenes, overall): (Vec<_>, Vec<_>) = look
-        .results
-        .values
-        .iter()
-        .filter(|value| value.name == PREFERENCE)
-        .partition(|value| has_scene(value));
-    let verdict = match overall.as_slice() {
-        [preference] => rules::r3_preference(preference.value),
-        others => return Err(not_one_preference(look, others.is_empty())),
-    };
-    let scenes = u32::try_from(of_scenes.len()).unwrap_or(u32::MAX);
+    let judgement = Judgement::of(look)?;
+    let verdict = rules::r3_preference(judgement.overall().number());
+    let scenes = u32::try_from(judgement.scenes()).unwrap_or(u32::MAX);
     Ok(vec![looked_at(scenes, verdict)])
-}
-
-const PREFERENCE: &str = "prefers_p10";
-
-fn has_scene(value: &Measure) -> bool {
-    let conditions = value.conditions.as_ref();
-    conditions.is_some_and(|all| all.get("scene").is_some())
-}
-
-fn not_one_preference(look: &Source, missing: bool) -> CompareError {
-    let file = look.file.clone();
-    let value = format!("`{PREFERENCE}` over all scenes");
-    if missing {
-        CompareError::Missing { file, value }
-    } else {
-        CompareError::Doubled { file, value }
-    }
 }
 
 fn looked_at(scenes: u32, verdict: Verdict) -> Reading {

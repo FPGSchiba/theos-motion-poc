@@ -2,7 +2,7 @@
 
 use motion_formats::results;
 
-use crate::support::Files;
+use crate::support::results::Files;
 
 #[test]
 fn the_synthetic_files_are_valid_results() {
