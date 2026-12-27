@@ -1,4 +1,5 @@
-//! What the policy does to the motor targets (P10 spec, §5.3): a correction on top of the clip's angles.
+//! What the policy does to the motor targets (P10 spec, §5.3): a correction on top of the clip's
+//! angles.
 
 use motion_formats::body::{Body, Limits};
 use motion_formats::episode::Target;
@@ -18,7 +19,7 @@ pub fn corrected(clip: f32, correction: f32, limits: &Limits) -> f32 {
 
 /// Adds one correction to the target of every motor axis of `body`, in axis-list order. The
 /// velocities stay the clip's.
-pub(crate) fn correct(targets: &mut [Target], corrections: &[f32], body: &Body) {
+pub(super) fn correct(targets: &mut [Target], corrections: &[f32], body: &Body) {
     let axes = body.joints.iter().flat_map(|joint| &joint.axes);
     for ((target, &correction), axis) in targets.iter_mut().zip(corrections).zip(axes) {
         target.angle = corrected(target.angle, correction, &axis.limits);
