@@ -32,6 +32,33 @@ pub struct Shown {
     pub end: Option<EndReason>,
 }
 
+/// An episode file to show and the name of its view.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Titled {
+    /// The file of the episode.
+    pub path: PathBuf,
+    /// The name of its view, after the letter of its side.
+    pub name: String,
+}
+
+impl Titled {
+    /// An episode file shown under `name`.
+    #[must_use]
+    pub fn new(path: &Path, name: &str) -> Self {
+        Self {
+            path: path.to_owned(),
+            name: name.to_owned(),
+        }
+    }
+
+    /// An episode file shown under the name of the file.
+    #[must_use]
+    pub fn by_file_name(path: &Path) -> Self {
+        let name = path.file_name().unwrap_or(path.as_os_str());
+        Self::new(path, &name.to_string_lossy())
+    }
+}
+
 /// Writes one or two episodes into the recording `out`.
 ///
 /// Missing folders are created and an old `out` is replaced, but only by a complete recording: it is
@@ -44,8 +71,8 @@ pub struct Shown {
 /// recording cannot be written. `out` is then as it was, but a folder that was created for it
 /// may stay.
 pub fn write_rrd(
-    first: &Path,
-    second: Option<&Path>,
+    first: &Titled,
+    second: Option<&Titled>,
     out: &Path,
 ) -> Result<Vec<Shown>, ViewerError> {
     // The episodes are opened first, so a wrong file name creates no folder.
@@ -62,12 +89,14 @@ pub fn write_rrd(
 /// An episode file whose header was read.
 struct Episode {
     path: PathBuf,
+    name: String,
     side: Side,
     reader: EpisodeReader<BufReader<File>>,
 }
 
 impl Episode {
-    fn open(path: &Path, side: Side) -> Result<Self, ViewerError> {
+    fn open(titled: &Titled, side: Side) -> Result<Self, ViewerError> {
+        let path = &titled.path;
         let reader = File::open(path)
             .map_err(FormatError::from)
             .and_then(|file| EpisodeReader::new(BufReader::new(file)))
@@ -76,16 +105,11 @@ impl Episode {
                 source,
             })?;
         Ok(Self {
-            path: path.to_owned(),
+            path: path.clone(),
+            name: titled.name.clone(),
             side,
             reader,
         })
-    }
-
-    /// The name of its view: the name of the file.
-    fn name(&self) -> String {
-        let name = self.path.file_name().unwrap_or(self.path.as_os_str());
-        name.to_string_lossy().into_owned()
     }
 
     /// Writes the steps to the stream, one at a time. `out` is only for the error.
@@ -132,7 +156,7 @@ fn record(
     writer: Writer<File>,
     out: &Path,
 ) -> Result<Vec<Shown>, ViewerError> {
-    let names: Vec<_> = episodes.iter().map(|e| (e.side, e.name())).collect();
+    let names: Vec<_> = episodes.iter().map(|e| (e.side, e.name.clone())).collect();
     let sink = FileSink::new_stream(writer, "episodes").map_err(|e| save(out, &e))?;
     // Otherwise `RERUN=off` in the environment drops everything without an error.
     let stream = RecordingStreamBuilder::new(APPLICATION)

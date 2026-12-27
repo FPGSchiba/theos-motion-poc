@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Context, bail};
 use motion_viewer::launch::open_viewer;
-use motion_viewer::replay::{Shown, write_rrd};
+use motion_viewer::replay::{Shown, Titled, write_rrd};
 use tempfile::TempDir;
 
 /// The name of the recording in the temporary folder.
@@ -39,12 +39,14 @@ pub fn run(args: Args) -> anyhow::Result<()> {
             save.display()
         );
     }
+    let first = Titled::by_file_name(&episode);
+    let second = second.as_deref().map(Titled::by_file_name);
     match save {
         Some(out) => {
-            warn_if_cut(&write_rrd(&episode, second.as_deref(), &out)?);
+            warn_if_cut(&write_rrd(&first, second.as_ref(), &out)?);
             Ok(())
         }
-        None => view(&episode, second.as_deref()),
+        None => view(&first, second.as_ref()),
     }
 }
 
@@ -56,9 +58,9 @@ fn is_rrd(path: &Path) -> bool {
 
 /// Writes the recording to a temporary folder, opens the viewer and removes the folder when the
 /// viewer is closed, also when it failed. A failure of the viewer wins over one of the removal.
-fn view(episode: &Path, second: Option<&Path>) -> anyhow::Result<()> {
+pub(super) fn view(first: &Titled, second: Option<&Titled>) -> anyhow::Result<()> {
     let folder = TempDir::new().context("cannot make a temporary folder for the recording")?;
-    let shown = viewed(&folder.path().join(TEMPORARY_RECORDING), episode, second);
+    let shown = viewed(&folder.path().join(TEMPORARY_RECORDING), first, second);
     let removed = folder
         .close()
         .context("cannot remove the temporary folder of the recording");
@@ -66,8 +68,8 @@ fn view(episode: &Path, second: Option<&Path>) -> anyhow::Result<()> {
     removed
 }
 
-fn viewed(rrd: &Path, episode: &Path, second: Option<&Path>) -> anyhow::Result<()> {
-    warn_if_cut(&write_rrd(episode, second, rrd)?);
+fn viewed(rrd: &Path, first: &Titled, second: Option<&Titled>) -> anyhow::Result<()> {
+    warn_if_cut(&write_rrd(first, second, rrd)?);
     tracing::info!("opening the viewer; the first start may download it with uvx (about 200 MB)");
     open_viewer(rrd)?;
     Ok(())
