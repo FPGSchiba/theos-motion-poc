@@ -18,7 +18,7 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
 | P09 | Standing task | 2 | done | #43 | #44 |
 | P10 | Imitation | 3 | done | #47 | #49 |
 | P11 | Comparison and answer | 4 | spec-pr | #55 | |
-| P12 | Strike toward a target (optional) | 4 | spec-pr | | |
+| P12 | Strike toward a target (optional) | 4 | spec-pr | #56 | |
 
 ## Active sessions
 
