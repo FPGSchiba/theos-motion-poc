@@ -20,10 +20,9 @@ from outside the workspace.
 ## Files and areas this phase touches
 
 - New: `crates/motion-compare/**`, `crates/motion-cli/src/commands/compare.rs`,
-  `crates/motion-cli/src/commands/compare/**`, `crates/motion-cli/src/commands/results_text.rs`,
-  `crates/motion-cli/tests/{compare.rs,compare_look.rs}`
+  `crates/motion-cli/src/commands/compare/**`, `crates/motion-cli/tests/{compare.rs,compare_look.rs}`
 - Changed: `crates/motion-viewer` (`replay.rs`, its tests, README), `crates/motion-cli` (`replay.rs`,
-  `outputs.rs`, `eval.rs`, `commands.rs`, `Cargo.toml`, README), `Cargo.toml` (one member path),
+  `outputs.rs`, `commands.rs`, `Cargo.toml`, README), `Cargo.toml` (one member path),
   `Cargo.lock`, `docs/status.md`, this plan
 - Protected and not changed on this branch: `docs/**` outside plans/status/results,
   `crates/motion-formats/**`, `.github/**`, `xtask/**`, `gate/**`, `[workspace.lints]`, `[tool.ruff]`. No
@@ -123,6 +122,8 @@ Where the spec leaves something open. Each is a `Ruling:` in the ledger and in t
 9. **A pair that could not be shown** can only be shown again or end the session; it cannot be judged. A
    missing `uvx` ends the command at once.
 10. **The unit** of `prefers_p10` and `answer` is `1`, that of counts `count`, as in the other results files.
+11. **`eval.rs` is not touched:** P12 owns `commands/eval*` in its build, so its private `results_text` stays there
+    and `compare/` has one of its own for its two commands.
 
 ---
 
@@ -410,16 +411,15 @@ Wording, fixed here within §5.5:
 ### Task 6: `motion compare`
 
 **Files:**
-- Create: `crates/motion-cli/src/commands/compare.rs`, `src/commands/compare/{sides,replace}.rs`,
-  `src/commands/results_text.rs`, `crates/motion-cli/tests/compare.rs`
-- Modify: `src/commands.rs`, `src/commands/{outputs,eval}.rs`, the callers of `results_text`, `Cargo.toml`,
-  `README.md`
+- Create: `crates/motion-cli/src/commands/compare.rs`, `src/commands/compare/{sides,replace,results_text}.rs`,
+  `crates/motion-cli/tests/compare.rs`
+- Modify: `src/commands.rs`, `src/commands/outputs.rs`, `Cargo.toml`, `README.md`
 
 **Interfaces:**
 - Consumes: Tasks 1 to 5; `motion_drive`'s `sha256_hex` when it is public, else `sha2` as a dependency.
 - Produces:
   ```rust
-  // results_text.rs: moved from eval.rs, with an optional question
+  // compare/results_text.rs: used by both commands
   pub fn results_text(question: Option<Question>, provenance: Provenance, physics: PhysicsSettings,
       seeds: Vec<u64>, values: Vec<Measure>) -> anyhow::Result<String>;
 

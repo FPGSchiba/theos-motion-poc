@@ -18,13 +18,14 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
 | P09 | Standing task | 2 | done | #43 | #44 |
 | P10 | Imitation | 3 | done | #47 | #49 |
 | P11 | Comparison and answer | 4 | in-progress | #55 | |
-| P12 | Strike toward a target (optional) | 4 | todo | | |
+| P12 | Strike toward a target (optional) | 4 | spec-pr | #56 | |
 
 ## Active sessions
 
 | Phase | Worktree | Branch | Owns | Uses |
 |---|---|---|---|---|
-| P11 | `.worktrees/P11-comparison` | `phase/P11-comparison` | `crates/motion-compare`; `compare*`, `replay.rs`, `outputs.rs` and `results_text.rs` in `crates/motion-cli/src/commands`; `write_rrd` in `crates/motion-viewer` | `docs/results/r1.json` to `r3.json`, the contracts `results` and `episode`, `motion-metrics` |
+| P11 | `.worktrees/P11-comparison` | `phase/P11-comparison` | `crates/motion-compare`; `compare*`, `replay.rs` and `outputs.rs` in `crates/motion-cli/src/commands`; `write_rrd` in `crates/motion-viewer` | `docs/results/r1.json` to `r3.json`, the contracts `results` and `episode`, `motion-metrics` |
+| P12 | `.worktrees/P12-strike-spec` | `spec/P12-strike` | `docs/specs/phases/P12-strike-toward-a-target.md`, `docs/decisions/0018-strikes-from-a-held-guard.md`; in the build `crates/motion-tasks`, `crates/motion-metrics/src/aim.rs`, `crates/motion-drive/src/track*`, `crates/motion-cli/src/commands/eval*`, `configs/strike.toml`; the contract `scene` (version 3) | the contracts `clip`, `layout`, `episode`, `strikes`, `results`; `docs/results/r1.json`; P11's `crates/motion-compare` once it is merged |
 
 ## Result questions
 
