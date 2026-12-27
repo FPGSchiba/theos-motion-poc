@@ -143,8 +143,9 @@ is compared with.
   until the start of step `until_step`, and then plays on from `at`. With `s = from + (t - start_step·dt)`
   and `t_at = start_step·dt + (at - from)`, the time in the clip at episode time `t` is `s` before
   `t_at`, `at` from `t_at` until `until_step·dt`, and `at + (t - until_step·dt)` from then on.
-  velocity is the track's usual central difference. A clip that reaches `at` only after
-  `until_step` is not held at all: its poses are those of the same clip without `hold`.
+  Within 1 ms of either end of the hold the velocity is the track's usual central difference. A
+  clip that reaches `at` only after `until_step` is not held at all: its poses are those of the same
+  clip without `hold`.
 - **Hold and blend.** The blends count in episode time, so a clip can blend in while it is held.
   The 0.5 s that a later clip has to play after its `from` include the hold.
 - **Only a later clip may have `hold`.** On the base it is refused, since the walk would stop.
