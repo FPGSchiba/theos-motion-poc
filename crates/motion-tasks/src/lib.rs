@@ -17,6 +17,7 @@ pub mod randomise;
 pub mod ranges;
 pub mod shoves;
 pub mod standing;
+pub mod strike;
 pub mod tracking;
 
 pub use error::TaskError;

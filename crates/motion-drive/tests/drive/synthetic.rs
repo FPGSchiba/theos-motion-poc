@@ -197,6 +197,34 @@ pub fn punch(body: &Body) -> Clip {
     )
 }
 
+/// A synthetic punch with the right hand from a guard, not cyclic, 2.4 s. Up to frame 32 the doll
+/// stands still with the elbow bent; from frame 32 to 42 the right arm extends, so that the hand is
+/// fastest at frame 37, with 5 to 9 m/s relative to the pelvis; from 1.0 to 1.5 s it goes back into the
+/// guard and stands still again. No joint turns by more than 0.25 rad in a step of 1/60 s.
+pub fn guard_punch(body: &Body) -> Clip {
+    let joint = |name: &str, t: f64| {
+        let reach = smooth((t * 60.0 - 32.0) / 10.0) - smooth((t - 1.0) / 0.5);
+        match name {
+            // The upper arm stays near forward; the elbow opens from the guard to nearly straight.
+            "right_upper_arm" => about_y_of(1.5 - 0.3 * reach),
+            "right_forearm" => about_y_of(1.9 - 1.65 * reach),
+            _ => DQuat::IDENTITY,
+        }
+    };
+    clip_of(
+        body,
+        &Motion {
+            name: "synthetic guard punch",
+            frames: 145,
+            cyclic: false,
+            tracked: &["right_upper_arm", "right_forearm"],
+            position: &|_| DVec3::new(0.0, PELVIS_Y, 0.0),
+            root: &|_| DQuat::IDENTITY,
+            joint: &joint,
+        },
+    )
+}
+
 /// The first clip of `walk_scene`, relative to the data folder.
 pub const WALK_FILE: &str = "clips/walk.clip.json";
 
