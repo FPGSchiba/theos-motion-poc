@@ -14,6 +14,7 @@ use inputs::{P08, P10, write_inputs};
 mod episodes;
 #[path = "../../../tests/compare/inputs.rs"]
 mod inputs;
+mod look;
 #[path = "../../../../motion-compare/tests/compare/support/results.rs"]
 mod results;
 
@@ -46,18 +47,23 @@ fn a_recording_that_changed_since_it_was_checked_is_not_shown() -> TestResult {
     let root = tempfile::tempdir()?;
     write_inputs(root.path())?;
     let (_, scenes) = args(root.path())?.sides.load()?;
-    for (scene, folder) in scenes.iter().zip([P08, P10]) {
-        scene.titled()?;
+    assert_eq!(scenes.len(), 10);
+    for scene in &scenes {
         let name = file_name(scene.pair.scene());
-        // Another whole recording, as a second run would leave it.
-        let path = root.path().join(folder).join(&name);
-        fs::copy(root.path().join(P08).join(file_name("walk-punch")), &path)?;
-        let error = scene.titled().expect_err("it changed").to_string();
-        assert!(error.contains(&path.display().to_string()), "{error}");
-        assert!(error.contains("changed since it was checked"), "{error}");
-        fs::remove_file(&path)?;
-        let error = scene.titled().expect_err("it is gone").to_string();
-        assert!(error.contains(&name), "{error}");
+        for (folder, other) in [(P08, P10), (P10, P08)] {
+            scene.titled()?;
+            let path = root.path().join(folder).join(&name);
+            let checked = fs::read(&path)?;
+            // Another whole recording, as a second run would leave it.
+            fs::copy(root.path().join(other).join(&name), &path)?;
+            let error = scene.titled().expect_err("it changed").to_string();
+            assert!(error.contains(&path.display().to_string()), "{error}");
+            assert!(error.contains("changed since it was checked"), "{error}");
+            fs::remove_file(&path)?;
+            let error = scene.titled().expect_err("it is gone").to_string();
+            assert!(error.contains(&path.display().to_string()), "{error}");
+            fs::write(&path, checked)?;
+        }
     }
     Ok(())
 }

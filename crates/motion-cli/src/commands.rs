@@ -35,7 +35,7 @@ pub enum Command {
     ///
     /// Run it from the root of the repository: the results, the recordings and the files it writes
     /// are relative to the current folder. It replaces the files of its last run.
-    Compare(compare::Args),
+    Compare(Box<compare::Args>),
     /// Play a trained checkpoint on its task and write the results file of the task's question.
     ///
     /// Run it from the root of the repository: the body, the clips and the scenes are relative to

@@ -114,12 +114,18 @@ impl Repo {
 
     /// `motion compare <args>` in this folder.
     pub fn compare(&self, args: &[&str]) -> std::io::Result<Output> {
-        Command::new(env!("CARGO_BIN_EXE_motion"))
+        self.command(args).output()
+    }
+
+    /// `motion compare <args>` in this folder, not started yet.
+    pub fn command(&self, args: &[&str]) -> Command {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_motion"));
+        command
             .current_dir(self.dir.path())
             .env_remove("RUST_LOG")
             .arg("compare")
-            .args(args)
-            .output()
+            .args(args);
+        command
     }
 
     /// Every file with its bytes and every folder, but for git's.

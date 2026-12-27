@@ -7,10 +7,16 @@
 //! Unlike the other commands it replaces its own files, since they follow from its inputs and it
 //! runs again once somebody has looked at the scenes. A report or a page that is not its own is
 //! never replaced (`compare/replace.rs`), so no results file is lost.
+//!
+//! `motion compare look` (`compare/look.rs`) asks which side walks better. Its file holds a
+//! judgement, so it replaces nothing.
 
+mod ask;
+mod look;
 mod replace;
 mod results_text;
 mod sides;
+mod terminal;
 #[cfg(test)]
 mod tests;
 
@@ -39,6 +45,8 @@ const LOOK: &str = "docs/results/look.json";
 #[derive(Debug, clap::Args)]
 #[command(args_conflicts_with_subcommands = true)]
 pub struct Args {
+    #[command(subcommand)]
+    action: Option<Action>,
     #[command(flatten)]
     sides: SideArgs,
     /// The results file of R2: the policy that stands.
@@ -64,12 +72,26 @@ pub struct Args {
     answer: PathBuf,
 }
 
+/// What `motion compare` does instead of judging the results.
+#[derive(Debug, clap::Subcommand)]
+enum Action {
+    /// Show the ten fixed scenes in the viewer, P08 next to P10, ask which walks better, and write
+    /// the answers.
+    ///
+    /// Run it from the root of the repository. It never replaces a file, and stopping it writes
+    /// nothing.
+    Look(look::Args),
+}
+
 /// Runs the command.
 ///
 /// # Errors
 /// A target that may not be written, inputs that cannot be read or do not belong together, or a
-/// file that cannot be written.
+/// file that cannot be written; for `look` also every stop.
 pub fn run(args: &Args) -> anyhow::Result<()> {
+    if let Some(Action::Look(args)) = &args.action {
+        return look::run(args);
+    }
     let targets = Targets::of(args)?;
     let (text, scenes) = report(args)?;
     targets.write(&scenes, &text)

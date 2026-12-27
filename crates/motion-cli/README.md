@@ -51,6 +51,33 @@ these recordings.
 The command replaces the files of its last run (see [What is refused](#what-is-refused)). Each file is
 written beside its place and renamed, so a failure leaves the old one whole.
 
+### `motion compare look`
+
+```text
+motion compare look [--r1 docs/results/r1.json] [--r3 docs/results/r3.json]
+                    [--p08 runs/p08-fixed-scenes] [--p10 runs/imitation-fixed-scenes]
+                    [--out docs/results/look.json]
+```
+
+Shows the ten fixed scenes one after the other in the rerun viewer (it needs
+[uv](https://docs.astral.sh/uv/)), P08 left and P10 right, and asks in the terminal which walks
+better, then once which is preferred over all of them. Only that last answer is judged. The question
+about a pair comes when its viewer is closed. When one was open already, the pair is handed to it and
+the question comes at once.
+
+**Only Jann runs it for the committed file**, since it holds his judgement. Anyone else gives a
+temporary `--out`.
+
+- The inputs are checked as by `motion compare`, and each recording once more right before it is shown.
+- An unknown answer is asked again, and `r` shows the pair again. A pair that could not be shown cannot
+  be judged, only shown again.
+- In a terminal, a line typed before its question does not count. Through a pipe every line does.
+- At the end all answers are listed, and only `y` writes them, to a file that must not exist yet.
+
+`q`, the end of the input, Ctrl+C, `n` at the end, a missing `uvx` and a recording that changed stop it
+with exit code 1. Then nothing was written, the message says so, and the next run begins with the first
+pair. After Ctrl+C a viewer that is still open has to be closed by hand.
+
 ## `motion eval`
 
 ```text
@@ -140,7 +167,7 @@ Nothing is overwritten, and everything the command will write is checked before 
 
 ## What is refused
 
-`bench`, `eval`, `measure` and `sweep` list the files they will write and the folders they create
+`bench`, `compare look`, `eval`, `measure` and `sweep` list the files they will write and the folders they create
 (`src/commands/outputs.rs`), and refuse, with the options or paths in the message:
 
 - a file that exists, also as a link that leads nowhere;
