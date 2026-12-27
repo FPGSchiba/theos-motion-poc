@@ -2671,6 +2671,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "motion-compare"
+version = "0.1.0"
+dependencies = [
+ "motion-formats",
+ "motion-metrics",
+ "thiserror",
+]
+
+[[package]]
 name = "motion-drive"
 version = "0.1.0"
 dependencies = [
