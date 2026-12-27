@@ -145,7 +145,8 @@ is compared with.
   `t_at`, `at` from `t_at` until `until_step·dt`, and `at + (t - until_step·dt)` from then on.
   Within 1 ms of either end of the hold the velocity is the track's usual central difference. A
   clip that reaches `at` only after `until_step` is not held at all: its poses are those of the same
-  clip without `hold`.
+  clip without `hold`. The velocities of the blended pose still follow the blend and the aim of the
+  chest; only the held clip's own velocities are 0.
 - **Hold and blend.** The blends count in episode time, so a clip can blend in while it is held.
   The 0.5 s that a later clip has to play after its `from` include the hold.
 - **Only a later clip may have `hold`.** On the base it is refused, since the walk would stop.
