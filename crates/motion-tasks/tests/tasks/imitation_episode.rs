@@ -19,7 +19,7 @@ use crate::imitation::{AXES, Buffers, NO_CORRECTION, TERMS, env, files, settings
 use crate::synthetic::human;
 
 /// The numbers of the observation's term `name`.
-fn term<'a>(env: &Imitation, observation: &'a [f32], name: &str) -> &'a [f32] {
+pub(crate) fn term<'a>(env: &impl Environment, observation: &'a [f32], name: &str) -> &'a [f32] {
     let layout = env.layout();
     let at = layout
         .observations
@@ -30,13 +30,13 @@ fn term<'a>(env: &Imitation, observation: &'a [f32], name: &str) -> &'a [f32] {
     &observation[start..start + layout.observations[at].size as usize]
 }
 
-fn reward(env: &Imitation, rewards: &[f32], name: &str) -> f32 {
+pub(crate) fn reward(env: &impl Environment, rewards: &[f32], name: &str) -> f32 {
     let at = env.reward_terms().iter().position(|t| t == name);
     rewards[at.expect("the term is there")]
 }
 
 /// A correction that differs from step to step and from axis to axis.
-fn wave(step: u8) -> Vec<f32> {
+pub(crate) fn wave(step: u8) -> Vec<f32> {
     (0..32_u8)
         .map(|axis| f32::from((step + axis) % 7) * 0.02 - 0.06)
         .collect()
