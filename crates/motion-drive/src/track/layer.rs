@@ -48,6 +48,17 @@ enum JointRule {
     Free,
 }
 
+/// Where a later clip stands still, and for how long.
+#[derive(Debug, Clone, Copy)]
+struct Pause {
+    /// The time in the clip, in s.
+    at: f64,
+    /// How long after its start the clip reaches `at`, in s.
+    reach: f64,
+    /// How long it stands there, in s; above 0.
+    seconds: f64,
+}
+
 /// A later clip and when it plays.
 #[derive(Debug, Clone)]
 struct Layer {
@@ -56,7 +67,9 @@ struct Layer {
     from: f64,
     /// The episode time it starts at, in s.
     start: f64,
-    /// How long it plays, in s.
+    /// Where it stands still; `None` when it never does.
+    pause: Option<Pause>,
+    /// How long it plays, in s, the pause included.
     length: f64,
 }
 
@@ -74,8 +87,8 @@ impl Layers {
     /// The later clips of `stage`; `step_seconds` is the length of a physics step.
     ///
     /// # Errors
-    /// [`DriveError::LayerCyclic`] and [`DriveError::LayerShort`] for a clip that cannot be laid
-    /// over another.
+    /// [`DriveError::LayerCyclic`], [`DriveError::HoldPastEnd`] and [`DriveError::LayerShort`] for a
+    /// clip that cannot be laid over another.
     pub(super) fn new(stage: &Stage, step_seconds: f64) -> Result<Self, DriveError> {
         let clips = stage
             .scene
@@ -128,7 +141,7 @@ impl Layers {
 
     /// The rotations `under` with `layer`, `elapsed` s after its start, laid over them.
     fn lay(&self, layer: &Layer, elapsed: f64, base: &ExactPose, under: &[DQuat]) -> Vec<DQuat> {
-        let clip = layer.sampler.sample_held_exact(layer.from + elapsed);
+        let clip = layer.sampler.sample_held_exact(layer.clip_time(elapsed));
         let w = weight(elapsed, layer.length);
         // From the base's pelvis to that of the clip, turned by the scene's yaw.
         let aim = base.root.rotation.inverse() * self.turn * clip.root.rotation;
@@ -144,6 +157,16 @@ impl Layers {
     }
 }
 
+impl Pause {
+    /// The pause at `at` of a clip that starts at its time `from` and is held until `until` s after
+    /// its start; `None` when it reaches `at` only then or later.
+    fn new(at: f64, from: f64, until: f64) -> Option<Self> {
+        let reach = at - from;
+        let seconds = until - reach;
+        (seconds > 0.0).then_some(Self { at, reach, seconds })
+    }
+}
+
 impl Layer {
     fn new(entry: &SceneClip, clip: &LoadedClip, step_seconds: f64) -> Result<Self, DriveError> {
         if clip.sampler.is_cyclic() {
@@ -152,21 +175,49 @@ impl Layer {
             });
         }
         let from = entry.from.map_or(0.0, f64::from);
-        let length = clip.sampler.duration() - from;
+        let start = f64::from(entry.start_step) * step_seconds;
+        let duration = clip.sampler.duration();
+        if let Some(hold) = entry
+            .hold
+            .filter(|h| f64::from(h.at) > duration + TOLERANCE)
+        {
+            return Err(DriveError::HoldPastEnd {
+                file: entry.file.clone(),
+                at: f64::from(hold.at),
+                duration,
+            });
+        }
+        let pause = entry.hold.and_then(|hold| {
+            let until = f64::from(hold.until_step) * step_seconds;
+            Pause::new(f64::from(hold.at), from, until - start)
+        });
+        let length = duration - from + pause.map_or(0.0, |pause| pause.seconds);
         if length < SHORTEST - TOLERANCE {
             return Err(DriveError::LayerShort {
                 file: entry.file.clone(),
                 from,
-                duration: clip.sampler.duration(),
+                duration,
                 shortest: SHORTEST,
             });
         }
         Ok(Self {
             sampler: Arc::clone(&clip.sampler),
             from,
-            start: f64::from(entry.start_step) * step_seconds,
+            start,
+            pause,
             length,
         })
+    }
+
+    /// The time in the clip, in s, `elapsed` s after its start.
+    fn clip_time(&self, elapsed: f64) -> f64 {
+        match self.pause {
+            Some(pause) if elapsed >= pause.reach + pause.seconds => {
+                self.from + elapsed - pause.seconds
+            }
+            Some(pause) if elapsed >= pause.reach => pause.at,
+            _ => self.from + elapsed,
+        }
     }
 
     /// The time since the start of the clip, in s; `None` while it does not play.

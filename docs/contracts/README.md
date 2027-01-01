@@ -30,16 +30,21 @@ The physics settings are no file of their own; results and episodes hold them, a
 - **What a step stands for:** everything measured in step `n` belongs to its end, the time
   `(n+1)·dt`: body states, a strike's peak, and the clip pose they are compared with. A motor target
   that follows a clip is the clip at that same time, the pose the step should reach.
-- At episode time `t` a clip is played at `from + (t - start_step·dt)` ([`scene.md`](scene.md)).
+- At episode time `t` a clip is played at `from + (t - start_step·dt)`, or as its `hold` says
+  ([`scene.md`](scene.md)).
 
 ## Loading, versions, errors
 
-- Every file has the keys `format` and `version`, an integer: 2 for scenes, 1 for all other formats. Their place in
+- Every file has the keys `format` and `version`, an integer: 3 for scenes (2 is read too), 1 for all other formats. Their place in
   the file does not matter. In an episode they are in the header. The loader reads these two before
   the rest, so a file of another version is refused as such and not for a key it does not know.
-- A wrong format or an unknown version is refused. There is no migration. **Results are the
-  exception to one version per format:** their validator goes on accepting every version it ever
-  had, because results are committed and may come from long runs.
+- A wrong format or an unknown version is refused. There is no migration. **Two exceptions to one
+  version per format:** results, whose validator goes on accepting every version it ever had,
+  because results are committed and may come from long runs; and scenes, which read version 2
+  and 3 and write version 3. A scene of version 2 means the same in version 3, since the one new
+  key, `hold`, is optional, and the recordings of earlier phases, with their scenes and hashes,
+  stay readable. The episode format stays at version 1, and an episode may hold a scene of
+  either version. A scene of version 1 is refused.
 - Unknown keys are refused at every level, inside enum variants too. So is text after the value.
 - Loading always validates, and so does saving. `validate` is for values built in code.
 - `FormatError` says what was wrong. A broken rule is a `Problem` with a path such as

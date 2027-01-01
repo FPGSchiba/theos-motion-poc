@@ -29,6 +29,7 @@ fn clip(file: &str, start_step: u32) -> SceneClip {
         file: file.to_owned(),
         start_step,
         from: None,
+        hold: None,
     }
 }
 

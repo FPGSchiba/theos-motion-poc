@@ -20,7 +20,7 @@ pub use with_body::check_with_body;
 pub struct Scene {
     /// Always `"scene"`.
     pub format: FormatName<Self>,
-    /// Always 2.
+    /// Always 3 when written; 2 is read too.
     pub version: FormatVersion<Self>,
     /// The scene's name.
     pub name: String,
@@ -77,6 +77,20 @@ pub struct SceneClip {
     /// Where in the clip it starts, in s; 0 when left out.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub from: Option<f32>,
+    /// A time at which the clip stands still until a step; only a later clip may have one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hold: Option<Hold>,
+}
+
+/// A clip that stands still at a time of its own until a step.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Hold {
+    /// The time in the clip at which it is held, in s; at least `from`.
+    pub at: f32,
+    /// The step from which the clip plays on; at least `start_step`, and it may lie beyond the
+    /// end of the scene.
+    pub until_step: u32,
 }
 
 /// A push on a part.
@@ -121,7 +135,8 @@ pub struct HelperSettings {
 
 impl Format for Scene {
     const NAME: &'static str = "scene";
-    const VERSION: u32 = 2;
+    const VERSION: u32 = 3;
+    const OLDEST: u32 = 2;
     const TYPE_NAME: &'static str = "Scene";
 }
 

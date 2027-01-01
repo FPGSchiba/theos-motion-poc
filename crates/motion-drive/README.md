@@ -30,7 +30,9 @@ its path and the advice to run from the root of the repository.
 A later clip (a punch over a walk) moves every joint but the legs and aims the chest as in its own
 clip, within the limits of the spine; it blends in and out over 0.25 s
 ([`scene.md`](../../docs/contracts/scene.md), "A clip over another"). `Track::layer_times` says when
-each one plays. One that is cyclic or plays for less than 0.5 s is refused.
+each one plays. With a `hold` it stands still at a time of its own until a step, and that time counts
+in how long it plays. One that is cyclic, plays for less than 0.5 s or is held past its end is
+refused.
 
 ## Running a scene
 
@@ -51,7 +53,8 @@ let again = episode::reference(played.episode.header(), data)?; // from the clip
   one `rayon` job per episode and keeps only its totals. The totals are added in the order of the
   jobs, so the outcome is the same for any number of threads.
 - A punch run lasts from step 0 to the end of its last clip, whatever `steps` the scene has. Its
-  attempt lies between the two blends.
+  attempt lies between the two blends. A last clip with a `hold` is refused, since its start moves and
+  the step it is held until does not.
 
 ## The sweep
 

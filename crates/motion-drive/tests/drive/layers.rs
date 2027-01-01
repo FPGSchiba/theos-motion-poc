@@ -25,18 +25,18 @@ const LEGS: [&str; 6] = [
 ];
 
 /// The rotation of the joint above `part`.
-fn turn_of(body: &Body, pose: &Pose, part: &str) -> DQuat {
+pub fn turn_of(body: &Body, pose: &Pose, part: &str) -> DQuat {
     quat(pose.joints[joint(body, part)].rotation)
 }
 
 /// The world rotation of `part`.
-fn world_of(body: &Body, pose: &Pose, part: &str) -> DQuat {
+pub fn world_of(body: &Body, pose: &Pose, part: &str) -> DQuat {
     let states = part_states(body, pose).expect("part states");
     quat(states[body.part_index(part).expect("a part")].rotation)
 }
 
 /// The angle between two rotations, in rad.
-fn apart(a: DQuat, b: DQuat) -> f64 {
+pub fn apart(a: DQuat, b: DQuat) -> f64 {
     angle(a.inverse() * b)
 }
 
