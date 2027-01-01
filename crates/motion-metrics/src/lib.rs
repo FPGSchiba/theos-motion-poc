@@ -8,6 +8,7 @@
 //! for scenes and episodes in files. Sums and geometry are in `f64`; a value that cannot be
 //! computed is left out, never written as 0 or NaN.
 
+mod aim;
 mod broken;
 mod counts;
 mod episode;
@@ -22,9 +23,11 @@ mod measured;
 mod number;
 mod scene_names;
 mod sliding;
+mod stats;
 mod strikes;
 mod totals;
 
+pub use aim::{Aim, Aimed, aim_counts, aim_measures};
 pub use broken::{BrokenAt, first_broken, is_broken};
 pub use episode::Episode;
 pub use error::MetricsError;
