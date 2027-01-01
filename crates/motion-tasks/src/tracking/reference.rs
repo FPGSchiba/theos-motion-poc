@@ -1,10 +1,11 @@
 //! The clip as a reference: what the doll should be doing at a time.
 //!
-//! Both functions read the driver's track, which is level: the raise of a bumpy ground is only in
-//! the doll's start, so after a reset on bumps the clip's pelvis is about one `height` below the
-//! doll's in y. That is intended; the observation shows it as it is.
+//! [`moment`] and [`targets`] read the driver's track, which is level: the raise of a bumpy ground is
+//! only in the doll's start, so after a reset on bumps the clip's pelvis is about one `height` below
+//! the doll's in y. That is intended; the observation shows it as it is.
 
-use motion_clips::part_states;
+use motion_clips::rotation::array3;
+use motion_clips::{ClipSampler, part_states};
 use motion_drive::{DriveError, Driver};
 use motion_formats::body::Body;
 use motion_formats::episode::{PartState, Target};
@@ -37,4 +38,13 @@ pub fn moment(driver: &Driver, body: &Body, seconds: f64) -> Result<Moment, Task
 #[must_use]
 pub fn targets(driver: &Driver, body: &Body, step: u32) -> Vec<Target> {
     driver.track().pose_held(driver.end_of(step)).targets(body)
+}
+
+/// Where the pelvis starts, so that the middle between the start and the end of the path walked in
+/// `seconds` from the clip's time `from` is above the origin.
+#[must_use]
+pub fn centred(sampler: &ClipSampler, from: f64, seconds: f64) -> [f32; 2] {
+    let at = |time: f64| sampler.sample_held_exact(time).root.position;
+    let [x, _, z] = array3((at(from) - at(from + seconds)) / 2.0);
+    [x, z]
 }

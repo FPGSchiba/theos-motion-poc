@@ -1,8 +1,6 @@
 //! What the environments of a level share, and one episode (spec §5.2): built from a seed or from a
 //! given stage, with the rules that end it.
 
-use motion_clips::ClipSampler;
-use motion_clips::rotation::array3;
 use motion_drive::episode::set_up;
 use motion_drive::{Driver, Stage};
 use motion_formats::body::Role;
@@ -24,17 +22,16 @@ use super::settings::{CELL, LostLimits, Settings};
 use crate::broken::is_out_of_bounds;
 use crate::config::refuse;
 use crate::delay::Delay;
+use crate::numbers::narrow;
 use crate::parts::first_with_role;
 use crate::randomise::{self, BodyRanges};
 use crate::shoves::{self, ShoveRanges};
 use crate::tracking::lost::is_lost;
 use crate::tracking::observe::Observer;
-use crate::tracking::reference::{Moment, moment, targets};
+use crate::tracking::reference::{Moment, centred, moment, targets};
 use crate::tracking::reward::{Fixed, TERMS, Weighted};
+use crate::tracking::settings::path;
 use crate::{Range, TaskError};
-
-/// The ground the clip's path must leave free on every side, in m.
-const PATH_MARGIN: f64 = 4.0;
 
 /// How an episode ended.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -85,7 +82,7 @@ impl Task {
                 "the clip is not cyclic; an episode begins anywhere in its cycle".to_owned(),
             ));
         }
-        check_path(settings.ground_size, sampler, steps, &physics)?;
+        path(settings.ground_size, sampler, steps, step_seconds(&physics))?;
         Ok(Self {
             layout: layout(&files.body),
             terms: TERMS.iter().map(|term| term.name.to_owned()).collect(),
@@ -171,59 +168,8 @@ impl Task {
     }
 }
 
-/// A drawn number as the `f32` of a scene file.
-#[expect(
-    clippy::cast_possible_truncation,
-    reason = "f32 is the precision of a scene file"
-)]
-fn narrow(x: f64) -> f32 {
-    x as f32
-}
-
 fn step_seconds(physics: &PhysicsSettings) -> f64 {
     1.0 / f64::from(physics.steps_per_second)
-}
-
-/// Where the pelvis starts, so that the middle between the start and the end of the path walked in
-/// `seconds` from the clip's time `from` is above the origin.
-fn centred(sampler: &ClipSampler, from: f64, seconds: f64) -> [f32; 2] {
-    let at = |time: f64| sampler.sample_held_exact(time).root.position;
-    let [x, _, z] = array3((at(from) - at(from + seconds)) / 2.0);
-    [x, z]
-}
-
-/// Refuses a ground on which the path from the clip's start comes closer than [`PATH_MARGIN`] to an
-/// edge.
-fn check_path(
-    ground_size: f64,
-    sampler: &ClipSampler,
-    steps: u32,
-    physics: &PhysicsSettings,
-) -> Result<(), TaskError> {
-    let dt = step_seconds(physics);
-    let [x, z] = centred(sampler, 0.0, f64::from(steps) * dt).map(f64::from);
-    let first = sampler.sample_held_exact(0.0).root.position;
-    let furthest = (0..=steps)
-        .map(|step| {
-            let moved = sampler
-                .sample_held_exact(f64::from(step) * dt)
-                .root
-                .position
-                - first;
-            (x + moved.x).abs().max((z + moved.z).abs())
-        })
-        .fold(0.0, f64::max);
-    let room = ground_size / 2.0 - PATH_MARGIN;
-    if furthest <= room {
-        return Ok(());
-    }
-    Err(refuse(
-        "ground_size",
-        format!(
-            "the clip's path goes {furthest:.2} m from the middle; a ground of {ground_size} m has \
-             room for {room:.2} m with {PATH_MARGIN} m to spare"
-        ),
-    ))
 }
 
 /// What ends an episode before its length.
