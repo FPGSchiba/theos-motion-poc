@@ -8,6 +8,7 @@ use crate::error::MetricsError;
 use crate::geometry::vec3;
 use crate::measured::Measured;
 use crate::number::as_f64;
+use crate::stats::{mean, sample_deviation};
 use crate::strikes::{self, DETECTION, is_striker};
 use crate::totals::{Input, Metric, StrikeMode, Value};
 
@@ -135,16 +136,9 @@ impl PartStrikes {
     }
 }
 
-/// The mean of `numbers`; none for no numbers.
-fn mean(numbers: &[f64]) -> Option<f64> {
-    (!numbers.is_empty()).then(|| numbers.iter().sum::<f64>() / as_f64(numbers.len()))
-}
-
 /// The sample standard deviation over the mean, in %; none for fewer than 2 numbers or a mean
 /// that is not above 0.
 fn spread(numbers: &[f64]) -> Option<f64> {
     let average = mean(numbers).filter(|m| *m > 0.0)?;
-    let n = numbers.len().checked_sub(1).filter(|n| *n > 0)?;
-    let squares: f64 = numbers.iter().map(|x| (x - average).powi(2)).sum();
-    Some(100.0 * (squares / as_f64(n)).sqrt() / average)
+    Some(100.0 * sample_deviation(numbers)? / average)
 }
