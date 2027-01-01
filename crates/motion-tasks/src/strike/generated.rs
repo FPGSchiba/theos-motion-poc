@@ -54,16 +54,16 @@ pub fn generated(
     files: &Files,
     steps_per_second: u32,
 ) -> Result<Vec<Generated>, TaskError> {
-    let rate = f64::from(steps_per_second);
-    if (rate - FRAMES_PER_SECOND).abs() > f64::EPSILON {
+    if steps_per_second != FRAMES_PER_SECOND {
         return Err(refuse(
             "steps_per_second",
             format!("{steps_per_second} is not {FRAMES_PER_SECOND}, the frames in a second"),
         ));
     }
     files.check(&settings.strike)?;
+    let step_seconds = 1.0 / f64::from(steps_per_second);
     (1..=GENERATED)
-        .map(|number| one(settings, files, 1.0 / rate, number))
+        .map(|number| one(settings, files, step_seconds, number))
         .collect()
 }
 
