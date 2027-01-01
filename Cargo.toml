@@ -60,6 +60,7 @@ proc-macro2 = { version = "1.0", features = ["span-locations"] }
 pulldown-cmark = { version = "0.13", default-features = false }
 motion-bridge = { path = "crates/motion-bridge" }
 motion-clips = { path = "crates/motion-clips" }
+motion-compare = { path = "crates/motion-compare" }
 motion-drive = { path = "crates/motion-drive" }
 motion-env = { path = "crates/motion-env" }
 motion-import = { path = "crates/motion-import" }

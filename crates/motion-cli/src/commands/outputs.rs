@@ -47,6 +47,12 @@ impl Output {
     fn is_in_the_way_of(&self, other: &Self) -> bool {
         folded(&other.real).starts_with(folded(&self.real))
     }
+
+    /// Whether this is the folder of `file` or lies in it. Case does not count here either.
+    pub fn is_in_the_folder_of(&self, file: &Self) -> bool {
+        let folder = file.real.parent();
+        folder.is_some_and(|folder| folded(&self.real).starts_with(folded(folder)))
+    }
 }
 
 impl fmt::Display for Output {
@@ -71,21 +77,42 @@ impl Outputs {
     /// A file that is listed twice, exists, lies in the place of another file or folder, or whose
     /// folder neither exists nor is created; a folder that is or lies below something else.
     pub fn check(&self) -> anyhow::Result<()> {
-        for (index, file) in self.files.iter().enumerate() {
-            self.check_place(index, file)?;
+        self.check_replacing(&[])
+    }
+
+    /// As [`Outputs::check`], for a command that also writes the files `replaced`. They are
+    /// checked like the others, but may exist. Whether the command may replace what is there is
+    /// not checked here.
+    ///
+    /// # Errors
+    /// Those of [`Outputs::check`], and something at the place of a replaced file that is no file.
+    pub fn check_replacing(&self, replaced: &[Output]) -> anyhow::Result<()> {
+        let all: Vec<&Output> = self.files.iter().chain(replaced).collect();
+        for (index, file) in all.iter().enumerate() {
+            self.check_place(index, file, &all)?;
         }
         for folder in &self.folders {
             check_folder(folder)?;
         }
         for file in &self.files {
-            self.check_file(file)?;
+            // Also a link that leads nowhere is something.
+            if file.path.symlink_metadata().is_ok() {
+                bail!("{file} exists already: it is not overwritten");
+            }
+            self.check_parent(file)?;
+        }
+        for file in replaced {
+            if file.path.symlink_metadata().is_ok() && !file.path.is_file() {
+                bail!("{file} is no file: it is not replaced");
+            }
+            self.check_parent(file)?;
         }
         Ok(())
     }
 
-    /// Compares `file`, the one at `index`, with everything else in the list.
-    fn check_place(&self, index: usize, file: &Output) -> anyhow::Result<()> {
-        let files = self.files.iter().enumerate();
+    /// Compares `file`, the one at `index` of all files, with everything else that is written.
+    fn check_place(&self, index: usize, file: &Output, all: &[&Output]) -> anyhow::Result<()> {
+        let files = all.iter().copied().enumerate();
         let others = files.filter_map(|(i, other)| (i != index).then_some(other));
         // The folders first: they are options, which say more than the names of the files in them.
         for other in self.folders.iter().chain(others) {
@@ -100,11 +127,8 @@ impl Outputs {
         Ok(())
     }
 
-    fn check_file(&self, file: &Output) -> anyhow::Result<()> {
-        // Also a link that leads nowhere is something.
-        if file.path.symlink_metadata().is_ok() {
-            bail!("{file} exists already: it is not overwritten");
-        }
+    /// Refuses a file whose folder neither exists nor is created.
+    fn check_parent(&self, file: &Output) -> anyhow::Result<()> {
         let is_made = |parent: &Path| self.folders.iter().any(|f| f.real.starts_with(parent));
         match (file.path.parent(), file.real.parent()) {
             (Some(parent), Some(real)) if !parent.is_dir() && !is_made(real) => bail!(
@@ -281,6 +305,81 @@ mod tests {
         let relative = Output::new("--out", Path::new("./a/b/"))?;
         assert_eq!(relative.path, std::env::current_dir()?.join("a").join("b"));
         assert!(!relative.path.to_string_lossy().ends_with(['/', '\\']));
+        Ok(())
+    }
+
+    /// The check of `replaced` below `root`, next to a file `new` and a folder `made`.
+    fn check_replaced(root: &Path, replaced: &[&str]) -> anyhow::Result<()> {
+        let roles = ["old 0", "old 1"].into_iter().zip(replaced);
+        let replaced = roles
+            .map(|(role, name)| Output::new(role, &root.join(name)))
+            .collect::<anyhow::Result<Vec<_>>>()?;
+        Outputs {
+            files: vec![Output::new("new", &root.join("new"))?],
+            folders: vec![Output::new("made", &root.join("made"))?],
+        }
+        .check_replacing(&replaced)
+    }
+
+    #[test]
+    fn a_file_to_replace_may_exist_but_not_as_a_folder() -> TestResult {
+        let root = tempfile::tempdir()?;
+        let root = root.path();
+        fs::write(root.join("there"), "old")?;
+        fs::create_dir(root.join("folder"))?;
+        check_replaced(root, &["there", "missing"])?;
+        assert_eq!(fs::read_to_string(root.join("there"))?, "old");
+        let result = check_replaced(root, &["there", "folder"]);
+        refused(result, &["old 1 (", "is no file"]);
+        // The new file still must not exist.
+        fs::write(root.join("new"), "keep")?;
+        let result = check_replaced(root, &["there"]);
+        refused(result, &["new (", "exists already"]);
+        Ok(())
+    }
+
+    #[test]
+    fn a_file_to_replace_needs_a_place_of_its_own_and_a_folder() -> TestResult {
+        let root = tempfile::tempdir()?;
+        let root = root.path();
+        fs::write(root.join("there"), "old")?;
+        check_replaced(root, &["made/a", "made/b"])?;
+        for (replaced, words) in [
+            (["there", "THERE"], ["old 0 (", "is also old 1 ("]),
+            (["there", "there/below"], ["old 0 (", "old 1 ("]),
+            (["there", "new"], ["new (", "old 1 ("]),
+            (["there", "made"], ["old 1 (", "is also made ("]),
+            (["there", "other/a"], ["old 1 (", "does not exist"]),
+        ] {
+            refused(check_replaced(root, &replaced), &words);
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn what_lies_in_the_folder_of_a_file() -> TestResult {
+        let root = tempfile::tempdir()?;
+        let root = root.path();
+        fs::create_dir(root.join("there"))?;
+        let of = |name: &str| Output::new("any", &root.join(name));
+        let file = of("there/o")?;
+        for inside in ["there", "THERE", "there/new", "there/new/deeper"] {
+            assert!(of(inside)?.is_in_the_folder_of(&file), "{inside}");
+        }
+        for outside in [".", "there-too", "new/there"] {
+            assert!(!of(outside)?.is_in_the_folder_of(&file), "{outside}");
+        }
+        Ok(())
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_link_that_leads_nowhere_is_not_replaced() -> TestResult {
+        let root = tempfile::tempdir()?;
+        let root = root.path();
+        std::os::unix::fs::symlink(root.join("nowhere"), root.join("dangling"))?;
+        let result = check_replaced(root, &["dangling"]);
+        refused(result, &["old 0 (", "is no file"]);
         Ok(())
     }
 

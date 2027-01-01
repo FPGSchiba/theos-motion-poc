@@ -19,6 +19,8 @@ full, closing that stream can hang forever. Write it with the `FileRecorder` of 
 replay the file.
 
 `write_rrd` replays one or two episode files into an `.rrd`, which appears only when it is complete.
+Each episode is a `Titled` file: its view is named after its side and the name given
+(`Titled::by_file_name` gives the file name).
 `open_viewer` opens one with `uvx`, in the version of the SDK, and waits until the viewer is closed.
 When a viewer is already open, rerun hands the recording to it and returns at once; everything is
 sent before it returns. It needs [uv](https://docs.astral.sh/uv/); the first start downloads about

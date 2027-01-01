@@ -17,14 +17,14 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
 | P08 | Driven doll | 2 | done | #36 | #38 |
 | P09 | Standing task | 2 | done | #43 | #44 |
 | P10 | Imitation | 3 | done | #47 | #49 |
-| P11 | Comparison and answer | 4 | spec-pr | #55 | |
+| P11 | Comparison and answer | 4 | pr-open | #55 | |
 | P12 | Strike toward a target (optional) | 4 | spec-pr | #56 | |
 
 ## Active sessions
 
 | Phase | Worktree | Branch | Owns | Uses |
 |---|---|---|---|---|
-| P11 | `.worktrees/P11-comparison-and-answer-spec` | `spec/P11-comparison` | `docs/specs/phases/P11-comparison-and-answer.md`, `docs/decisions/0017-one-report-and-a-strict-answer.md`; in the build `crates/motion-compare`, `compare*` in `crates/motion-cli/src/commands`, `write_rrd` in `crates/motion-viewer` | `docs/results/r1.json` to `r3.json`, the contracts `results` and `episode`, `motion-metrics` |
+| P11 | `.worktrees/P11-comparison` | `phase/P11-comparison` | `crates/motion-compare`; `compare*`, `replay.rs` and `outputs.rs` in `crates/motion-cli/src/commands`; `write_rrd` in `crates/motion-viewer` | `docs/results/r1.json` to `r3.json`, the contracts `results` and `episode`, `motion-metrics` |
 | P12 | `.worktrees/P12-strike-spec` | `spec/P12-strike` | `docs/specs/phases/P12-strike-toward-a-target.md`, `docs/decisions/0018-strikes-from-a-held-guard.md`; in the build `crates/motion-tasks`, `crates/motion-metrics/src/aim.rs`, `crates/motion-drive/src/track*`, `crates/motion-cli/src/commands/eval*`, `configs/strike.toml`; the contract `scene` (version 3) | the contracts `clip`, `layout`, `episode`, `strikes`, `results`; `docs/results/r1.json`; P11's `crates/motion-compare` once it is merged |
 
 ## Result questions
@@ -43,6 +43,18 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
   `cargo run --release -p motion-cli -- bench --out docs/results/doll-step-time.json`. The file then goes
   to `main` in a small `docs/` PR that says which machine it was (P02 spec §6.7). No session could take
   it: other sessions kept the machine busy.
+
+- P11, the fifth measure of R3 and the answer of the PoC, once the build PR is merged. From the root of the main
+  checkout on `main`, which has `runs/p08-fixed-scenes` and `runs/imitation-fixed-scenes`. On this machine a broken
+  `uvx` in Python's `Scripts` folder is found first, so start with this line in the same PowerShell window:
+  `$env:Path = "$HOME\.local\bin;$env:Path"`.
+  1. `cargo run --release -p motion-cli -- compare look` shows the ten pairs in rerun, one after the other, and asks
+     after each and once overall which doll is better (10 to 20 minutes). Close the viewer to get to the question.
+     It writes `docs/results/look.json` only after a `y` at the end; `q` or Ctrl+C write nothing.
+  2. `cargo run --release -p motion-cli -- compare` writes `docs/results/comparison.json`, `docs/results/answer.md` and
+     the pairs in `runs/comparison` (about 10 seconds).
+
+  The three files in `docs/results` then go to `main` in one small `docs/` PR, which a session can open.
 
 ## GitHub settings
 

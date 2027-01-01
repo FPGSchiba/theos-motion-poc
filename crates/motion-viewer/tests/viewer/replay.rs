@@ -11,7 +11,7 @@ use motion_formats::episode::{EndReason, EpisodeReader};
 use motion_record::{FileRecorder, Recorder};
 use motion_viewer::error::ViewerError;
 use motion_viewer::launch::viewer_command;
-use motion_viewer::replay::{Shown, write_rrd};
+use motion_viewer::replay::{Shown, Titled, write_rrd};
 use re_log_encoding::Decoder;
 use rerun::StoreKind;
 use rerun::components::Text;
@@ -44,6 +44,18 @@ fn episode(folder: &TempDir, name: &str, steps: u32, end: Option<EndReason>) -> 
     if let Some(reason) = end {
         Box::new(recorder).finish(reason).expect("written");
     }
+    path
+}
+
+/// An episode named `run.msgpack` in `folder`.
+fn episode_in(folder: &Path) -> PathBuf {
+    let path = folder.join("run.msgpack");
+    let header = doll_header();
+    let mut recorder = FileRecorder::create(&path, &header).expect("a new file");
+    recorder.step(&busy_step(&header, 0)).expect("fits");
+    Box::new(recorder)
+        .finish(EndReason::Stopped)
+        .expect("written");
     path
 }
 
@@ -138,7 +150,7 @@ fn an_episode_becomes_an_rrd() {
     let steps = u32::try_from(reader.by_ref().count()).expect("few steps");
     let end = reader.end().expect("a whole episode");
 
-    let result = write_rrd(&example(), None, &out).expect("written");
+    let result = write_rrd(&Titled::by_file_name(&example()), None, &out).expect("written");
 
     assert_eq!(result, [shown(&example(), steps, Some(end.reason))]);
     let recording = decode(&out);
@@ -165,7 +177,12 @@ fn two_episodes_share_one_recording() {
     let second = episode(&folder, "second.msgpack", 5, Some(EndReason::Finished));
     let out = folder.path().join("both.rrd");
 
-    let result = write_rrd(&first, Some(&second), &out).expect("written");
+    let result = write_rrd(
+        &Titled::by_file_name(&first),
+        Some(&Titled::by_file_name(&second)),
+        &out,
+    )
+    .expect("written");
 
     assert_eq!(
         result,
@@ -185,13 +202,37 @@ fn two_episodes_share_one_recording() {
     );
 }
 
+// AC: MP-11.1
+#[test]
+fn the_views_have_the_names_they_are_given() {
+    let folder = folder();
+    let (one, two) = (folder.path().join("one"), folder.path().join("two"));
+    fs::create_dir(&one).expect("created");
+    fs::create_dir(&two).expect("created");
+    let first = Titled::new(&episode_in(&one), "P08, no learning");
+    let second = Titled::new(&episode_in(&two), "P10, learned");
+    let out = folder.path().join("named.rrd");
+
+    write_rrd(&first, Some(&second), &out).expect("written");
+
+    assert_eq!(
+        decode(&out).views(),
+        ["A: P08, no learning", "B: P10, learned"]
+    );
+}
+
 // AC: MP-04.4
 #[test]
 fn the_same_file_can_be_shown_twice() {
     let folder = folder();
     let same = episode(&folder, "same.msgpack", 2, Some(EndReason::Stopped));
     let out = folder.path().join("same.rrd");
-    let result = write_rrd(&same, Some(&same), &out).expect("written");
+    let result = write_rrd(
+        &Titled::by_file_name(&same),
+        Some(&Titled::by_file_name(&same)),
+        &out,
+    )
+    .expect("written");
     let one = shown(&same, 2, Some(EndReason::Stopped));
     assert_eq!(result, [one.clone(), one]);
     let recording = decode(&out);
@@ -205,7 +246,7 @@ fn an_episode_that_is_cut_off_is_shown_as_far_as_it_goes() {
     let folder = folder();
     let cut = episode(&folder, "cut.msgpack", 2, None);
     let out = folder.path().join("cut.rrd");
-    let result = write_rrd(&cut, None, &out).expect("written");
+    let result = write_rrd(&Titled::by_file_name(&cut), None, &out).expect("written");
     assert_eq!(result, [shown(&cut, 2, None)]);
     let recording = decode(&out);
     assert_eq!(recording.last_step("a"), Some(1));
@@ -220,7 +261,7 @@ fn an_episode_without_steps_shows_the_start() {
     let folder = folder();
     let empty = episode(&folder, "empty.msgpack", 0, Some(EndReason::Stopped));
     let out = folder.path().join("empty.rrd");
-    let result = write_rrd(&empty, None, &out).expect("written");
+    let result = write_rrd(&Titled::by_file_name(&empty), None, &out).expect("written");
     assert_eq!(result, [shown(&empty, 0, Some(EndReason::Stopped))]);
     assert_eq!(decode(&out).last_step("a"), Some(-1));
 }
@@ -230,7 +271,7 @@ fn an_episode_without_steps_shows_the_start() {
 fn the_view_of_one_episode_has_a_camera() {
     let folder = folder();
     let out = folder.path().join("one.rrd");
-    write_rrd(&example(), None, &out).expect("written");
+    write_rrd(&Titled::by_file_name(&example()), None, &out).expect("written");
     assert_every_view_has_its_camera(&decode(&out).layout, 1);
 }
 
@@ -239,7 +280,12 @@ fn the_view_of_one_episode_has_a_camera() {
 fn the_views_of_two_episodes_have_a_camera_each() {
     let folder = folder();
     let out = folder.path().join("two.rrd");
-    write_rrd(&example(), Some(&example()), &out).expect("written");
+    write_rrd(
+        &Titled::by_file_name(&example()),
+        Some(&Titled::by_file_name(&example())),
+        &out,
+    )
+    .expect("written");
     assert_every_view_has_its_camera(&decode(&out).layout, 2);
 }
 
@@ -261,7 +307,12 @@ fn of_version(version: u8) -> Vec<u8> {
 fn refused(folder: &TempDir, first: &Path, second: Option<&Path>, bad: &Path) -> FormatError {
     let out = file(folder, "out.rrd", OLD);
     let before = names_in(folder.path());
-    let error = write_rrd(first, second, &out).expect_err("refused");
+    let error = write_rrd(
+        &Titled::by_file_name(first),
+        second.map(Titled::by_file_name).as_ref(),
+        &out,
+    )
+    .expect_err("refused");
     assert_eq!(fs::read(&out).expect("still there"), OLD);
     assert_eq!(names_in(folder.path()), before);
     let text = error.to_string();
@@ -314,7 +365,7 @@ fn an_error_in_the_middle_leaves_nothing_behind() {
 fn an_old_recording_is_replaced() {
     let folder = folder();
     let out = file(&folder, "out.rrd", OLD);
-    write_rrd(&example(), None, &out).expect("written");
+    write_rrd(&Titled::by_file_name(&example()), None, &out).expect("written");
     assert!(decode(&out).last_step("a").is_some());
     assert_eq!(names_in(folder.path()), BTreeSet::from([out]));
 }
@@ -324,9 +375,9 @@ fn missing_folders_are_created_but_not_for_a_bad_episode() {
     let folder = folder();
     let out = folder.path().join("new/deep folder/out.rrd");
     let missing = folder.path().join("missing.msgpack");
-    write_rrd(&missing, None, &out).expect_err("no episode");
+    write_rrd(&Titled::by_file_name(&missing), None, &out).expect_err("no episode");
     assert_eq!(names_in(folder.path()), BTreeSet::new());
-    write_rrd(&example(), None, &out).expect("written");
+    write_rrd(&Titled::by_file_name(&example()), None, &out).expect("written");
     assert!(decode(&out).last_step("a").is_some());
 }
 
@@ -338,7 +389,7 @@ fn an_out_that_cannot_be_written_is_a_save_error() {
     let plain = file(&folder, "plain", b"no folder");
     let before = names_in(folder.path());
     for out in [occupied, plain.join("out.rrd")] {
-        match write_rrd(&example(), None, &out) {
+        match write_rrd(&Titled::by_file_name(&example()), None, &out) {
             Err(ViewerError::Save { path, .. }) => assert_eq!(path, out),
             other => panic!("expected a save error, got {other:?}"),
         }
