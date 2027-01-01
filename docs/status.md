@@ -18,13 +18,12 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
 | P09 | Standing task | 2 | done | #43 | #44 |
 | P10 | Imitation | 3 | done | #47 | #49 |
 | P11 | Comparison and answer | 4 | done | #55 | #59 |
-| P12 | Strike toward a target (optional) | 4 | pr-open | #56 | |
+| P12 | Strike toward a target (optional) | 4 | done | #56 | #61 |
 
 ## Active sessions
 
 | Phase | Worktree | Branch | Owns | Uses |
 |---|---|---|---|---|
-| P12 | `.worktrees/P12-strike` | `phase/P12-strike-target` | `crates/motion-tasks`, `crates/motion-bridge/src/tasks.rs`, `crates/motion-metrics/src/aim.rs`, `crates/motion-drive/src/track*`, `eval*` and `train.rs` in `crates/motion-cli/src/commands`, `configs/strike.toml`; since P11's build is merged, R4 in `crates/motion-compare` and `compare.rs` | the contracts `clip`, `layout`, `scene` (version 3), `episode`, `strikes`, `results`; `docs/results/r1.json` |
 
 ## Result questions
 
@@ -33,7 +32,7 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
 | R1 How far without learning? | P08 | answered | `docs/results/r1.json` |
 | R2 Does PPO learn inside Rapier? | P09 | answered | `docs/results/r2.json` |
 | R3 Does learning beat no learning? | P10 | answered | `docs/results/r3.json` |
-| R4 Can a learned strike be timed? | P12 | open | |
+| R4 Can a learned strike be timed? | P12 | open, waits for the full run | |
 
 The answer of the PoC from R1 to R3: `docs/results/answer.md`, made by `motion compare`.
 
@@ -45,7 +44,7 @@ The answer of the PoC from R1 to R3: `docs/results/answer.md`, made by `motion c
   to `main` in a small `docs/` PR that says which machine it was (P02 spec §6.7). No session could take
   it: other sessions kept the machine busy.
 - P12, the full run of R4 (about 10 hours on the CPU with nothing else running; 452 million steps; the run
-  folder is `runs/strike`), once the build PR of P12 is merged, from the root of a clean checkout of `main` with
+  folder is `runs/strike`), from the root of a clean checkout of `main` with
   the clips fetched, in a terminal of its own:
   `cargo run --release --locked -p motion-cli -- train strike`.
   A stopped run goes on from its last checkpoint, and `--iterations <total>` trains longer (a multiple of 200):
