@@ -12,24 +12,18 @@ mod play;
 mod scenes;
 mod values;
 
-use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 
 use anyhow::Context;
 use clap::Args as ClapArgs;
-use motion_formats::physics::PhysicsSettings;
 use motion_formats::results::Question;
 use motion_provenance::Provenance;
+use motion_tasks::imitation::Task;
 use motion_tasks::imitation::files::Files;
 use motion_tasks::imitation::settings::Settings;
-use motion_tasks::imitation::{Imitation, Task};
 
-use super::play::HeaderParts;
 use super::results_text;
-use super::tracked::{Chosen, best_of_r1, outputs, policy_of, recordings};
-use crate::commands::files::{self, NewFile};
-use crate::commands::recordings::{Recordings, all_or_nothing};
+use super::tracked::{Chosen, Target, best_of_r1, outputs, recordings};
 use play::{Played, Player};
 use scenes::{Groups, Job, Scenes};
 
@@ -74,32 +68,20 @@ pub struct Args {
 /// known is checked before the first step.
 pub fn run(args: &Args) -> anyhow::Result<()> {
     let prepared = Prepared::of(args)?;
-    let threads = args
-        .threads
-        .map_or_else(motion_env::default_threads, std::num::NonZeroUsize::get);
-    let recordings: Vec<PathBuf> = prepared.player.recordings.values().cloned().collect();
-    tracing::info!(
-        threads,
-        checkpoint = prepared.chosen.folder.checkpoint.0,
-        level = prepared.chosen.segment.level,
-        "playing {} episodes",
-        prepared.jobs.len()
-    );
-    let play = || prepared.player.play_all(&prepared.jobs, threads);
-    let write = |played: Vec<Played>| {
-        let text = prepared.text(&played)?;
-        let path = prepared.out.clone();
-        files::write_all(&[], &[NewFile { path, text }])
-    };
-    let made = Recordings::before(prepared.record.as_deref());
-    all_or_nothing(&made, &recordings, play, write)
+    let Prepared { player, jobs, .. } = &prepared;
+    player.play_and_write(
+        &prepared.target,
+        prepared.chosen.folder.checkpoint.0,
+        jobs.len(),
+        args.threads,
+        |threads| player.play_all(jobs, threads),
+        |played| prepared.text(played),
+    )
 }
 
 /// An evaluation that is ready to run: everything is read and checked.
 struct Prepared {
-    out: PathBuf,
-    /// The folder of the recordings.
-    record: Option<PathBuf>,
+    target: Target,
     /// The run folder as given with `--run`.
     run: String,
     provenance: Provenance,
@@ -129,16 +111,14 @@ impl Prepared {
         let fixed = scenes.fixed.iter().map(|stage| stage.scene.name.as_str());
         let recordings = recordings(&mut outputs, fixed)?;
         let run = args.run.to_string_lossy().into_owned();
-        let header = HeaderParts {
-            controller: format!("policy {run}/{}", chosen.folder.checkpoint.0),
-            commit: provenance.commit.clone(),
-        };
-        let player = player(&chosen, files, physics, header, recordings)?;
+        let header = chosen.header(&run, &provenance.commit);
+        let task =
+            |level| Task::new(settings.clone(), level, files).context("cannot build the task");
+        let player = Player::of(&chosen, &settings.levels, task, physics, header, recordings)?;
         let jobs = scenes.jobs(player.level.helper(&settings.helper), &best.setting);
         player.check(&jobs)?;
         Ok(Self {
-            out: outputs.files.swap_remove(0).path,
-            record: outputs.folders.pop().map(|folder| folder.path),
+            target: Target::of(outputs),
             run,
             provenance,
             chosen,
@@ -170,31 +150,4 @@ impl Prepared {
             values,
         )
     }
-}
-
-/// The policy of the `chosen` checkpoint with the task of its level, for worlds with `physics`.
-fn player(
-    chosen: &Chosen<Settings>,
-    files: Files,
-    physics: PhysicsSettings,
-    header: HeaderParts,
-    recordings: BTreeMap<String, PathBuf>,
-) -> anyhow::Result<Player> {
-    let settings = &chosen.folder.settings;
-    let number = chosen.segment.level;
-    // Refuses a level that is not in the list, which starts at 1.
-    let task = Task::new(settings.clone(), number, files).context("cannot build the task")?;
-    let level = *settings.levels.get(number - 1).context("no such level")?;
-    let task = Arc::new(task);
-    let env = Imitation::new(Arc::clone(&task)).context("cannot build the task")?;
-    let policy = policy_of(&chosen.folder.checkpoint.1, &env, &physics)?;
-    Ok(Player {
-        task,
-        policy,
-        level_number: number,
-        level,
-        physics,
-        header,
-        recordings,
-    })
 }
