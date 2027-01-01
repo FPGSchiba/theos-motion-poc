@@ -33,8 +33,10 @@ const TERMS: &str = "R1 to R4 are the questions of the proof of concept. R1 meas
     policy that learns to follow the clip (P10). The helper is an invisible force at the pelvis \
     that keeps the body up; its share is the part of the body's weight that it carries.";
 
-/// What a reader of the rows of R4 has to know: a failed one may stand below a "Yes" (decision 0017).
-const R4_DOES_NOT_COUNT: &str = "R4 does not count for the answer, which rests on R2 and R3.";
+/// What a reader has to know to read the rows of R4. A failed one may stand below a "Yes" (decision
+/// 0017).
+const TERMS_OF_R4: &str = "R4 is a policy that learns to hit a target with its fist at a given \
+    moment (P12). R4 does not count for the answer, which rests on R2 and R3.";
 
 /// The page. The same report gives the same bytes.
 ///
@@ -52,7 +54,7 @@ pub fn answer(report: &Results) -> Result<String, CompareError> {
         parts::table(values, &rows)?,
         TERMS.to_owned(),
         "## Every measure".to_owned(),
-        every_measure(&rows),
+        every_measure(values, &rows)?,
         "## The ten fixed scenes, P08 next to P10".to_owned(),
         "Every cell is P08 / P10. The helper's shares, the joint error and the foot sliding cover \
          only the time before a fall. Sideways help is the helper's sideways force as a part of \
@@ -134,8 +136,9 @@ fn measures(rows: &[Row], verdict: Verdict) -> Vec<String> {
         .collect()
 }
 
-/// The table of all rows. Below rows of R4 stands that they do not count.
-fn every_measure(rows: &[Row]) -> String {
+/// The table of all rows. Below rows of R4 stands what they are, and with how much help they were
+/// made, since the level of the checkpoint is not fixed.
+fn every_measure(values: Values<'_>, rows: &[Row]) -> Result<String, CompareError> {
     let has_r4 = rows.iter().any(|row| row.entry.question == Question::R4);
     let not_measured = (!has_r4).then_some([
         "R4",
@@ -150,9 +153,11 @@ fn every_measure(rows: &[Row]) -> String {
             .map(Row::cells)
             .chain(not_measured.map(|cells| cells.map(str::to_owned))),
     );
-    if has_r4 {
-        format!("{table}\n\n{R4_DOES_NOT_COUNT}")
-    } else {
-        table
+    if !has_r4 {
+        return Ok(table);
     }
+    let help = parts::helper_of_the_run(values, ("question", "R4"))?;
+    Ok(format!(
+        "{table}\n\n{TERMS_OF_R4} Its strikes were made {help}."
+    ))
 }

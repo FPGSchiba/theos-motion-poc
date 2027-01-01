@@ -168,7 +168,8 @@ fn a_file_of_another_question_or_with_other_physics_is_refused_as_r4() {
 // AC: MP-12.2
 #[test]
 fn a_broken_strike_is_no_reason_to_refuse_r4() {
-    // The file counts it as a miss already (P12 spec, §5.8).
+    // One that breaks before it is due is a miss in the file. One that breaks later can be on target
+    // but is never on time (P12 spec, §5.8).
     let rows = rows(|r4| find(r4, "broken_episodes").value = 1.0);
     assert_eq!(rows.len(), 3);
 }

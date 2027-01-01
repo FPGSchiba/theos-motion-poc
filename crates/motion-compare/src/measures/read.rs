@@ -163,7 +163,8 @@ pub(super) fn r4_peak_spread(inputs: &Inputs) -> Readings {
 /// band of the notice, which have no limit.
 ///
 /// A broken episode is no reason to refuse the file, unlike in R1 to R3: a strike that breaks
-/// before it is due is counted there as a miss (P12 spec, §5.8).
+/// before it is due is counted there as a miss, and one that breaks later can be on target but is
+/// never on time (P12 spec, §5.8).
 fn of_strikes(inputs: &Inputs, name: &str, point: Point, rule: fn(f64) -> Verdict) -> Readings {
     let Some(r4) = inputs.r4() else {
         return Ok(Vec::new());

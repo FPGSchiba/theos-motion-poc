@@ -33,6 +33,8 @@ fn the_measures_of_r4_are_judged_when_its_file_is_given() -> TestResult {
         "strikes_on_target",
         "strikes_on_time",
         "peak_limb_speed_spread",
+        "level",
+        "helper_factor",
         "source_values",
     ];
     assert_eq!(names, needed);

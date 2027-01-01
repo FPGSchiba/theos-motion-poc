@@ -15,6 +15,15 @@ use super::results::{Files, conditions_of, text};
 pub fn r4() -> Results {
     let mut values = of_controller("policy", [99.0, 92.0, 6.3]);
     values.extend(of_controller("no_learning", [8.0, 21.0, 30.0]));
+    // Another level and factor than those of the synthetic R3.
+    for (name, value) in [("level", 3.0), ("helper_factor", 0.3)] {
+        values.push(Measure {
+            name: name.to_owned(),
+            value,
+            unit: "1".to_owned(),
+            conditions: conditions_of(&[("run", text("runs/synthetic-strike"))]),
+        });
+    }
     let mut results = Files::valid().r2;
     results.question = Some(Question::R4);
     "synthetic, not a measurement: motion eval R4".clone_into(&mut results.command);

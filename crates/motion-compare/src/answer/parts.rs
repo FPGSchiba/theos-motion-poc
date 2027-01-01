@@ -51,7 +51,10 @@ fn phrase(values: Values<'_>, row: &Row) -> Result<String, CompareError> {
         "joint_error" => format!("joint error {value} ({needed})"),
         "foot_sliding" => format!("foot sliding {value} ({needed})"),
         "falls_per_minute" => format!("{value} ({needed}), {}", falls_in_minutes(values)?),
-        "falls" => format!("{value} ({needed}); {}", helper_of_the_run(values)?),
+        "falls" => format!(
+            "{value} ({needed}); {}",
+            helper_of_the_run(values, ("controller", "P10"))?
+        ),
         "helper_share" => format!(
             "the helper carries {value} of the body's weight on bumps, against {} without \
              learning ({needed})",
@@ -72,9 +75,12 @@ fn falls_in_minutes(values: Values<'_>) -> Result<String, CompareError> {
     Ok(format!("{falls} in {minutes} minutes"))
 }
 
-/// The learned run still had some help, which R2 had not.
-fn helper_of_the_run(values: Values<'_>) -> Result<String, CompareError> {
-    let factor = one(values, "helper_factor", &[("controller", "P10")])?.value;
+/// How much help a learned run still had, which R2 had not. `point` says which run.
+pub(super) fn helper_of_the_run(
+    values: Values<'_>,
+    point: (&str, &str),
+) -> Result<String, CompareError> {
+    let factor = one(values, "helper_factor", &[point])?.value;
     let share = numbers::text(factor * 100.0, 1, &[0.0]);
     // It is a setting, mostly a whole number.
     let share = share.strip_suffix(".0").unwrap_or(&share);

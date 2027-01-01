@@ -4,10 +4,10 @@ use motion_compare::answer::answer;
 use motion_compare::report::values;
 use motion_formats::results::{self, Measure, Results};
 
-use crate::answer_page::{headline, judged, page, tables};
+use crate::answer_page::{headline, judged, page, part, tables};
 use crate::r4::{find, inputs};
-use crate::report::{fits, report, wrapped};
-use crate::support::change::{WALKS, set};
+use crate::report::{at, close, fits, named, names, report, wrapped};
+use crate::support::change::{WALKS, double, set};
 use crate::support::results::Files;
 use crate::support::strikes::r4;
 
@@ -76,8 +76,10 @@ fn an_r4_that_fails_does_not_change_the_headline() {
 
 // AC: MP-12.2
 #[test]
-fn the_page_says_below_the_rows_of_r4_that_it_does_not_count() {
-    let words = "R4 does not count for the answer, which rests on R2 and R3.";
+fn the_page_says_below_the_rows_of_r4_what_it_is_and_that_it_does_not_count() {
+    let words = "R4 is a policy that learns to hit a target with its fist at a given moment (P12). \
+                 R4 does not count for the answer, which rests on R2 and R3. Its strikes were made \
+                 with the helper at 30 % of its limits.";
     let passes = report_with(|_, _| {});
     let fails = report_with(|_, r4| fail(r4));
     for (report, verdict) in [(passes, "pass"), (fails, "fail")] {
@@ -95,6 +97,65 @@ fn the_page_says_below_the_rows_of_r4_that_it_does_not_count() {
         assert!(!stored.contains("does not count"));
     }
     assert!(!page(|_| {}).contains("does not count"));
+}
+
+/// Sets a value about the run of R4.
+fn set_run(r4: &mut Results, name: &str, number: f64) {
+    let mut values = r4.values.iter_mut();
+    values.find(|value| value.name == name).unwrap().value = number;
+}
+
+// AC: MP-12.2
+#[test]
+fn the_page_says_with_how_much_help_r4_was_played() {
+    for (factor, share) in [(1.0, "100"), (0.2, "20"), (0.125, "12.5"), (0.0, "0")] {
+        let report = report_with(|_, r4| set_run(r4, "helper_factor", factor));
+        let page = answer(&report).unwrap();
+        let words = format!("Its strikes were made with the helper at {share} % of its limits.\n");
+        assert!(page.contains(&words), "{page}");
+        // R3 keeps its own.
+        assert!(
+            part(&page, "Survives")
+                .1
+                .ends_with("with the helper at 20 % of its limits")
+        );
+    }
+}
+
+// AC: MP-12.2
+#[test]
+fn the_level_and_the_helper_factor_of_r4_are_in_the_report() {
+    let report = report_with(|_, _| {});
+    for (name, of_r3, of_r4) in [("level", 10.0, 3.0), ("helper_factor", 0.2, 0.3)] {
+        for (point, conditions, number) in [
+            (("controller", "P10"), ["controller"], of_r3),
+            (("question", "R4"), ["question"], of_r4),
+        ] {
+            let value = at(&report.values, name, &[point]);
+            assert!(close(value.value, number), "{name}");
+            assert_eq!(names(value), conditions);
+        }
+        assert_eq!(named(&report.values, name).len(), 2);
+    }
+}
+
+// AC: MP-12.2
+#[test]
+fn a_missing_or_doubled_value_about_the_run_of_r4_is_refused() {
+    let message = |r4| {
+        let inputs = inputs(Files::of_episodes(), r4).unwrap();
+        values(&inputs).unwrap_err().to_string()
+    };
+    for name in ["level", "helper_factor"] {
+        let mut missing = r4();
+        missing.values.retain(|value| value.name != name);
+        assert_eq!(message(missing), format!("r4.json: `{name}` is missing"));
+
+        let mut doubled = r4();
+        double(&mut doubled, name, &[]);
+        let words = format!("r4.json: `{name}` is there more than once");
+        assert_eq!(message(doubled), words);
+    }
 }
 
 // AC: MP-12.2
@@ -124,8 +185,9 @@ fn the_page_has_the_measures_and_the_file_of_r4() {
 fn a_report_with_only_a_part_of_r4_gives_no_page() {
     let whole = report_with(|_, _| {});
     let of_r4: Vec<_> = whole.values.iter().filter(|v| is_of_r4(v)).collect();
-    assert_eq!(of_r4.len(), 4);
-    for gone in of_r4 {
+    assert_eq!(of_r4.len(), 6);
+    // The page does not show the level, as it does not for R3.
+    for gone in of_r4.into_iter().filter(|value| value.name != "level") {
         let mut report = whole.clone();
         report.values.retain(|value| value != gone);
         let message = answer(&report).unwrap_err().to_string();

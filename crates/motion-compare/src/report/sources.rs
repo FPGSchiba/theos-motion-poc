@@ -1,4 +1,4 @@
-//! The values of the learned run and the files that the report is made of.
+//! The values of the learned runs and the files that the report is made of.
 
 use motion_formats::results::Measure;
 
@@ -11,7 +11,7 @@ const GENERATED_SHOVES: &[(&str, &str)] =
     &[("controller", "policy"), ("scenes", "generated-shoves")];
 
 /// `falls` and `measured_time` of the generated shoves, which stand beside the rate; and the level
-/// and the helper factor of the learned run.
+/// and the helper factor of the learned run, and of that of R4 when its file is given.
 pub(super) fn run(inputs: &Inputs) -> Result<Vec<Measure>, CompareError> {
     let r3 = inputs.sides().r3();
     let mut values = Vec::new();
@@ -27,10 +27,14 @@ pub(super) fn run(inputs: &Inputs) -> Result<Vec<Measure>, CompareError> {
             ],
         ));
     }
-    for name in ["level", "helper_factor"] {
-        let value = one(r3, name, &[])?;
-        let conditions = [("controller", text("P10"))];
-        values.push(measure(name, value.value, &value.unit, conditions));
+    let of_r3 = (r3, ("controller", "P10"));
+    let of_r4 = inputs.r4().map(|r4| (r4, ("question", "R4")));
+    for (source, (condition, run)) in [of_r3].into_iter().chain(of_r4) {
+        for name in ["level", "helper_factor"] {
+            let value = one(source, name, &[])?;
+            let conditions = [(condition, text(run))];
+            values.push(measure(name, value.value, &value.unit, conditions));
+        }
     }
     Ok(values)
 }

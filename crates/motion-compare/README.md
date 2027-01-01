@@ -25,9 +25,11 @@ over as `Source`s and `Recording`s.
 
 **R4 is optional.** `Inputs::with_r4` adds its file. Without it the report has nothing of R4, and the page
 says that it was not measured. With it the page has the three measures of R4 and says below them: R4 does
-not count for the answer, which rests on R2 and R3 (decision 0017). A file whose policy had another
-number of strikes than 100 is refused, since the limits are for 100. A broken episode is not: the file
-counts its strike as a miss.
+not count for the answer, which rests on R2 and R3 (decision 0017). It also says at how much of its
+limits the helper was, since the level of the checkpoint is not fixed. A file whose policy had another
+number of strikes than 100 is refused, since the limits are for 100. A broken episode is not: a strike
+that breaks before it is due is a miss in the file, and one that breaks later can be on target but is
+never on time.
 
 **To add a measure,** add an entry to `TABLE` with the words of the umbrella spec, §4, a function in
 `read` that finds its values, and one in `rules` that judges the number, tested at its limit. Say in
