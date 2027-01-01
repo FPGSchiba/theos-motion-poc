@@ -114,7 +114,7 @@ pub fn draw(draws: &Draws, steps: u32, rng: &mut ChaCha8Rng) -> Vec<Planned> {
 /// episode, and is left out when it would begin only then.
 #[must_use]
 pub fn layers(strikes: &[Planned], punch: &Punch<'_>, steps: u32) -> Vec<SceneClip> {
-    let at = narrow(f64::from(punch.hold_frame) / FRAMES_PER_SECOND);
+    let at = narrow(f64::from(punch.hold_frame) / f64::from(FRAMES_PER_SECOND));
     // How long the clip plays from the hold to the peak; a step is as long as a frame.
     let lead = punch.peak_frame.saturating_sub(punch.hold_frame);
     let starts = once(0).chain(strikes.iter().map(|strike| strike.due + RECOVERY_STEPS));

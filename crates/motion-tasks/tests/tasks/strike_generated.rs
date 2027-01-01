@@ -98,10 +98,10 @@ fn every_band_of_the_notice_is_taken() {
     assert_eq!(counts.iter().sum::<usize>(), 100);
 }
 
-/// Every strike of `files` is a valid scene that the environment starts, without a helper on flat ground,
-/// and its clip is on time by the rule of R4: fastest at most a step from the due one. The real clips are as
-/// fast in two steps, to 0.001 m/s, for one time in the walk, so not every peak is in the due step itself.
-fn check(files: &Files) {
+/// Every strike of `files` is a valid scene that the environment starts, without a helper or a delay on flat
+/// ground. Gives the scenes whose clip is not fastest in the due step, and how many steps later it is.
+fn check(files: &Files) -> Vec<(String, i64)> {
+    let mut off = Vec::new();
     let settings = committed();
     let mut env = env(1, |_| ());
     for Generated { stage, planned } in strikes(files, |_| ()) {
@@ -124,24 +124,33 @@ fn check(files: &Files) {
             last_step: planned.due + 15,
         };
         let peak = peaks(&stage, &[attempt])[0];
-        assert!(peak.abs_diff(planned.due) <= 1, "{}: {peak}", scene.name);
+        if peak != planned.due {
+            let late = i64::from(peak) - i64::from(planned.due);
+            off.push((scene.name.clone(), late));
+        }
         env.reset_to_plan(stage, vec![planned], &mut buffers().observation)
             .expect("the strike starts");
         assert_eq!(env.goal().expect("a goal")[0].planned, planned);
+        assert_eq!(env.delay_steps(), Some(0));
     }
+    off
 }
 
 // AC: MP-12.2
 #[test]
-fn every_strike_starts_and_its_clip_is_on_time() {
-    check(&files());
+fn every_strike_starts_and_its_clip_is_fastest_in_the_due_step() {
+    assert_eq!(check(&files()), []);
 }
 
 // AC: MP-12.2
 #[test]
 #[ignore = "needs data"]
 fn every_strike_starts_with_the_real_clips() {
-    check(&real().0);
+    // With the real clips `strike-094` peaks one step after the due step, against "on the end of step `d`" of
+    // spec §5.2. It stays: the seed is fixed, and the fist's speed is flat there, 6.899 m/s in the due step
+    // and 6.900 m/s in the next.
+    let off = check(&real().0);
+    assert!(matches!(off.as_slice(), [] | [(_, 1)]), "{off:?}");
 }
 
 // AC: MP-12.2

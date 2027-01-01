@@ -16,7 +16,7 @@ use crate::tracking::files::load;
 use crate::tracking::settings::cyclic;
 
 /// The frames of the settings in a second of the punch.
-pub(super) const FRAMES_PER_SECOND: f64 = 60.0;
+pub(super) const FRAMES_PER_SECOND: u32 = 60;
 
 /// How far a time may be past an end and still count, in s: a sum of frames is not exactly the end
 /// of a clip.
@@ -91,7 +91,7 @@ fn check_punch(punch: &ClipSampler, strike: &StrikeSettings) -> Result<(), TaskE
             "the clip is cyclic; a punch ends".to_owned(),
         ));
     }
-    let left = |frame: u32| punch.duration() - f64::from(frame) / FRAMES_PER_SECOND;
+    let left = |frame: u32| punch.duration() - f64::from(frame) / f64::from(FRAMES_PER_SECOND);
     // A clip over another needs time for its two blends.
     let shortest = 2.0 * BLEND_SECONDS;
     if left(strike.hold_frame) < shortest - TOLERANCE {
