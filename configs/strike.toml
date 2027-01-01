@@ -137,9 +137,10 @@ helper_factor = 0.2
 steps_per_env = 24
 # Four episodes of 1200 steps, as in P09.
 checkpoint_every = 200
-# The least that can pass all 4 levels, since a level needs a segment of 200 iterations. Task 10 of the
-# plan (docs/plans/P12-strike-toward-a-target.md) sets the number of the full run from its smoke run.
-iterations = 800
+# 18400 iterations of 1024 x 24 steps: about 452 million environment steps, about 10 hours on the CPU
+# of the build machine (1.96 s per iteration in the smoke run). 800 is the least that can pass all 4
+# levels, since a level needs a segment of 200 iterations.
+iterations = 18400
 reward_scale = 1.0
 
 [ppo]
