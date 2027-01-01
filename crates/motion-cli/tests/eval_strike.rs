@@ -15,6 +15,7 @@ use std::fs;
 use std::process::Stdio;
 use std::time::Duration;
 
+use motion_drive::clips::sha256_hex;
 use motion_formats::conditions::ConditionValue;
 use motion_formats::results::{self, Question, Results};
 
@@ -221,6 +222,23 @@ fn results_of_r1_that_cannot_be_used_are_refused() -> TestResult {
     fs::write(repo.path("fell.json"), results::save(&r1)?)?;
     let words = ["fell.json", "no setting of the grid stays up"];
     assert_refused(&repo, &["--r1", "fell.json"], &words)
+}
+
+// AC: MP-12.2
+#[test]
+fn a_best_setting_of_r1_on_another_body_is_refused() -> TestResult {
+    let repo = Repo::new()?;
+    // The run has a body of its own, with a heavier pelvis; the scenes of R1 have the other one.
+    let other = "bodies/other.body.ron";
+    fs::copy(repo.path("bodies/human.body.ron"), repo.path(other))?;
+    repo.edit(other, "mass: 7.8,", "mass: 7.9,")?;
+    let config = "runs/strike/config.toml";
+    repo.edit(config, "bodies/human.body.ron", other)?;
+    let hash = sha256_hex(&fs::read(repo.path(other))?);
+    let (settings, _) = Repo::new()?.task()?;
+    repo.edit(config, &settings.body_sha256, &hash)?;
+    let words = ["walk-bumps-1", "bodies/human.body.ron", other];
+    assert_refused(&repo, &[], &words)
 }
 
 // AC: MP-12.2

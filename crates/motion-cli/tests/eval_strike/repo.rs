@@ -61,16 +61,13 @@ impl Repo {
     pub fn new() -> ResultOf<Self> {
         let dir = tempfile::Builder::new().prefix("motion eval ").tempdir()?;
         let at = dir.path();
-        for folder in ["bodies", "docs/results", "scenes"] {
+        for folder in ["bodies", "docs/results"] {
             fs::create_dir_all(at.join(folder))?;
         }
-        for file in [
-            "bodies/human.body.ron",
-            "docs/results/r1.json",
-            "scenes/r1.sweep.ron",
-        ] {
+        for file in ["bodies/human.body.ron", "docs/results/r1.json"] {
             fs::copy(root().join(file), at.join(file))?;
         }
+        copy_dir(&root().join("scenes"), &at.join("scenes"))?;
         copy_dir(&fixture("imitation-data"), &at.join("data"))?;
         copy_dir(&fixture("strike-run"), &at.join("runs/strike"))?;
         git(at, &["init", "--quiet"])?;

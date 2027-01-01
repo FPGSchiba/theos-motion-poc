@@ -54,10 +54,10 @@ the root of the repository: the body, the clips and the scenes are relative to t
     per episode. The strikes, their number and their seed are no options.
   - The values are given per `controller` (`policy`, `no_learning`). The counts of strikes due, on
     target and on time come also per `notice`, in steps: `7-12`, `13-24`, `25-36`.
-  - The body, the clips and the physics settings must be those of the run, and the physics settings
-    those of R1 too; the clips must be fetched. `--record` writes the policy's 100 episodes,
-    `strike-001` to `strike-100`. Their `conditions` hold the due step, the step of the notice and the
-    target.
+  - The body, the clips and the physics settings must be those of the run, and the body and the
+    physics settings those of R1 too; the clips must be fetched. `--record` writes the policy's 100
+    episodes, `strike-001` to `strike-100`. Their `conditions` hold the due step, the step of the
+    notice and the target.
 
 The episodes run in parallel, and `--threads` changes no value but the speed that `standing` reports.
 Nothing is overwritten, and everything the command will write is checked before the first step (see
