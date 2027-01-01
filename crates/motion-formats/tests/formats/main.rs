@@ -19,6 +19,7 @@ mod pages;
 mod physics;
 mod results;
 mod scene;
+mod scene_v3;
 mod strike;
 mod strike_rules;
 mod support;

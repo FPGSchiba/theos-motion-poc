@@ -18,6 +18,9 @@ pub trait Format {
     const NAME: &'static str;
     /// The value of the `version` key.
     const VERSION: u32;
+    /// The oldest version still read; a format that does not say so reads only its own. A file
+    /// is always written as [`Format::VERSION`].
+    const OLDEST: u32 = Self::VERSION;
     /// The name of the Rust type, which RON accepts in front of the value: `Body(…)`.
     const TYPE_NAME: &'static str;
 }
@@ -57,7 +60,7 @@ marker! {
     FormatName
 }
 marker! {
-    /// The `version` key of format `F`: writes `F::VERSION` and accepts only that.
+    /// The `version` key of format `F`: writes `F::VERSION` and accepts `F::OLDEST` to `F::VERSION`.
     FormatVersion
 }
 
@@ -96,15 +99,24 @@ impl<F: Format> Serialize for FormatVersion<F> {
 impl<'de, F: Format> Deserialize<'de> for FormatVersion<F> {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let version = u32::deserialize(deserializer)?;
-        if version == F::VERSION {
+        if (F::OLDEST..=F::VERSION).contains(&version) {
             Ok(Self::default())
         } else {
             Err(de::Error::custom(format!(
-                "version {version} of `{}` is not supported, only version {}",
+                "version {version} of `{}` is not supported, only {}",
                 F::NAME,
-                F::VERSION
+                versions_read::<F>()
             )))
         }
+    }
+}
+
+/// The versions of `F` that are read, as words: `version 1` or `versions 2 to 3`.
+pub(crate) fn versions_read<F: Format>() -> String {
+    if F::OLDEST == F::VERSION {
+        format!("version {}", F::VERSION)
+    } else {
+        format!("versions {} to {}", F::OLDEST, F::VERSION)
     }
 }
 
@@ -125,7 +137,7 @@ impl<F: Format> Envelope<F> {
         if self.format != F::NAME {
             return Err(FormatError::WrongFormat { expected: F::NAME });
         }
-        if self.version != F::VERSION {
+        if !(F::OLDEST..=F::VERSION).contains(&self.version) {
             return Err(FormatError::UnsupportedVersion {
                 format: F::NAME,
                 version: self.version,

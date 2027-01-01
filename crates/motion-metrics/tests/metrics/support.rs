@@ -366,6 +366,7 @@ pub fn with_clip(header: Header, digit: &str) -> Header {
         file: "clips/synthetic.clip.json".to_owned(),
         start_step: 0,
         from: None,
+        hold: None,
     }]);
     header.clips = vec![ClipHash {
         sha256: digit.repeat(64),

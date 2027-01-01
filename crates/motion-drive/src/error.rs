@@ -155,6 +155,16 @@ pub enum DriveError {
         /// The least time it has to play, in s.
         shortest: f64,
     },
+    /// A later clip is held at a time it does not have.
+    #[error("the clip `{file}` is held at {at:.3} s, but it lasts only {duration:.3} s")]
+    HoldPastEnd {
+        /// The file, as the scene names it.
+        file: String,
+        /// Where in the clip it is held, in s.
+        at: f64,
+        /// The duration of the clip, in s.
+        duration: f64,
+    },
     /// The simulation refused the scene, its settings or the controls of a step.
     #[error("the scene `{scene}` cannot be simulated")]
     Simulation {
@@ -207,6 +217,15 @@ pub enum DriveError {
         "the punch scene `{scene}` needs at least two clips: the base and the punch, its last clip"
     )]
     PunchClips {
+        /// The scene's name.
+        scene: String,
+    },
+    /// The clip that a sweep moves is held until a step, which would not move with it.
+    #[error(
+        "the last clip of the punch scene `{scene}` has a `hold`, and a sweep changes the step the \
+         clip starts at"
+    )]
+    PunchHold {
         /// The scene's name.
         scene: String,
     },
