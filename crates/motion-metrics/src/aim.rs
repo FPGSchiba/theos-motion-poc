@@ -136,7 +136,8 @@ impl Aimed {
                 .is_some_and(|delay| delay.abs() <= ON_TIME)
     }
 
-    /// Whether the fist came at most 0.2 m close to the target in the attempt (the rule of `DeepMimic`).
+    /// Whether the fist came at most 0.2 m close to the target in the attempt (the rule of
+    /// `DeepMimic`).
     #[must_use]
     pub fn past_target(&self) -> bool {
         self.closest.is_some_and(reaches)
