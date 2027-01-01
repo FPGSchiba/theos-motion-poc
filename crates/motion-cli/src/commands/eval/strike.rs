@@ -13,17 +13,20 @@ mod values;
 
 use std::path::{Path, PathBuf};
 
-use anyhow::Context;
+use anyhow::{Context, ensure};
 use clap::Args as ClapArgs;
+use motion_drive::sweep::Plan;
+use motion_formats::body::Body;
 use motion_formats::results::Question;
+use motion_formats::scene;
 use motion_metrics::check_strikers;
 use motion_provenance::Provenance;
 use motion_tasks::strike::Task;
 use motion_tasks::strike::files::Files;
 use motion_tasks::strike::settings::Settings;
 
-use super::results_text;
 use super::tracked::{Checkpoint, Chosen, Target, best_of_r1, outputs, recordings};
+use super::{read_body, results_text};
 use play::{Asked, Job, Played, Player};
 
 /// The name of the task, as `config.toml` of a run has it.
@@ -58,13 +61,13 @@ pub struct Args {
 /// Plays the checkpoint and the best setting of R1, and writes the results file, and the episodes
 /// with `--record`.
 ///
-/// Run it from the root of the repository: the body and data folder of the run's settings and the
-/// plan of R1 are relative to the current folder.
+/// Run it from the root of the repository: the body and data folder of the run's settings, the plan
+/// of R1 and its scenes are relative to the current folder.
 ///
 /// # Errors
-/// A run folder, checkpoint, results of R1, body or clip that cannot be used, a file that exists
-/// already, an episode that fails, or a file that cannot be written. Everything that can be known is
-/// checked before the first step.
+/// A run folder, checkpoint, results of R1, body or clip that cannot be used, a run with another body
+/// than R1, a file that exists already, an episode that fails, or a file that cannot be written.
+/// Everything that can be known is checked before the first step.
 pub fn run(args: &Args) -> anyhow::Result<()> {
     let prepared = Prepared::of(args)?;
     let Prepared { player, jobs, .. } = &prepared;
@@ -103,7 +106,8 @@ impl Prepared {
         let files = Files::load(settings, root).context("cannot use the files of the run")?;
         check_strikers(&files.body).context("the body of the run cannot be measured")?;
         let physics = motion_sim::settings::standard();
-        let (_, best) = best_of_r1(&args.r1, &physics)?;
+        let (plan, best) = best_of_r1(&args.r1, &physics)?;
+        check_body_of_r1(&plan, settings, &files.body)?;
         let strikes =
             play::strikes(settings, &files, &physics).context("cannot make the strikes")?;
         let recordings = recordings(&mut outputs, strikes.iter().map(Asked::name))?;
@@ -146,4 +150,23 @@ impl Prepared {
             values,
         )
     }
+}
+
+/// Refuses a run whose `body` is not the one the grid of R1 was measured on: the best setting of one
+/// body says nothing about another.
+fn check_body_of_r1(plan: &Plan, settings: &Settings, body: &Body) -> anyhow::Result<()> {
+    for file in &plan.grid_scenes {
+        let text = std::fs::read_to_string(file)
+            .with_context(|| format!("cannot read the scene {file} of R1"))?;
+        let scene =
+            scene::load(&text).with_context(|| format!("the scene {file} of R1 is not valid"))?;
+        ensure!(
+            read_body(&scene.body)? == *body,
+            "the scene {} of R1 has the body {}, which is not the one of the run, {}",
+            scene.name,
+            scene.body,
+            settings.body
+        );
+    }
+    Ok(())
 }

@@ -16,8 +16,11 @@ mod strike;
 mod tracked;
 mod training;
 
+use std::path::Path;
+
 use anyhow::{Context, bail};
 use clap::{Args as ClapArgs, Subcommand};
+use motion_formats::body::{self, Body};
 use motion_formats::physics::PhysicsSettings;
 use motion_formats::results::{self, Measure, Physics, Question, Results};
 use motion_formats::{FormatName, FormatVersion};
@@ -69,6 +72,18 @@ pub fn run(args: &Args) -> anyhow::Result<()> {
             )
         }
     }
+}
+
+/// Reads the body file `path`, relative to the current folder.
+fn read_body(path: &str) -> anyhow::Result<Body> {
+    let path = Path::new(path);
+    let text = std::fs::read_to_string(path).with_context(|| {
+        format!(
+            "cannot read the body {}; run from the root of the checkout",
+            path.display()
+        )
+    })?;
+    body::load(&text).with_context(|| format!("the body {} is not valid", path.display()))
 }
 
 /// The text of the results file that answers `question`.
