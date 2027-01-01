@@ -50,9 +50,9 @@ these recordings.
 
 `--r4` is the results file of R4 (`motion eval strike`), for example `docs/results/r4.json`. R4 is
 optional: the file has no default, and without the option the page says that R4 was not measured, also
-when the file is there. With it the report and the page have the three measures of R4, which never
-change the answer. The file must be of R4, with the physics settings of the others and 100 strikes of
-the policy.
+when the file is there. With it the report and the page have the three measures of R4. R4 does not
+count for the answer, which rests on R2 and R3. The file must be of R4, with the physics settings of the
+others and 100 strikes of the policy.
 
 The command replaces the files of its last run (see [What is refused](#what-is-refused)). Each file is
 written beside its place and renamed, so a failure leaves the old one whole.

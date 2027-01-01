@@ -57,8 +57,8 @@ pub struct Args {
     /// one the preference is open.
     #[arg(long, value_name = "FILE")]
     look: Option<PathBuf>,
-    /// The results file of R4: the learned strike. R4 is optional and never changes the answer;
-    /// without this option it is not measured.
+    /// The results file of R4: the learned strike. R4 does not count for the answer, which rests on
+    /// R2 and R3; without this option it is not measured.
     #[arg(long, value_name = "FILE")]
     r4: Option<PathBuf>,
     /// The folder for the pairs, one `<scene>.rrd` each; created when it is missing. It must not

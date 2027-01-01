@@ -24,10 +24,10 @@ over as `Source`s and `Recording`s.
 | [`error`](src/error.rs) | why files are refused; every message names the file and the value or key |
 
 **R4 is optional.** `Inputs::with_r4` adds its file. Without it the report has nothing of R4, and the page
-says that it was not measured. With it the page judges the three measures of R4, but they belong to no
-part of the question: the headline and the answer stay those of R2 and R3 (decision 0017). A file whose
-policy had another number of strikes than 100 is refused, since the limits are for 100. A broken episode
-is not: the file counts its strike as a miss.
+says that it was not measured. With it the page has the three measures of R4 and says below them: R4 does
+not count for the answer, which rests on R2 and R3 (decision 0017). A file whose policy had another
+number of strikes than 100 is refused, since the limits are for 100. A broken episode is not: the file
+counts its strike as a miss.
 
 **To add a measure,** add an entry to `TABLE` with the words of the umbrella spec, §4, a function in
 `read` that finds its values, and one in `rules` that judges the number, tested at its limit. Say in

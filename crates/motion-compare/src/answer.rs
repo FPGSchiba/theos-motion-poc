@@ -33,6 +33,9 @@ const TERMS: &str = "R1 to R4 are the questions of the proof of concept. R1 meas
     policy that learns to follow the clip (P10). The helper is an invisible force at the pelvis \
     that keeps the body up; its share is the part of the body's weight that it carries.";
 
+/// What a reader of the rows of R4 has to know: a failed one may stand below a "Yes" (decision 0017).
+const R4_DOES_NOT_COUNT: &str = "R4 does not count for the answer, which rests on R2 and R3.";
+
 /// The page. The same report gives the same bytes.
 ///
 /// # Errors
@@ -131,6 +134,7 @@ fn measures(rows: &[Row], verdict: Verdict) -> Vec<String> {
         .collect()
 }
 
+/// The table of all rows. Below rows of R4 stands that they do not count.
 fn every_measure(rows: &[Row]) -> String {
     let has_r4 = rows.iter().any(|row| row.entry.question == Question::R4);
     let not_measured = (!has_r4).then_some([
@@ -140,10 +144,15 @@ fn every_measure(rows: &[Row]) -> String {
         "–",
         "not measured (P12, optional)",
     ]);
-    markdown::table(
+    let table = markdown::table(
         ["Question", "Measure", "Value", "Limit", "Verdict"],
         rows.iter()
             .map(Row::cells)
             .chain(not_measured.map(|cells| cells.map(str::to_owned))),
-    )
+    );
+    if has_r4 {
+        format!("{table}\n\n{R4_DOES_NOT_COUNT}")
+    } else {
+        table
+    }
 }

@@ -76,6 +76,29 @@ fn an_r4_that_fails_does_not_change_the_headline() {
 
 // AC: MP-12.2
 #[test]
+fn the_page_says_below_the_rows_of_r4_that_it_does_not_count() {
+    let words = "R4 does not count for the answer, which rests on R2 and R3.";
+    let passes = report_with(|_, _| {});
+    let fails = report_with(|_, r4| fail(r4));
+    for (report, verdict) in [(passes, "pass"), (fails, "fail")] {
+        let page = answer(&report).unwrap();
+        // The last row of the table, then the sentence as a paragraph of its own.
+        let below = format!(" | 3–12 % | {verdict} |\n\n{words}\n\n## The ten fixed scenes");
+        assert!(page.contains(&below), "{page}");
+        assert_eq!(page.matches(words).count(), 1);
+    }
+    for stored in [
+        include_str!("../fixtures/answer-yes.md"),
+        include_str!("../fixtures/answer-not-yet.md"),
+        include_str!("../fixtures/answer-open.md"),
+    ] {
+        assert!(!stored.contains("does not count"));
+    }
+    assert!(!page(|_| {}).contains("does not count"));
+}
+
+// AC: MP-12.2
+#[test]
 fn the_page_has_the_measures_and_the_file_of_r4() {
     let report = report_with(|_, r4| find(r4, "strikes_on_time").value = 89.0);
     let saved = results::save(&report).unwrap();
