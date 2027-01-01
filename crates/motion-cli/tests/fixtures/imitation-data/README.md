@@ -1,8 +1,9 @@
-# Synthetic clips for the tests of the imitation task
+# Synthetic clips for the tests of the imitation and the strike task
 
-**Synthetic, and not motion data.** `clips/walk.clip.json` and `clips/cross_right.clip.json` are
-written by a program from formulas (sines of the time): a walk of 1 s that moves the pelvis 1.2 m
-forward, and a punch with the right hand. No capture is in them, so the ban on committed motion
+**Synthetic, and not motion data.** `clips/walk.clip.json`, `clips/cross_right.clip.json` and
+`clips/guard_punch.clip.json` are written by a program from formulas (functions of the time): a walk
+of 1 s that moves the pelvis 1.2 m forward, a punch with the right hand, and one that stands still in
+guard until frame 32 and is fastest at frame 37. No capture is in them, so the ban on committed motion
 data (G8) does not apply. Their `source.title` is "synthetic".
 
 They are the clips of `crates/motion-drive/tests/drive/synthetic.rs` as files, because `sin` of
