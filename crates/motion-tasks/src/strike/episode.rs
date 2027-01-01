@@ -1,11 +1,9 @@
 //! What the environments of a level share, and what a seed plays (P12 spec, §5.2 and §5.7).
 
-use motion_drive::{Driver, LoadedClip, Stage};
+use motion_drive::{Driver, LoadedClip};
 use motion_formats::body::{Body, Role};
-use motion_formats::envelope::{FormatName, FormatVersion};
 use motion_formats::episode::{PartState, Step};
-use motion_formats::ground::Ground;
-use motion_formats::scene::{HelperSettings, Pose, Scene, SceneClip, Start};
+use motion_formats::scene::HelperSettings;
 use rand::SeedableRng;
 use rand_chacha::ChaCha8Rng;
 
@@ -13,16 +11,15 @@ use super::files::Files;
 use super::layout::{LAYOUT_NAME, layout};
 use super::observe;
 use super::reward::{self, StrikeReward};
-use super::schedule::{self, Draws, Planned, Punch, Strike, placed};
+use super::scene::{Clips, Plan};
+use super::schedule::{self, Draws, Planned, Strike, placed};
 use super::settings::{Level, Settings};
-use crate::numbers::narrow;
+use crate::TaskError;
 use crate::parts::first_with_role;
 use crate::randomise::{self, BodyRanges};
-use crate::tracking::reference::centred;
 use crate::tracking::reward::TERMS;
 use crate::tracking::settings::{level_of, path, scaled, step_seconds};
 use crate::tracking::{Drawn, Rules, Shared};
-use crate::{Range, TaskError};
 
 /// What every environment of a level shares.
 pub struct Task {
@@ -90,42 +87,11 @@ impl Task {
         scaled(&self.settings.helper, self.level.helper_factor)
     }
 
-    /// The clips of an episode whose walk begins at its time `from`: the walk and the punches laid over it.
-    fn clips(&self, from: f32, strikes: &[Planned]) -> Vec<SceneClip> {
-        let punch = Punch {
-            file: &self.settings.punch,
-            hold_frame: self.settings.strike.hold_frame,
-            peak_frame: self.settings.strike.peak_frame,
-        };
-        let mut clips = vec![SceneClip {
-            file: self.settings.clip.clone(),
-            start_step: 0,
-            from: Some(from),
-            hold: None,
-        }];
-        clips.extend(schedule::layers(strikes, &punch, self.steps));
-        clips
-    }
-
-    /// The scene of an episode on flat ground whose walk begins at its time `from`.
-    fn scene(&self, friction: f32, from: f32, strikes: &[Planned], seed: u64) -> Scene {
-        let seconds = f64::from(self.steps) * step_seconds(&self.shared.physics);
-        Scene {
-            format: FormatName::default(),
-            version: FormatVersion::default(),
-            name: LAYOUT_NAME.to_owned(),
-            body: self.settings.body.clone(),
-            ground: Ground::Flat { friction },
-            start: Start {
-                position: centred(&self.walk.sampler, f64::from(from), seconds),
-                yaw: 0.0,
-                pose: Pose::Clip,
-            },
-            clips: Some(self.clips(from, strikes)),
-            shoves: None,
-            helper: self.helper(),
-            seed,
-            steps: self.steps,
+    fn clips(&self) -> Clips<'_> {
+        Clips {
+            settings: &self.settings,
+            walk: &self.walk,
+            punch: &self.punch,
         }
     }
 }
@@ -151,22 +117,24 @@ impl Rules for Task {
         };
         let drawn = randomise::body(&self.shared.body, &ranges, &mut rng)?;
         let delay_steps = settings.delay_steps.draw(&mut rng);
-        let from = narrow(Range::new(0.0, self.walk.sampler.duration()).draw(&mut rng));
+        let from = self.clips().draw_from(&mut rng);
         let strike_draws = Draws {
             pause: settings.strike.pause_steps,
             notice: settings.strike.notice_steps,
             r#box: settings.strike.r#box,
         };
         let plan = schedule::draw(&strike_draws, self.steps, &mut rng);
-        let scene = self.scene(drawn.friction, from, &plan, seed);
-        let punches = scene.clips.iter().flatten().skip(1);
-        let mut clips = vec![self.walk.clone()];
-        clips.extend(punches.map(|_| self.punch.clone()));
-        let stage = Stage {
-            scene,
-            body: drawn.body,
-            clips,
+        let episode = Plan {
+            name: LAYOUT_NAME.to_owned(),
+            friction: drawn.friction,
+            from,
+            strikes: &plan,
+            helper: self.helper(),
+            seed,
+            steps: self.steps,
         };
+        let step_seconds = step_seconds(&self.shared.physics);
+        let stage = self.clips().stage(drawn.body, episode, step_seconds);
         Ok(Drawn {
             stage,
             delay_steps,

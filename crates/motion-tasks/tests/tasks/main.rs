@@ -10,8 +10,8 @@
 //! doll), `imitation_episode`, `imitation_stage` and `imitation_generated`.
 //! The settings and files of the strike task are tested in `strike_settings` and `strike_files`, its
 //! strikes in `strike_schedule`, what the policy sees and is paid in `strike_layout`, `strike_observe` and
-//! `strike_reward`, its episodes in `strike_episode`, and that nothing gives a strike away in
-//! `strike_leak`.
+//! `strike_reward`, its episodes in `strike_episode`, the strikes of R4 in `strike_generated`, and that
+//! nothing gives a strike away in `strike_leak`.
 //! What the environment asks of every task that follows clips is tested in `tracker`.
 //! They need no motion data, but for `imitation_real` and some tests of the strike task, which are ignored
 //! by default.
@@ -43,6 +43,7 @@ mod standing;
 mod standing_physics;
 mod strike_episode;
 mod strike_files;
+mod strike_generated;
 mod strike_layout;
 mod strike_leak;
 mod strike_observe;

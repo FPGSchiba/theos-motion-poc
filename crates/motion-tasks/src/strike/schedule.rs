@@ -79,26 +79,33 @@ pub struct Punch<'a> {
     pub peak_frame: u32,
 }
 
-/// The strikes of an episode of `steps`. Draws for each strike the pause, the notice and the three
-/// numbers of the offset, until one has fewer than [`AFTER_STEPS`] steps after its due step. Expects checked
-/// ranges.
+impl Draws {
+    /// The strike after the one due in step `last`, or the first one for 0. Draws the pause, the notice and
+    /// the three numbers of the offset. Expects checked ranges.
+    pub(super) fn strike(&self, last: u32, rng: &mut ChaCha8Rng) -> Planned {
+        let told_from = last + self.pause.draw(rng);
+        let notice = self.notice.draw(rng);
+        let offset = self.r#box.map(|side| Range::new(-side, side).draw(rng));
+        Planned {
+            due: told_from + notice - 1,
+            notice,
+            offset,
+        }
+    }
+}
+
+/// The strikes of an episode of `steps`, drawn one after the other until one has fewer than
+/// [`AFTER_STEPS`] steps after its due step. Expects checked ranges.
 pub fn draw(draws: &Draws, steps: u32, rng: &mut ChaCha8Rng) -> Vec<Planned> {
     let mut strikes = Vec::new();
     let mut last = 0;
     loop {
-        let told_from = last + draws.pause.draw(rng);
-        let notice = draws.notice.draw(rng);
-        let offset = draws.r#box.map(|side| Range::new(-side, side).draw(rng));
-        let due = told_from + notice - 1;
-        if due + AFTER_STEPS >= steps {
+        let strike = draws.strike(last, rng);
+        if strike.due + AFTER_STEPS >= steps {
             return strikes;
         }
-        strikes.push(Planned {
-            due,
-            notice,
-            offset,
-        });
-        last = due;
+        strikes.push(strike);
+        last = strike.due;
     }
 }
 

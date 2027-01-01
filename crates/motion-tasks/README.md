@@ -67,7 +67,7 @@ step and the ones beside it, only.
 | `schedule` | the strikes of an episode: their draw, the punch held for each over the walk, the targets from the clip's fist |
 | `layout`, `observe` | the layout `strike`: the 183 shared numbers and 5 of the strike |
 | `reward` | `strike_position` and `strike_speed` |
-| `episode` | an episode from a seed and a level |
+| `episode`, `generated` | an episode from a seed and a level; the 100 generated strikes of R4 |
 
 - **Nothing gives a strike away before its notice**: `strike_leak` compares episodes in bits. The punch
   moves `peak_frame - hold_frame` steps before the strike, which must be fewer than the shortest notice.
