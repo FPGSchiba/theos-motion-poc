@@ -98,6 +98,24 @@ fn both_sentences_of_r2_have_an_entry() {
     );
 }
 
+// AC: MP-12.2
+#[test]
+fn every_clause_of_r4_has_an_entry() {
+    let section = one_line(&section());
+    let (_, sentence) = section.split_once("**R4 ").unwrap();
+    let (_, sentence) = sentence.split_once("(P12) ").unwrap();
+    let r4: Vec<_> = entries(Question::R4).collect();
+    assert_eq!(r4.len(), 3);
+    let [target, time, spread] = [r4[0], r4[1], r4[2]];
+    assert_eq!(
+        sentence.trim(),
+        format!(
+            "{} {} (DeepMimic reached 99 % at 0.2 m with a task reward); {} in {}; {} {}.",
+            target.limit, target.measure, time.measure, time.limit, spread.measure, spread.limit
+        )
+    );
+}
+
 // AC: MP-11.1
 #[test]
 fn the_grades_of_a_limit_are_written_with_their_names() {

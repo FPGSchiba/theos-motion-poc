@@ -18,13 +18,13 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
 | P09 | Standing task | 2 | done | #43 | #44 |
 | P10 | Imitation | 3 | done | #47 | #49 |
 | P11 | Comparison and answer | 4 | done | #55 | #59 |
-| P12 | Strike toward a target (optional) | 4 | spec-pr | #56 | |
+| P12 | Strike toward a target (optional) | 4 | pr-open | #56 | |
 
 ## Active sessions
 
 | Phase | Worktree | Branch | Owns | Uses |
 |---|---|---|---|---|
-| P12 | `.worktrees/P12-strike-spec` | `spec/P12-strike` | `docs/specs/phases/P12-strike-toward-a-target.md`, `docs/decisions/0018-strikes-from-a-held-guard.md`; in the build `crates/motion-tasks`, `crates/motion-metrics/src/aim.rs`, `crates/motion-drive/src/track*`, `crates/motion-cli/src/commands/eval*`, `configs/strike.toml`; the contract `scene` (version 3) | the contracts `clip`, `layout`, `episode`, `strikes`, `results`; `docs/results/r1.json`; P11's `crates/motion-compare` once it is merged |
+| P12 | `.worktrees/P12-strike` | `phase/P12-strike-target` | `crates/motion-tasks`, `crates/motion-bridge/src/tasks.rs`, `crates/motion-metrics/src/aim.rs`, `crates/motion-drive/src/track*`, `eval*` and `train.rs` in `crates/motion-cli/src/commands`, `configs/strike.toml`; since P11's build is merged, R4 in `crates/motion-compare` and `compare.rs` | the contracts `clip`, `layout`, `scene` (version 3), `episode`, `strikes`, `results`; `docs/results/r1.json` |
 
 ## Result questions
 
@@ -44,6 +44,24 @@ The answer of the PoC from R1 to R3: `docs/results/answer.md`, made by `motion c
   `cargo run --release -p motion-cli -- bench --out docs/results/doll-step-time.json`. The file then goes
   to `main` in a small `docs/` PR that says which machine it was (P02 spec §6.7). No session could take
   it: other sessions kept the machine busy.
+- P12, the full run of R4 (about 10 hours on the CPU with nothing else running; 452 million steps; the run
+  folder is `runs/strike`), once the build PR of P12 is merged, from the root of a clean checkout of `main` with
+  the clips fetched, in a terminal of its own:
+  `cargo run --release --locked -p motion-cli -- train strike`.
+  A stopped run goes on from its last checkpoint, and `--iterations <total>` trains longer (a multiple of 200):
+  `cargo run --release --locked -p motion-cli -- train strike --resume runs/strike`.
+  The log names the level (of 4) and its success at every checkpoint. When it has ended, the numbers of R4 (some
+  seconds; `--record` keeps the policy's 100 episodes for the viewer):
+  `cargo run --release --locked -p motion-cli -- eval strike --run runs/strike --record runs/strike-episodes --out docs/results/r4.json`.
+  From the start of this run on, no weight, setting or strike of R4 changes.
+  Once `r4.json` is written, the comparison runs once more with R4 in it (about 10 seconds), from the root of the
+  main checkout on `main`, which has `runs/p08-fixed-scenes` and `runs/imitation-fixed-scenes`, with `r4.json` in
+  its `docs/results`. Never record these two folders again: `docs/results/look.json` holds their hashes.
+  `cargo run --release --locked -p motion-cli -- compare --r4 docs/results/r4.json`.
+  It overwrites `docs/results/comparison.json`, `docs/results/answer.md` and the pairs in `runs/comparison`, and
+  nothing else. R4 gets three rows and its file in the page; the answer stays that of R2 and R3. Without `--r4` the
+  page says that R4 was not measured, so every later run needs the option too. `r4.json`, `comparison.json` and
+  `answer.md` then go to `main` in one small `docs/` PR, which a session can open.
 
 ## GitHub settings
 
@@ -56,6 +74,11 @@ pass  github
 
 ## Needs Jann
 
+- P12: with the real clips the reference punch of `strike-094`, one of the 100 strikes of R4, peaks one step
+  after its due step (6.900 against 6.899 m/s), while the P12 spec, §5.2, says the peak falls on the end of
+  step `d`. The seed, the clip frames and the settings stay, since choosing them again would pick the
+  strikes by hand. R4 allows one step, so the strike can still count as on time, with less room on the late
+  side. Nothing to do unless you want the sentence of §5.2 corrected in a docs PR.
 - P00: whether a push that changes only unprotected files should keep `approved`. Built as in
   theos-editor: every push that changes the pull request's diff removes it. Recommendation: keep.
 - P00: start the workflow `platforms` once by hand on `main` after the merge. Only a run of `main`

@@ -3,6 +3,7 @@
 
 #![cfg(test)]
 
+mod aim;
 mod episode;
 mod fall;
 mod helper;

@@ -103,18 +103,3 @@ fn a_scene_that_cannot_start_is_refused_for_either_controller() -> TestResult {
     }
     Ok(())
 }
-
-// AC: MP-10.3
-#[test]
-fn an_evaluation_ends_as_an_episode_of_p08_and_is_never_lost() {
-    for (ending, reason) in [
-        (Ending::Survived, EndReason::Finished),
-        (Ending::Fell, EndReason::Fell),
-        (Ending::Broken, EndReason::Stopped),
-    ] {
-        assert_eq!(end_reason(Some(ending)).ok(), Some(reason));
-    }
-    for wrong in [Some(Ending::Lost), None] {
-        assert!(end_reason(wrong).is_err(), "{wrong:?}");
-    }
-}

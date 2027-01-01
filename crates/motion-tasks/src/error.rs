@@ -65,6 +65,14 @@ pub enum TaskError {
         /// What is wrong with it, such as "has no clip to follow".
         problem: String,
     },
+    /// A task does not begin with what every task that follows clips shares.
+    #[error("the {task} task {problem}")]
+    Rules {
+        /// The task's name.
+        task: &'static str,
+        /// What is wrong with it.
+        problem: &'static str,
+    },
     /// The simulation refused something.
     #[error(transparent)]
     Sim(#[from] SimError),
@@ -84,12 +92,14 @@ pub enum TaskError {
         /// The hash of the file, with LF line ends.
         found: String,
     },
-    /// The clip file is not the one the settings name: its hash differs.
+    /// A clip file is not the one the settings name: its hash differs.
     #[error(
-        "the clip file {} was changed: its hash is {found}, the settings have {expected} in `clip_sha256`",
+        "the clip file {} was changed: its hash is {found}, the settings have {expected} in `{key}`",
         path.display()
     )]
     ClipChanged {
+        /// The key of the hash in the settings, such as `clip_sha256`.
+        key: String,
         /// The file.
         path: PathBuf,
         /// The hash in the settings.

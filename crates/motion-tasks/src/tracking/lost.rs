@@ -1,4 +1,4 @@
-//! The early end of spec §5.2: the doll is lost.
+//! The early end of P10's spec, §5.2: the doll is lost.
 
 use motion_clips::rotation::{angle, quat, vec3};
 use motion_formats::episode::PartState;

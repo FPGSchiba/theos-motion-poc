@@ -130,14 +130,15 @@ pub struct Entry {
     pub measure: &'static str,
     /// Its limit in the umbrella.
     pub limit: Limit,
-    /// The part of the main question that it answers; none for R1 and for a measure without a
-    /// limit.
+    /// The part of the main question that it answers; none for R1, for R4, and for a measure
+    /// without a limit.
     pub part: Option<Part>,
     read: fn(&Inputs) -> Result<Vec<Reading>, CompareError>,
 }
 
 impl Entry {
-    /// Reads and judges the values of this measure alone.
+    /// Reads and judges the values of this measure alone. There are none for a measure of R4 when
+    /// its file is not given.
     ///
     /// # Errors
     /// A value that is missing or there more than once, or one that proves nothing.
@@ -155,8 +156,8 @@ impl Entry {
     }
 }
 
-/// Every measure of R1 to R3, in the order of the umbrella.
-static TABLE: [Entry; 11] = [
+/// Every measure of R1 to R4, in the order of the umbrella.
+static TABLE: [Entry; 14] = [
     Entry {
         question: Question::R1,
         measure: "Helper share while walking on ±5 cm bumps, settings where the doll stays up and keeps pace",
@@ -246,6 +247,27 @@ static TABLE: [Entry; 11] = [
         part: Some(Part::LooksBetter),
         read: read::r3_preference,
     },
+    Entry {
+        question: Question::R4,
+        measure: "strikes within 0.2 m of the target",
+        limit: Limit::Pass("99 of 100"),
+        part: None,
+        read: read::r4_on_target,
+    },
+    Entry {
+        question: Question::R4,
+        measure: "speed peak within ±17 ms of the due time",
+        limit: Limit::Pass("90 of 100"),
+        part: None,
+        read: read::r4_on_time,
+    },
+    Entry {
+        question: Question::R4,
+        measure: "standard deviation of peak fist speed",
+        limit: Limit::Pass("3–12 %"),
+        part: None,
+        read: read::r4_peak_spread,
+    },
 ];
 
 /// Every measure, in the order of the umbrella.
@@ -268,7 +290,7 @@ pub struct Judged {
 }
 
 /// Judges every measure, in the order of the table. A measure may give two rows: the falls of R3
-/// are a rate and a count.
+/// are a rate and a count. Without a file of R4 its measures give none.
 ///
 /// # Errors
 /// A value that is missing or there more than once, one that proves nothing, and an R1 without a

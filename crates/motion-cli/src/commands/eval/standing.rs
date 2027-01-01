@@ -10,24 +10,23 @@
 mod play;
 mod values;
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::Duration;
 
 use anyhow::Context;
 use clap::Args as ClapArgs;
 use motion_env::{Environment, episode_seed};
-use motion_formats::body::{self, Body};
 use motion_formats::results::Question;
 use motion_policy::{Policy, World};
 use motion_tasks::standing::Standing;
 use motion_tasks::standing::settings::Settings;
 
 use super::checkpoints::newest_or_named;
-use super::{results_text, run_folder};
+use super::play::HeaderParts;
+use super::{read_body, results_text, run_folder};
 use crate::commands::files::{self, NewFile};
 use crate::commands::outputs::{Output, Outputs};
 use crate::commands::recordings::{Recordings, all_or_nothing};
-use play::HeaderParts;
 
 /// The name of the task, as `config.toml` of a run has it.
 const TASK: &str = "standing";
@@ -167,16 +166,4 @@ impl Planned {
             episodes,
         })
     }
-}
-
-/// Reads the body file `path`, relative to the current folder.
-fn read_body(path: &str) -> anyhow::Result<Body> {
-    let path = Path::new(path);
-    let text = std::fs::read_to_string(path).with_context(|| {
-        format!(
-            "cannot read the body {}; run from the root of the checkout",
-            path.display()
-        )
-    })?;
-    body::load(&text).with_context(|| format!("the body {} is not valid", path.display()))
 }

@@ -13,7 +13,8 @@ use super::play::Played;
 use super::scenes::{Controller, Groups};
 use crate::commands::eval::checkpoints::{Rule, Segment};
 use crate::commands::eval::run_folder::RunFolder;
-use crate::commands::eval::training::{float, training_values};
+use crate::commands::eval::tracked::{Checkpoint, checkpoint_values};
+use crate::commands::eval::training::{conditions, text};
 
 /// What the values besides the groups are made from.
 #[derive(Debug, Clone, Copy)]
@@ -32,19 +33,6 @@ pub struct Context<'a> {
     pub helper_factor: f64,
     /// `best_helper_share` of the results of R1, in %.
     pub r1_helper_share: f64,
-}
-
-fn text(value: &str) -> ConditionValue {
-    ConditionValue::Text(value.to_owned())
-}
-
-fn conditions<const N: usize>(
-    pairs: [(&str, ConditionValue); N],
-) -> BTreeMap<String, ConditionValue> {
-    pairs
-        .into_iter()
-        .map(|(name, value)| (name.to_owned(), value))
-        .collect()
 }
 
 /// The values of `played`: the groups of the policy, then those of the best setting of R1, each in
@@ -70,10 +58,11 @@ pub fn measures(
                 continue;
             }
             let sum = totals.fold(Totals::default(), |all, one| all + one);
-            values.extend(sum.measures(&Conditions::new(conditions([
+            let of_group: BTreeMap<String, ConditionValue> = conditions([
                 ("controller", text(controller.name())),
                 ("scenes", text(group)),
-            ])))?);
+            ]);
+            values.extend(sum.measures(&Conditions::new(of_group))?);
         }
     }
     values.extend(single(context));
@@ -91,31 +80,20 @@ fn single(context: &Context<'_>) -> Vec<Measure> {
         helper_factor,
         r1_helper_share,
     } = *context;
-    let base = conditions([
-        ("task", text(task)),
-        ("run", text(run)),
-        (
-            "checkpoint",
-            ConditionValue::Number(float(folder.checkpoint.0)),
-        ),
-        ("checkpoint_rule", text(rule.text())),
-    ]);
-    let of_checkpoint = Some(Conditions::new(base.clone()));
-    let measure = |name: &str, value, unit: &str, conditions| Measure {
-        name: name.to_owned(),
-        value,
-        unit: unit.to_owned(),
-        conditions,
-    };
-    let level = float(segment.level as u64);
-    let passed = f64::from(u8::from(segment.passed));
-    let mut values = vec![
-        measure("r1_best_helper_share", r1_helper_share, "%", None),
-        measure("level", level, "1", of_checkpoint.clone()),
-        measure("helper_factor", helper_factor, "1", of_checkpoint.clone()),
-        measure("level_passed", passed, "1", of_checkpoint),
-    ];
-    values.extend(training_values(&base, folder));
+    let mut values = vec![Measure {
+        name: "r1_best_helper_share".to_owned(),
+        value: r1_helper_share,
+        unit: "%".to_owned(),
+        conditions: None,
+    }];
+    values.extend(checkpoint_values(&Checkpoint {
+        task,
+        run,
+        folder,
+        segment,
+        rule,
+        helper_factor,
+    }));
     values
 }
 

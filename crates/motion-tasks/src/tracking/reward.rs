@@ -1,4 +1,4 @@
-//! The reward of the imitation task (spec §5.5): one function per term, one line in [`TERMS`].
+//! The reward for following the clip (P10 spec, §5.5): one function per term, one line in [`TERMS`].
 //!
 //! A tracking term is `exp(-e²/σ²)`: its function gives `e²`, the mean of the squared errors over
 //! the parts it names. The other terms give their value. [`Weighted`] holds the weights and the
@@ -142,7 +142,7 @@ const fn plain(name: &'static str, value: fn(&State<'_>) -> f64) -> Term {
     }
 }
 
-/// The terms of §5.5: the tracking terms first, in the order of its two tables.
+/// The terms of P10's §5.5: the tracking terms first, in the order of its two tables.
 pub const TERMS: &[Term] = &[
     tracking("root_position", tracking::root_position),
     tracking("root_rotation", tracking::root_rotation),
@@ -160,6 +160,40 @@ pub const TERMS: &[Term] = &[
     plain("fall", costs::fall),
 ];
 
+/// The weight and the width of the term `name` in `settings`; the width is 1 for a term that is not
+/// `tracking`.
+///
+/// # Errors
+/// [`TaskError::Settings`] naming a term that is missing, a number that is not finite or out of range,
+/// the missing `sigma` of a tracking term, or the `sigma` of another term.
+pub(crate) fn checked(
+    settings: &BTreeMap<String, TermSettings>,
+    name: &str,
+    tracking: bool,
+) -> Result<(f64, f64), TaskError> {
+    let key = format!("reward.{name}");
+    let sigma_key = format!("{key}.sigma");
+    let Some(found) = settings.get(name) else {
+        return Err(refuse(&key, "the term is missing".to_owned()));
+    };
+    number(&format!("{key}.weight"), found.weight, false)?;
+    match (tracking, found.sigma) {
+        (true, None) => Err(refuse(
+            &sigma_key,
+            "a tracking term needs a sigma".to_owned(),
+        )),
+        (true, Some(sigma)) => {
+            number(&sigma_key, sigma, true)?;
+            Ok((found.weight, sigma))
+        }
+        (false, Some(_)) => Err(refuse(
+            &sigma_key,
+            "only a tracking term has a sigma".to_owned(),
+        )),
+        (false, None) => Ok((found.weight, 1.0)),
+    }
+}
+
 /// The weight and the width of every term, in the order of [`TERMS`].
 #[derive(Clone, Debug, PartialEq)]
 pub struct Weighted {
@@ -176,31 +210,8 @@ impl Weighted {
     pub fn of(settings: &BTreeMap<String, TermSettings>) -> Result<Self, TaskError> {
         let mut terms = Vec::with_capacity(TERMS.len());
         for term in TERMS {
-            let key = format!("reward.{}", term.name);
-            let Some(found) = settings.get(term.name) else {
-                return Err(refuse(&key, "the term is missing".to_owned()));
-            };
-            number(&format!("{key}.weight"), found.weight, false)?;
-            let sigma = match (term.kind, found.sigma) {
-                (Kind::Tracking(_), None) => {
-                    return Err(refuse(
-                        &format!("{key}.sigma"),
-                        "a tracking term needs a sigma".to_owned(),
-                    ));
-                }
-                (Kind::Tracking(_), Some(sigma)) => {
-                    number(&format!("{key}.sigma"), sigma, true)?;
-                    sigma
-                }
-                (Kind::Plain(_), Some(_)) => {
-                    return Err(refuse(
-                        &format!("{key}.sigma"),
-                        "only a tracking term has a sigma".to_owned(),
-                    ));
-                }
-                (Kind::Plain(_), None) => 1.0,
-            };
-            terms.push((found.weight, sigma));
+            let tracking = matches!(term.kind, Kind::Tracking(_));
+            terms.push(checked(settings, term.name, tracking)?);
         }
         if let Some(extra) = settings
             .keys()

@@ -1,5 +1,6 @@
-//! `motion compare`: judges the results of R1 to R3 and writes the report `comparison.json`, its
-//! page `answer.md` and one recording per fixed scene with P08 next to P10.
+//! `motion compare`: judges the results of R1 to R3, and of R4 when its file is given, and writes the
+//! report `comparison.json`, its page `answer.md` and one recording per fixed scene with P08 next to
+//! P10.
 //!
 //! The rules are those of `motion_compare`; this reads the files, supplies the provenance and
 //! writes. Everything is read and checked before the first file is written.
@@ -56,6 +57,10 @@ pub struct Args {
     /// one the preference is open.
     #[arg(long, value_name = "FILE")]
     look: Option<PathBuf>,
+    /// The results file of R4: the learned strike. R4 does not count for the answer, which rests on
+    /// R2 and R3; without this option it is not measured.
+    #[arg(long, value_name = "FILE")]
+    r4: Option<PathBuf>,
     /// The folder for the pairs, one `<scene>.rrd` each; created when it is missing. It must not
     /// be in the folder of `--out` or `--answer`.
     #[arg(long, value_name = "FOLDER", default_value = "runs/comparison")]
@@ -102,8 +107,12 @@ fn report(args: &Args) -> anyhow::Result<(String, Vec<Scene>)> {
     let provenance = motion_provenance::of_process().context("cannot read the provenance")?;
     let r2 = source(&args.r2)?;
     let look = look(args.look.as_deref())?;
+    let r4 = args.r4.as_deref().map(source).transpose()?;
     let (sides, scenes) = args.sides.load()?;
-    let inputs = Inputs::new(sides, r2, look)?;
+    let mut inputs = Inputs::new(sides, r2, look)?;
+    if let Some(r4) = r4 {
+        inputs = inputs.with_r4(r4)?;
+    }
     if let Some(look) = inputs.look() {
         let pairs: Vec<Pair> = scenes.iter().map(|scene| scene.pair.clone()).collect();
         Judgement::of(look)?.check(&pairs)?;

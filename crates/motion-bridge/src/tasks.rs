@@ -24,6 +24,10 @@ pub const TASKS: &[Task] = &[
         name: "imitation",
         factory: motion_tasks::imitation::factory,
     },
+    Task {
+        name: "strike",
+        factory: motion_tasks::strike::factory,
+    },
 ];
 
 /// The task called `name`; the error lists the known ones.

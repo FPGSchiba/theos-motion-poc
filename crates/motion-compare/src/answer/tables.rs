@@ -71,6 +71,9 @@ pub(super) fn sources(values: Values<'_>) -> Result<String, CompareError> {
     for question in ["R1", "R2", "R3"] {
         check_there(values, NAME, &[("question", question)])?;
     }
+    if values.has_question("R4") {
+        check_there(values, NAME, &[("question", "R4")])?;
+    }
     let rows = values
         .named(NAME)
         .map(|source| {

@@ -232,7 +232,9 @@ fn the_text_of_a_verdict_is_read_back() {
 #[test]
 fn every_limit_of_r2_and_r3_belongs_to_a_part() {
     for entry in table() {
-        let has_limit = entry.question != Question::R1 && matches!(entry.limit, Limit::Pass(_));
+        // R4 is optional and answers no part of the question.
+        let is_asked = ![Question::R1, Question::R4].contains(&entry.question);
+        let has_limit = is_asked && matches!(entry.limit, Limit::Pass(_));
         assert_eq!(entry.part.is_some(), has_limit, "{}", entry.measure);
     }
     for part in Part::ALL {
@@ -251,9 +253,12 @@ fn the_real_files_are_judged() {
     let sides = Sides::new(load("r1.json"), load("r3.json")).unwrap();
     let rows = judge(&Inputs::new(sides, load("r2.json"), None).unwrap()).unwrap();
     for entry in table() {
-        assert!(
+        // No file of R4 is given.
+        let is_given = entry.question != Question::R4;
+        assert_eq!(
             rows.iter().any(|row| std::ptr::eq(row.entry, entry)),
-            "`{}` has no verdict",
+            is_given,
+            "the verdict of `{}`",
             entry.measure
         );
     }

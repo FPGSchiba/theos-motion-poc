@@ -16,7 +16,7 @@ use crate::synthetic::human;
 const TOLERANCE: f32 = 1e-4;
 
 /// The states of a body that is not at rest: every part has its own place, turn and speed.
-fn busy(body: &Body) -> Vec<PartState> {
+pub(crate) fn busy(body: &Body) -> Vec<PartState> {
     (0..body.parts.len())
         .map(|i| {
             let k = f64::from(u16::try_from(i).expect("a small index"));
@@ -50,7 +50,7 @@ fn zero_targets(body: &Body) -> Vec<Target> {
 }
 
 /// The observation of `doll` against `clip`, with the targets and corrections given.
-fn observed(body: &Body, doll: &[PartState], clip: &[PartState]) -> Vec<f32> {
+pub(crate) fn observed(body: &Body, doll: &[PartState], clip: &[PartState]) -> Vec<f32> {
     let step = step_of(doll.to_vec(), Vec::new());
     write(
         body,
@@ -87,7 +87,7 @@ fn term<'a>(layout: &Layout, out: &'a [f32], name: &str) -> &'a [f32] {
     &out[start..start + layout.observations[at].size as usize]
 }
 
-fn near(found: &[f32], expected: &[f32]) {
+pub(crate) fn near(found: &[f32], expected: &[f32]) {
     assert_eq!(found.len(), expected.len());
     for (a, b) in found.iter().zip(expected) {
         assert!((a - b).abs() < TOLERANCE, "{found:?} is not {expected:?}");
@@ -181,7 +181,7 @@ fn negating_any_quaternion_changes_nothing() {
 }
 
 /// `parts` turned about the vertical axis by `yaw` and moved by `shift`.
-fn moved(parts: &[PartState], yaw: f64, shift: DVec3) -> Vec<PartState> {
+pub(crate) fn moved(parts: &[PartState], yaw: f64, shift: DVec3) -> Vec<PartState> {
     let turn = about_y(yaw);
     parts
         .iter()

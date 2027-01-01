@@ -50,6 +50,16 @@ const BEST_SHARE: Shape = Shape {
     needed: "",
 };
 
+/// R4 is no part of the answer, so its measures have no words for one.
+const ON_TARGET: Shape = Shape {
+    question: Question::R4,
+    name: "strikes_on_target",
+    form: Form::Number(" of 100 strikes"),
+    decimals: 0,
+    limits: Limits::Fixed(&[99.0]),
+    needed: "",
+};
+
 /// The numbers that the spread of the peak speed is graded by.
 const SPREAD_LIMITS: [f64; 4] = [1.0, 3.0, 12.0, 20.0];
 
@@ -57,7 +67,7 @@ const SPREAD_LIMITS: [f64; 4] = [1.0, 3.0, 12.0, 20.0];
 const FIXED_FALLS: &str = "falls";
 
 /// Every judged value, in the order of the page.
-const SHAPES: [Shape; 12] = [
+const SHAPES: [Shape; 15] = [
     BEST_SHARE,
     Shape {
         name: "peak_limb_speed_spread",
@@ -139,6 +149,19 @@ const SHAPES: [Shape; 12] = [
         limits: Limits::Fixed(&[]),
         needed: "",
     },
+    ON_TARGET,
+    Shape {
+        name: "strikes_on_time",
+        limits: Limits::Fixed(&[90.0]),
+        ..ON_TARGET
+    },
+    Shape {
+        name: "peak_limb_speed_spread",
+        form: Form::Number(" %"),
+        decimals: 1,
+        limits: Limits::Fixed(&[3.0, 12.0]),
+        ..ON_TARGET
+    },
 ];
 
 /// A judged value of the report, ready to be written.
@@ -196,12 +219,18 @@ impl Row {
     }
 }
 
-/// Every judged value of the report, in the order of the page.
+/// Every judged value of the report, in the order of the page. A report without R4 has no rows of
+/// it; one that names R4 anywhere must have them all.
 ///
 /// # Errors
 /// One that is missing or there twice, and a condition that is missing or unknown.
 pub(super) fn read(values: Values<'_>) -> Result<Vec<Row>, CompareError> {
-    SHAPES.iter().map(|shape| Row::of(values, shape)).collect()
+    let has_r4 = values.has_question("R4");
+    SHAPES
+        .iter()
+        .filter(|shape| has_r4 || shape.question != Question::R4)
+        .map(|shape| Row::of(values, shape))
+        .collect()
 }
 
 /// The best helper share without learning, as the page writes it everywhere.

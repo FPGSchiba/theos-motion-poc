@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, anyhow};
-use motion_env::{Environment, Outcome, scale_action};
+use motion_env::Environment;
 use motion_formats::FormatName;
 use motion_formats::FormatVersion;
 use motion_formats::body::Body;
@@ -18,14 +18,7 @@ use motion_tasks::standing::settings::Settings;
 use motion_tasks::standing::{Ending, Standing};
 use rayon::prelude::*;
 
-/// The parts of a recording's header that come from the run, not from the episode.
-#[derive(Debug, Clone)]
-pub struct HeaderParts {
-    /// What drove the motors: `policy <run>/<checkpoint>`.
-    pub controller: String,
-    /// The full git commit of the code that ran.
-    pub commit: String,
-}
+use crate::commands::eval::play::{HeaderParts, drive};
 
 /// How one episode went.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -123,10 +116,7 @@ fn play(
     parts: &HeaderParts,
 ) -> anyhow::Result<Played> {
     let mut env = Standing::new(settings.clone(), base.clone())?;
-    let layout = env.layout().clone();
-    let mut observation = vec![0.0; layout.observation_size()];
-    let mut action = vec![0.0; layout.action_size()];
-    let mut rewards = vec![0.0; env.reward_terms().len()];
+    let mut observation = vec![0.0; env.layout().observation_size()];
     env.reset(seed, &mut observation)?;
     let mut recorder = match record {
         Some(path) => Some(Box::new(FileRecorder::create(
@@ -135,19 +125,12 @@ fn play(
         )?)),
         None => None,
     };
-    let mut steps: u32 = 0;
-    loop {
-        let output = policy.act(&observation)?;
-        scale_action(&layout, &output, &mut action)?;
-        let outcome = env.step(&action, &mut observation, &mut rewards)?;
-        steps += 1;
+    let steps = drive(policy, &mut env, &mut observation, |step| {
         if let Some(recorder) = recorder.as_mut() {
-            recorder.step(env.last_step())?;
+            recorder.step(step)?;
         }
-        if outcome != Outcome::Running {
-            break;
-        }
-    }
+        Ok(())
+    })?;
     let ending = env
         .ending()
         .ok_or_else(|| anyhow!("the episode stopped without an ending"))?;

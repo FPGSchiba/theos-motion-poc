@@ -5,7 +5,7 @@ use motion_formats::results::Measure;
 
 use super::{Verdict, rules};
 use crate::error::CompareError;
-use crate::find::{describe, one};
+use crate::find::{describe, one, one_without};
 use crate::inputs::{Inputs, Source};
 use crate::look::Judgement;
 
@@ -22,8 +22,15 @@ const WALKS: Point = &[("controller", "policy"), ("scenes", "walks")];
 const SHOVES: Point = &[("controller", "policy"), ("scenes", "shoves")];
 const GENERATED_SHOVES: Point = &[("controller", "policy"), ("scenes", "generated-shoves")];
 
+/// The strikes of R4 that are judged, all of the learned policy, which strikes with the right hand.
+const STRIKES: Point = &[("controller", "policy")];
+const STRIKER: Point = &[("controller", "policy"), ("part", "right_hand")];
+
 /// The number of episodes that the limit of R2 is for.
 const R2_EPISODES: f64 = 100.0;
+
+/// The number of strikes that the limits of R4 are for.
+const R4_STRIKES: f64 = 100.0;
 
 /// One value and what it says.
 pub(super) struct Reading {
@@ -133,6 +140,45 @@ pub(super) fn r3_preference(inputs: &Inputs) -> Readings {
     let verdict = rules::r3_preference(judgement.overall().number());
     let scenes = u32::try_from(judgement.scenes()).unwrap_or(u32::MAX);
     Ok(vec![looked_at(scenes, verdict)])
+}
+
+pub(super) fn r4_on_target(inputs: &Inputs) -> Readings {
+    of_strikes(inputs, "strikes_on_target", STRIKES, rules::r4_on_target)
+}
+
+pub(super) fn r4_on_time(inputs: &Inputs) -> Readings {
+    of_strikes(inputs, "strikes_on_time", STRIKES, rules::r4_on_time)
+}
+
+pub(super) fn r4_peak_spread(inputs: &Inputs) -> Readings {
+    of_strikes(
+        inputs,
+        "peak_limb_speed_spread",
+        STRIKER,
+        rules::r4_peak_spread,
+    )
+}
+
+/// A value over all strikes of R4, and none without its file. The file has the counts also for each
+/// band of the notice, which have no limit.
+///
+/// A broken episode is no reason to refuse the file, unlike in R1 to R3: a strike that breaks
+/// before it is due is counted there as a miss, and one that breaks later can be on target but is
+/// never on time (P12 spec, §5.8).
+fn of_strikes(inputs: &Inputs, name: &str, point: Point, rule: fn(f64) -> Verdict) -> Readings {
+    let Some(r4) = inputs.r4() else {
+        return Ok(Vec::new());
+    };
+    let due = one_without(r4, "strikes_due", STRIKES, "notice")?.value;
+    if due.total_cmp(&R4_STRIKES).is_ne() {
+        return Err(CompareError::Strikes {
+            file: r4.file.clone(),
+            found: due,
+            needed: R4_STRIKES,
+        });
+    }
+    let value = one_without(r4, name, point, "notice")?;
+    Ok(vec![reading(value, rule(value.value))])
 }
 
 fn looked_at(scenes: u32, verdict: Verdict) -> Reading {

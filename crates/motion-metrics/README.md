@@ -13,3 +13,7 @@ episodes, or asks its caller for one episode per scene, groups the episodes into
 the values of a results file. The poses to compare an episode with (`joint_error`,
 `pelvis_drift`) come from the caller too, by the header of the episode, so this crate does not
 depend on clips.
+
+[`aim`](src/aim.rs) judges a strike against its target (phase P12): `Aimed::of` reads the distance
+of the fist at the end of the due step and the peak of the strike, and `aim_measures` and
+`aim_counts` turn the judgements of many strikes into values.

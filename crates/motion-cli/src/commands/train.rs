@@ -18,6 +18,7 @@ use child::Ended;
 pub const TASKS: &[(&str, &str)] = &[
     ("standing", "configs/standing.toml"),
     ("imitation", "configs/imitation.toml"),
+    ("strike", "configs/strike.toml"),
 ];
 
 /// The program started; the rest of the command line is [`child_args`]. A test starts a stand-in.
@@ -154,6 +155,16 @@ mod tests {
         assert_eq!(
             args_of(&["imitation"])?,
             ["run", "--locked", "motion-train", "configs/imitation.toml"]
+        );
+        Ok(())
+    }
+
+    // AC: MP-12.2
+    #[test]
+    fn strike_runs_its_default_config() -> TestResult {
+        assert_eq!(
+            args_of(&["strike"])?,
+            ["run", "--locked", "motion-train", "configs/strike.toml"]
         );
         Ok(())
     }

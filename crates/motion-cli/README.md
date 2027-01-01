@@ -23,14 +23,14 @@ standard settings are used, and the file records the value.
 
 ```text
 motion compare [--r1 docs/results/r1.json] [--r2 docs/results/r2.json] [--r3 docs/results/r3.json]
-               [--look docs/results/look.json]
+               [--look docs/results/look.json] [--r4 <file>]
                [--p08 runs/p08-fixed-scenes] [--p10 runs/imitation-fixed-scenes]
                [--rrd runs/comparison]
                [--out docs/results/comparison.json] [--answer docs/results/answer.md]
 ```
 
-Judges the results of R1 to R3 by the limits of the umbrella spec (`motion-compare`) and simulates
-nothing. Every option has the default shown. Run it from the root of the repository.
+Judges the results of R1 to R3, and of R4 when its file is given, by the limits of the umbrella spec
+(`motion-compare`) and simulates nothing. Every option but `--r4` has the default shown. Run it from the root of the repository.
 
 It writes, in this order:
 
@@ -47,6 +47,12 @@ the same physics settings, setting or checkpoint, and the same values when it is
 `--look` is the judgement of the ten scenes. Without the option and without a file at its default, the
 preference is open and the command says so; a file named by hand must exist, and must have been made of
 these recordings.
+
+`--r4` is the results file of R4 (`motion eval strike`), for example `docs/results/r4.json`. R4 is
+optional: the file has no default, and without the option the page says that R4 was not measured, also
+when the file is there. With it the report and the page have the three measures of R4. R4 does not
+count for the answer, which rests on R2 and R3. The page also says at how much of its limits the helper
+was. The file must be of R4, with the physics settings of the others and 100 strikes of the policy.
 
 The command replaces the files of its last run (see [What is refused](#what-is-refused)). Each file is
 written beside its place and renamed, so a failure leaves the old one whole.
@@ -88,6 +94,8 @@ motion eval standing --run <run folder> --out <file> [--checkpoint <iteration>] 
                      [--seconds 30] [--seed 9000] [--threads <n>] [--record <folder>]
 motion eval imitation --run <run folder> --out <file> [--checkpoint <iteration>]
                       [--r1 docs/results/r1.json] [--threads <n>] [--record <folder>]
+motion eval strike --run <run folder> --out <file> [--checkpoint <iteration>]
+                   [--r1 docs/results/r1.json] [--threads <n>] [--record <folder>]
 ```
 
 Plays a trained checkpoint in Rust, without Python, and writes the results file of the task's
@@ -109,6 +117,15 @@ the root of the repository: the body, the clips and the scenes are relative to t
   - The body, the clip and the physics settings must be those of the run and of R1; the clips must be
     fetched. `--record` writes the policy's episodes of the ten fixed scenes, named after them, and
     `motion measure` gives the same numbers for them.
+- **`strike`** (R4) chooses the checkpoint as `imitation` does.
+  - The policy and the best setting without learning, found in `--r1`, play the same 100 strikes, one
+    per episode. The strikes, their number and their seed are no options.
+  - The values are given per `controller` (`policy`, `no_learning`). The counts of strikes due, on
+    target and on time come also per `notice`, in steps: `7-12`, `13-24`, `25-36`.
+  - The body, the clips and the physics settings must be those of the run, and the body and the
+    physics settings those of R1 too; the clips must be fetched. `--record` writes the policy's 100
+    episodes, `strike-001` to `strike-100`. Their `conditions` hold the due step, the step of the
+    notice and the target.
 
 The episodes run in parallel, and `--threads` changes no value but the speed that `standing` reports.
 Nothing is overwritten, and everything the command will write is checked before the first step (see

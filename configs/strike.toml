@@ -1,0 +1,160 @@
+# The config of Jann's full run of the strike task (P12 spec §5.5 and §5.6). What it shares with
+# `configs/imitation.toml` has the values of that file.
+name = "strike"
+seed = 0
+device = "cpu"
+torch_threads = 4
+
+# The trainer plays the 4 levels in order; a level is passed at 90 % success.
+[curriculum]
+levels = 4
+success = 0.9
+
+[env]
+factory = "motion_bridge:make_task"
+num_envs = 1024
+
+[env.args]
+task = "strike"
+
+[env.args.settings]
+body = "bodies/human.body.ron"
+body_sha256 = "0dfbcb206668c9bd42dd24627d925d9e38974f1aec93bafe152d06296635adfe"
+data = "data"
+# The two clips have the hashes that data/LICENSES.md has for them.
+clip = "clips/walk.clip.json"
+clip_sha256 = "9acb243ff35a9d519b5dc8dbf1cbffe3c2ddaab28b9457eddf82623ec8b18389"
+punch = "clips/cross_right.clip.json"
+punch_sha256 = "d1aaabc9c9c67cd089adb55c560bd98bbc3bea42de6a229b3693e6ddd97e9f3b"
+episode_seconds = 20
+ground_size = 48
+friction = [0.6, 1.0]
+mass_scale = [0.9, 1.1]
+motor_scale = [0.9, 1.1]
+delay_steps = [0, 1]
+
+[env.args.settings.lost]
+distance = 1.0
+below = 0.30
+angle = 1.0
+
+# The best setting of R1 (docs/results/r1.json, scenes/r1.sweep.ron), with the fixed springs of
+# the ten scenes (P08 §5.6).
+[env.args.settings.helper]
+hip_height = 0.9
+stiffness = 2000.0
+damping = 200.0
+side_stiffness = 2000.0
+side_damping = 200.0
+upright_stiffness = 1000.0
+upright_damping = 20.0
+max_up_force = 450.0
+max_side_force = 400.0
+max_upright_torque = 400.0
+
+[env.args.settings.reward.root_position]
+weight = 0.5
+sigma = 0.3
+
+[env.args.settings.reward.root_rotation]
+weight = 0.5
+sigma = 0.4
+
+[env.args.settings.reward.joint_position]
+weight = 1.5
+sigma = 0.15
+
+[env.args.settings.reward.body_rotation]
+weight = 1.0
+sigma = 0.4
+
+[env.args.settings.reward.body_velocity]
+weight = 1.0
+sigma = 1.0
+
+[env.args.settings.reward.body_angular_velocity]
+weight = 0.5
+sigma = 3.14
+
+[env.args.settings.reward.end_effectors]
+weight = 0.5
+sigma = 0.10
+
+[env.args.settings.reward.helper_up]
+weight = 1.0
+
+[env.args.settings.reward.helper_side]
+weight = 0.5
+
+[env.args.settings.reward.helper_torque]
+weight = 0.25
+
+[env.args.settings.reward.foot_slide]
+weight = 0.5
+
+[env.args.settings.reward.foot_scrape]
+weight = 0.25
+
+[env.args.settings.reward.action_rate]
+weight = 0.01
+
+[env.args.settings.reward.fall]
+weight = 50.0
+
+# The two terms of the strike; they pay only in the due step, the one before and the one after.
+[env.args.settings.reward.strike_position]
+weight = 20.0
+sigma = 0.2
+
+[env.args.settings.reward.strike_speed]
+weight = 10.0
+sigma = 1.5
+
+# The frames are in 1/60 s of the punch: the end of its guard, and where the fist is fastest. The box
+# is how far a target is from the clip's fist, to each side: sideways, in height, along the walk.
+[env.args.settings.strike]
+part = "right_hand"
+hold_frame = 32
+peak_frame = 37
+notice_steps = [7, 36]
+pause_steps = [75, 150]
+box = [0.30, 0.25, 0.15]
+
+# The 4 levels of P12 spec, §5.6: the ground is flat, and each has less of the helper.
+[[env.args.settings.levels]]
+helper_factor = 1.0
+
+[[env.args.settings.levels]]
+helper_factor = 0.6
+
+[[env.args.settings.levels]]
+helper_factor = 0.3
+
+[[env.args.settings.levels]]
+helper_factor = 0.2
+
+[train]
+steps_per_env = 24
+# Four episodes of 1200 steps, as in P09.
+checkpoint_every = 200
+# 18400 iterations of 1024 x 24 steps: about 452 million environment steps, about 10 hours on the CPU
+# of the build machine (1.96 s per iteration in the smoke run). 800 is the least that can pass all 4
+# levels, since a level needs a segment of 200 iterations.
+iterations = 18400
+reward_scale = 1.0
+
+[ppo]
+gamma = 0.99
+lam = 0.95
+clip = 0.2
+epochs = 5
+minibatches = 4
+learning_rate = 1e-3
+desired_kl = 0.01
+entropy_coef = 0.005
+value_coef = 1.0
+max_grad_norm = 1.0
+
+[network]
+hidden = [256, 256, 128]
+activation = "elu"

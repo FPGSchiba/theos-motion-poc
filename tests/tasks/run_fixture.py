@@ -1,7 +1,8 @@
 """What the scripts share that write a synthetic run folder for the tests of `motion eval`.
 
-`make_eval_fixture.py` (standing) and `make_imitation_fixture.py` each name what their run needs;
-here it is trained in a temporary git checkout and copied. Test code, not part of the package.
+`make_eval_fixture.py` (standing), `make_imitation_fixture.py` and `make_strike_fixture.py` each
+name what their run needs; here it is trained in a temporary git checkout and copied. Test code, not
+part of the package.
 """
 
 from __future__ import annotations

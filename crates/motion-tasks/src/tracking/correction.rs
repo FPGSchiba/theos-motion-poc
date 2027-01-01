@@ -1,4 +1,5 @@
-//! What the policy does to the motor targets (spec §5.3): a correction on top of the clip's angles.
+//! What the policy does to the motor targets (P10 spec, §5.3): a correction on top of the clip's
+//! angles.
 
 use motion_formats::body::{Body, Limits};
 use motion_formats::episode::Target;

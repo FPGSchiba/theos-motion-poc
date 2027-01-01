@@ -1,8 +1,8 @@
 # motion-compare
 
-The rules that turn the results files of R1 to R3 into verdicts (phase P11). The crate reads no file
-and runs no simulation: its caller loads the results and the recordings and hands them over as
-`Source`s and `Recording`s.
+The rules that turn the results files of R1 to R4 into verdicts (phases P11 and P12). The crate
+reads no file and runs no simulation: its caller loads the results and the recordings and hands them
+over as `Source`s and `Recording`s.
 
 | Module | Job |
 |---|---|
@@ -22,6 +22,14 @@ and runs no simulation: its caller loads the results and the recordings and hand
 | [`measures/read`](src/measures/read.rs) | where the values of each measure are |
 | [`measures/rules`](src/measures/rules.rs) | the limits as numbers |
 | [`error`](src/error.rs) | why files are refused; every message names the file and the value or key |
+
+**R4 is optional.** `Inputs::with_r4` adds its file. Without it the report has nothing of R4, and the page
+says that it was not measured. With it the page has the three measures of R4 and says below them: R4 does
+not count for the answer, which rests on R2 and R3 (decision 0017). It also says at how much of its
+limits the helper was, since the level of the checkpoint is not fixed. A file whose policy had another
+number of strikes than 100 is refused, since the limits are for 100. A broken episode is not: a strike
+that breaks before it is due is a miss in the file, and one that breaks later can be on target but is
+never on time.
 
 **To add a measure,** add an entry to `TABLE` with the words of the umbrella spec, §4, a function in
 `read` that finds its values, and one in `rules` that judges the number, tested at its limit. Say in
