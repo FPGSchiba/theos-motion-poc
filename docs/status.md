@@ -25,7 +25,7 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
 | Phase | Worktree | Branch | Owns | Uses |
 |---|---|---|---|---|
 | P11 | `.worktrees/P11-comparison-and-answer-spec` | `spec/P11-comparison` | `docs/specs/phases/P11-comparison-and-answer.md`, `docs/decisions/0017-one-report-and-a-strict-answer.md`; in the build `crates/motion-compare`, `compare*` in `crates/motion-cli/src/commands`, `write_rrd` in `crates/motion-viewer` | `docs/results/r1.json` to `r3.json`, the contracts `results` and `episode`, `motion-metrics` |
-| P12 | `.worktrees/P12-strike` | `phase/P12-strike` | `crates/motion-tasks`, `crates/motion-bridge/src/tasks.rs`, `crates/motion-metrics/src/aim.rs`, `crates/motion-drive/src/track*`, `eval*` and `train.rs` in `crates/motion-cli/src/commands`, `configs/strike.toml` | the contracts `clip`, `layout`, `scene` (version 3), `episode`, `strikes`, `results`; `docs/results/r1.json`; P11's `crates/motion-compare` once it is merged |
+| P12 | `.worktrees/P12-strike` | `phase/P12-strike-target` | `crates/motion-tasks`, `crates/motion-bridge/src/tasks.rs`, `crates/motion-metrics/src/aim.rs`, `crates/motion-drive/src/track*`, `eval*` and `train.rs` in `crates/motion-cli/src/commands`, `configs/strike.toml` | the contracts `clip`, `layout`, `scene` (version 3), `episode`, `strikes`, `results`; `docs/results/r1.json`; P11's `crates/motion-compare` once it is merged |
 
 ## Result questions
 
