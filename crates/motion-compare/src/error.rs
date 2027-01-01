@@ -3,7 +3,8 @@
 use motion_formats::results::Question;
 use motion_metrics::{BrokenAt, MetricsError};
 
-/// Why results files and recordings cannot be compared. Every message names the file and the value or key.
+/// Why results files and recordings cannot be compared. Every message names the file and the value
+/// or key.
 #[derive(Debug, thiserror::Error)]
 pub enum CompareError {
     /// A file answers another question than the one it is given for.

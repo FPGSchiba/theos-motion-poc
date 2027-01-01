@@ -35,7 +35,7 @@ R1 to R4 are the questions of the proof of concept. R1 measures the body without
 
 ## The ten fixed scenes, P08 next to P10
 
-Every cell is P08 / P10; helper share and joint error cover only the time before a fall.
+Every cell is P08 / P10. The helper's shares, the joint error and the foot sliding cover only the time before a fall. Sideways help is the helper's sideways force as a part of the body's weight.
 
 | Scene | Falls | Measured time (s) | Helper share (%) | Sideways help (%) | Joint error (cm) | Foot sliding (mm per step) |
 | --- | --- | --- | --- | --- | --- | --- |

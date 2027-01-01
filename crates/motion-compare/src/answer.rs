@@ -37,7 +37,8 @@ const TERMS: &str = "R1 to R4 are the questions of the proof of concept. R1 meas
 ///
 /// # Errors
 /// A value or a condition that the page needs and the report does not have, has twice, or has with
-/// a text that is not known, and an answer that its rows contradict. Only the values of the ten scenes may be missing.
+/// a text that is not known, and an answer that its rows contradict. Only the values of the ten
+/// scenes may be missing.
 pub fn answer(report: &Results) -> Result<String, CompareError> {
     let values = Values::of_report(report);
     let rows = rows::read(values)?;
@@ -50,7 +51,9 @@ pub fn answer(report: &Results) -> Result<String, CompareError> {
         "## Every measure".to_owned(),
         every_measure(&rows),
         "## The ten fixed scenes, P08 next to P10".to_owned(),
-        "Every cell is P08 / P10; helper share and joint error cover only the time before a fall."
+        "Every cell is P08 / P10. The helper's shares, the joint error and the foot sliding cover \
+         only the time before a fall. Sideways help is the helper's sideways force as a part of \
+         the body's weight."
             .to_owned(),
         tables::scenes(values)?,
         "## Where the numbers come from".to_owned(),
