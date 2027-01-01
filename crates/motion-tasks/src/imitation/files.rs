@@ -40,6 +40,7 @@ fn scene_of(settings: &Settings) -> Scene {
             file: settings.clip.clone(),
             start_step: 0,
             from: None,
+            hold: None,
         }]),
         shoves: None,
         helper: None,

@@ -10,10 +10,10 @@ and the check `results` (`cargo xtask results-check`) judges every file in `docs
   command says it is not a measurement.
 - **Code:** `motion_formats::results` has `load`, `save` (indented JSON) and `validate`;
   `motion_formats::physics` has `PhysicsSettings`; `motion_formats::conditions` has `Conditions`.
-- **Version:** 1. A file of another version is refused. **Results are the exception to one version
-  per format:** they are committed and may come from long runs, so a new version of the format keeps
-  the old type, physics settings included, readable as it was, and the validator goes on accepting
-  every version it ever had.
+- **Version:** 1. A file of another version is refused. **Results are one of two exceptions to
+  one version per format** (scenes are the other, see [`README.md`](README.md)): they are committed
+  and may come from long runs, so a new version of the format keeps the old type, physics settings
+  included, readable as it was, and the validator goes on accepting every version it ever had.
 
 ## Keys
 

@@ -359,7 +359,7 @@ fn unknown_keys_elsewhere_and_a_wrong_format_are_rejected() {
         Err(FormatError::WrongFormat { .. })
     ));
     assert!(matches!(
-        load("version: 2", "version: 1"),
+        load("version: 3", "version: 1"),
         Err(FormatError::UnsupportedVersion { version: 1, .. })
     ));
     assert!(matches!(

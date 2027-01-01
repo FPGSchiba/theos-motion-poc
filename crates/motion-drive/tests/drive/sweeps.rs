@@ -133,6 +133,7 @@ pub fn punching() -> Scene {
         file: file.to_owned(),
         start_step,
         from: None,
+        hold: None,
     };
     Scene {
         clips: Some(vec![clip(WALK_FILE, 0), clip(PUNCH_FILE, 120)]),

@@ -34,9 +34,9 @@ impl Track {
     ///
     /// # Errors
     /// [`DriveError::Track`] for a step that is not a positive, finite number or a clip that
-    /// cannot be placed, [`DriveError::LayerCyclic`] and [`DriveError::LayerShort`] for a later
-    /// clip that cannot be laid over the base, and [`DriveError::NoPelvis`] for a body without a
-    /// pelvis.
+    /// cannot be placed, [`DriveError::LayerCyclic`], [`DriveError::HoldPastEnd`] and
+    /// [`DriveError::LayerShort`] for a later clip that cannot be laid over the base, and
+    /// [`DriveError::NoPelvis`] for a body without a pelvis.
     pub fn new(stage: &Stage, step_seconds: f64) -> Result<Self, DriveError> {
         let scene = &stage.scene;
         let track_error = |source: ClipError| DriveError::Track {

@@ -42,8 +42,8 @@ pub(super) struct Judged {
 /// Every run of the punch scene in `stage`, in the order of the starts.
 ///
 /// # Errors
-/// A [`DriveError`] for a scene without a clip over its base, a part that is no striker, and a
-/// start at which the scene is not valid or cannot be driven.
+/// A [`DriveError`] for a scene without a clip over its base, a last clip with a `hold`, a part
+/// that is no striker, and a start at which the scene is not valid or cannot be driven.
 pub(super) fn of_plan(
     stage: &Stage,
     plan: &PunchPlan,
@@ -52,6 +52,11 @@ pub(super) fn of_plan(
     let scene = || stage.scene.name.clone();
     if stage.clips.len() < 2 {
         return Err(DriveError::PunchClips { scene: scene() });
+    }
+    // The start of the last clip moves, and the step it would be held until does not.
+    let last = stage.scene.clips.iter().flatten().last();
+    if last.is_some_and(|clip| clip.hold.is_some()) {
+        return Err(DriveError::PunchHold { scene: scene() });
     }
     let mut parts = stage.body.parts.iter();
     if !parts.any(|part| part.name == plan.part && is_striker(part)) {

@@ -172,6 +172,7 @@ pub fn clip_scene() -> Scene {
         file: "walk.clip.json".to_owned(),
         start_step: 0,
         from: None,
+        hold: None,
     }]);
     scene
 }
