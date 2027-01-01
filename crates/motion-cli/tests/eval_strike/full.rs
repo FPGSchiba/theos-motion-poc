@@ -10,7 +10,7 @@ use motion_formats::conditions::{ConditionValue, Conditions};
 use motion_formats::episode::{EpisodeReader, Header};
 use motion_formats::results::{Measure, Results};
 use motion_formats::scene::Scene;
-use motion_metrics::{Aim, Aimed, Episode, Input, StrikeMode, Totals, aim_measures};
+use motion_metrics::{Aim, Aimed, Episode, Input, StrikeMode, Totals, aim_counts, aim_measures};
 use motion_sim::settings::standard;
 use motion_tasks::strike::schedule::placed;
 use motion_tasks::strike::{Generated, generated};
@@ -217,6 +217,13 @@ fn assert_recordings(results: &Results, repo: &Repo) -> TestResult {
     let mut again: Vec<Measure> = totals.measures(&none)?;
     again.extend(aim_measures(&aimed, 60, &none));
     assert_eq!(bits(group(results, "policy", None)), bits(&again));
+    for (name, band) in [("7-12", 7..=12), ("13-24", 13..=24), ("25-36", 25..=36)] {
+        let told = |a: &&Aimed| band.contains(&a.notice_steps);
+        let of_band: Vec<Aimed> = aimed.iter().filter(told).cloned().collect();
+        let again = aim_counts(&of_band, &none);
+        let found = group(results, "policy", Some(name));
+        assert_eq!(bits(found), bits(&again), "{name}");
+    }
     Ok(())
 }
 
