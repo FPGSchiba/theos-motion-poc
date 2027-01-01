@@ -1,9 +1,10 @@
 //! What the evaluations of the tasks that follow clips share, generic over the task's settings or its
 //! [`Rules`]: the chosen checkpoint, the best setting of R1, the episodes of both controllers, and the
-//! values about the checkpoint.
+//! values about the checkpoint. Also the steps their commands have in common: the outputs, loading the
+//! policy and the pool of threads.
 
 use std::collections::BTreeMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use anyhow::{Context, anyhow, bail, ensure};
@@ -16,15 +17,17 @@ use motion_formats::episode::{EndReason, Header};
 use motion_formats::physics::PhysicsSettings;
 use motion_formats::results::{self, Measure, Physics};
 use motion_metrics::{Episode, Reference};
-use motion_policy::Policy;
+use motion_policy::{Policy, World};
 use motion_record::{FileRecorder, Recorder};
 use motion_tasks::TaskError;
 use motion_tasks::tracking::{Ending, Rules, Tracker};
+use rayon::prelude::*;
 
 use super::checkpoints::{Rule, Segment, newest_passed_or_named};
 use super::play::drive;
 use super::run_folder::{self, RunFolder};
 use super::training::{conditions, float, text, training_values};
+use crate::commands::outputs::{Output, Outputs};
 
 /// The plan of R1: its grid holds the best setting, and its scenes are the fixed ones of R3. No
 /// option, so that nobody can pick other scenes.
@@ -111,6 +114,71 @@ pub fn best_of_r1(path: &Path, physics: &PhysicsSettings) -> anyhow::Result<(Pla
         )
     })?;
     Ok((plan, best))
+}
+
+/// What `--out` and `--record` say a command will write, checked as far as it is known: the
+/// recordings are added by [`recordings`].
+///
+/// # Errors
+/// A path that cannot be written to.
+pub fn outputs(out: &Path, record: Option<&Path>) -> anyhow::Result<Outputs> {
+    let record = record.map(|p| Output::new("--record", p)).transpose()?;
+    let outputs = Outputs {
+        files: vec![Output::new("--out", out)?],
+        folders: record.into_iter().collect(),
+    };
+    outputs.check()?;
+    Ok(outputs)
+}
+
+/// The files of the policy's episodes of `scenes`, by scene; none without `--record`. They are added
+/// to `outputs`, which is checked again.
+///
+/// # Errors
+/// A recording that cannot be written, such as one that exists.
+pub fn recordings<'a>(
+    outputs: &mut Outputs,
+    scenes: impl IntoIterator<Item = &'a str>,
+) -> anyhow::Result<BTreeMap<String, PathBuf>> {
+    let mut paths = BTreeMap::new();
+    if let Some(folder) = outputs.folders.first() {
+        for name in scenes {
+            let file = folder.file("a recording", &format!("{name}.episode.msgpack"))?;
+            paths.insert(name.to_owned(), file.path.clone());
+            outputs.files.push(file);
+        }
+    }
+    outputs.check()?;
+    Ok(paths)
+}
+
+/// The policy in the folder `checkpoint`, for the layout of `env` and worlds with `physics`.
+///
+/// # Errors
+/// A checkpoint that cannot be read, or that is for another layout or other physics settings.
+pub fn policy_of(
+    checkpoint: &Path,
+    env: &impl Environment,
+    physics: &PhysicsSettings,
+) -> anyhow::Result<Policy> {
+    Policy::load(checkpoint, env.layout(), World::Rapier(physics))
+        .with_context(|| format!("cannot load the checkpoint {}", checkpoint.display()))
+}
+
+/// What `play` gives for each of `jobs`, in their order, on a pool of `threads` threads.
+///
+/// # Errors
+/// A pool that cannot be built, or a job that fails; when several fail, any one of them.
+pub fn in_parallel<J: Sync, P: Send>(
+    jobs: &[J],
+    threads: usize,
+    play: impl Fn(&J) -> anyhow::Result<P> + Send + Sync,
+) -> anyhow::Result<Vec<P>> {
+    let pool = rayon::ThreadPoolBuilder::new()
+        .num_threads(threads)
+        .build()
+        .context("cannot build the pool of threads")?;
+    pool.install(|| jobs.par_iter().map(play).collect())
 }
 
 /// A policy with the task it is played on.

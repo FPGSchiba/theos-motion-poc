@@ -1,0 +1,21 @@
+{
+  "name": "strike",
+  "seed": 0,
+  "device": "cpu",
+  "starts": [
+    {
+      "time": "2027-01-01T17:35:22+00:00",
+      "first_iteration": 0,
+      "iterations": 4,
+      "command": "motion-train strike.toml",
+      "commit": "c6a8c024b8fb300ab4dc546e2a011de4ba6b1c0b",
+      "dirty": false,
+      "versions": {
+        "python": "3.14.7",
+        "torch": "2.16.0+cpu",
+        "rsl_rl": "6.1.0",
+        "gymnasium": "1.4.0"
+      }
+    }
+  ]
+}

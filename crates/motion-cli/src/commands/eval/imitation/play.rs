@@ -15,11 +15,12 @@ use motion_metrics::{Episode, Input, Reference, StrikeMode, Totals};
 use motion_policy::Policy;
 use motion_tasks::imitation::levels::Level;
 use motion_tasks::imitation::{Imitation, Task};
-use rayon::prelude::*;
 
 use super::scenes::{Controller, Job};
 use crate::commands::eval::play::HeaderParts;
-use crate::commands::eval::tracked::{Trained, doll_episode, level_conditions, policy_episode};
+use crate::commands::eval::tracked::{
+    Trained, doll_episode, in_parallel, level_conditions, policy_episode,
+};
 
 /// One episode that was played and measured; its steps are dropped.
 #[derive(Debug, Clone)]
@@ -79,14 +80,9 @@ impl Player {
     /// Plays and measures `jobs` on a pool of `threads` threads; the results are in their order.
     ///
     /// # Errors
-    /// A pool that cannot be built, or an episode that cannot be played, measured or recorded; when
-    /// several fail, any one of them.
+    /// Those of [`in_parallel`], for an episode that cannot be played, measured or recorded.
     pub fn play_all(&self, jobs: &[Job], threads: usize) -> anyhow::Result<Vec<Played>> {
-        let pool = rayon::ThreadPoolBuilder::new()
-            .num_threads(threads)
-            .build()
-            .context("cannot build the pool of threads")?;
-        pool.install(|| jobs.par_iter().map(|job| self.play(job)).collect())
+        in_parallel(jobs, threads, |job| self.play(job))
     }
 
     fn play(&self, job: &Job) -> anyhow::Result<Played> {

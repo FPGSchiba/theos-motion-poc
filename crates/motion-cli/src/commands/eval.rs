@@ -12,6 +12,7 @@ mod imitation;
 mod play;
 mod run_folder;
 mod standing;
+mod strike;
 mod tracked;
 mod training;
 
@@ -23,7 +24,7 @@ use motion_formats::{FormatName, FormatVersion};
 use motion_provenance::Provenance;
 
 /// The tasks `motion eval` can play.
-pub const TASKS: &[&str] = &["imitation", "standing"];
+pub const TASKS: &[&str] = &["imitation", "standing", "strike"];
 
 /// The arguments of `motion eval`.
 #[derive(Debug, ClapArgs)]
@@ -40,6 +41,9 @@ enum Task {
     Imitation(imitation::Args),
     /// Play a checkpoint of the standing task and write the results file of R2.
     Standing(standing::Args),
+    /// Play a checkpoint of the strike task and P08's best setting on the same 100 strikes, and write
+    /// the results file of R4.
+    Strike(strike::Args),
     /// Any other word is no task: `run` refuses it and names the known ones.
     #[command(external_subcommand)]
     Other(Vec<String>),
@@ -56,6 +60,7 @@ pub fn run(args: &Args) -> anyhow::Result<()> {
     match &args.task {
         Task::Imitation(args) => imitation::run(args),
         Task::Standing(args) => standing::run(args),
+        Task::Strike(args) => strike::run(args),
         Task::Other(words) => {
             let task = words.first().map_or("", String::as_str);
             bail!(

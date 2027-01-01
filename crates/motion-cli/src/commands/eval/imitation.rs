@@ -18,10 +18,8 @@ use std::sync::Arc;
 
 use anyhow::Context;
 use clap::Args as ClapArgs;
-use motion_env::Environment;
 use motion_formats::physics::PhysicsSettings;
 use motion_formats::results::Question;
-use motion_policy::{Policy, World};
 use motion_provenance::Provenance;
 use motion_tasks::imitation::files::Files;
 use motion_tasks::imitation::settings::Settings;
@@ -29,9 +27,8 @@ use motion_tasks::imitation::{Imitation, Task};
 
 use super::play::HeaderParts;
 use super::results_text;
-use super::tracked::{Chosen, best_of_r1};
+use super::tracked::{Chosen, best_of_r1, outputs, policy_of, recordings};
 use crate::commands::files::{self, NewFile};
-use crate::commands::outputs::{Output, Outputs};
 use crate::commands::recordings::{Recordings, all_or_nothing};
 use play::{Played, Player};
 use scenes::{Groups, Job, Scenes};
@@ -115,22 +112,9 @@ struct Prepared {
     player: Player,
 }
 
-/// What `args` say the command will write, checked as far as it is known: the names of the
-/// recordings come from the scenes.
-fn outputs(args: &Args) -> anyhow::Result<Outputs> {
-    let record = args.record.as_ref();
-    let record = record.map(|p| Output::new("--record", p)).transpose()?;
-    let outputs = Outputs {
-        files: vec![Output::new("--out", &args.out)?],
-        folders: record.into_iter().collect(),
-    };
-    outputs.check()?;
-    Ok(outputs)
-}
-
 impl Prepared {
     fn of(args: &Args) -> anyhow::Result<Self> {
-        let mut outputs = outputs(args)?;
+        let mut outputs = outputs(&args.out, args.record.as_deref())?;
         let provenance =
             motion_provenance::of_process().context("cannot tell where the run is from")?;
         let read = Settings::from_training_config;
@@ -142,7 +126,8 @@ impl Prepared {
         let (plan, best) = best_of_r1(&args.r1, &physics)?;
         let scenes = Scenes::load(&plan, root, settings, &files, physics.steps_per_second)
             .context("cannot use the scenes")?;
-        let recordings = recordings(&mut outputs, &scenes)?;
+        let fixed = scenes.fixed.iter().map(|stage| stage.scene.name.as_str());
+        let recordings = recordings(&mut outputs, fixed)?;
         let run = args.run.to_string_lossy().into_owned();
         let header = HeaderParts {
             controller: format!("policy {run}/{}", chosen.folder.checkpoint.0),
@@ -187,22 +172,6 @@ impl Prepared {
     }
 }
 
-/// The files of the policy's episodes of the fixed scenes, by scene; none without `--record`. They
-/// are added to `outputs`, which is checked again.
-fn recordings(outputs: &mut Outputs, scenes: &Scenes) -> anyhow::Result<BTreeMap<String, PathBuf>> {
-    let mut paths = BTreeMap::new();
-    if let Some(folder) = outputs.folders.first() {
-        for stage in &scenes.fixed {
-            let name = &stage.scene.name;
-            let file = folder.file("a recording", &format!("{name}.episode.msgpack"))?;
-            paths.insert(name.clone(), file.path.clone());
-            outputs.files.push(file);
-        }
-    }
-    outputs.check()?;
-    Ok(paths)
-}
-
 /// The policy of the `chosen` checkpoint with the task of its level, for worlds with `physics`.
 fn player(
     chosen: &Chosen<Settings>,
@@ -218,9 +187,7 @@ fn player(
     let level = *settings.levels.get(number - 1).context("no such level")?;
     let task = Arc::new(task);
     let env = Imitation::new(Arc::clone(&task)).context("cannot build the task")?;
-    let checkpoint = &chosen.folder.checkpoint.1;
-    let policy = Policy::load(checkpoint, env.layout(), World::Rapier(&physics))
-        .with_context(|| format!("cannot load the checkpoint {}", checkpoint.display()))?;
+    let policy = policy_of(&chosen.folder.checkpoint.1, &env, &physics)?;
     Ok(Player {
         task,
         policy,
