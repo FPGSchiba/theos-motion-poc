@@ -1,13 +1,19 @@
 //! Tests of the strikes and the player, with the policy of the fixture's run and the synthetic clips.
 //! The policy is trained for four tiny iterations only, so nothing here says how good one is.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
+use motion_drive::episode::{self, Setup};
+use motion_env::Environment;
+use motion_formats::conditions::Conditions;
 use motion_formats::results::Measure;
 use motion_metrics::aim_measures;
+use motion_policy::{Policy, World};
+use motion_tasks::strike::StrikeEnv;
 
 use super::*;
-use crate::commands::eval::tracked::policy_of;
+use crate::commands::eval::play::HeaderParts;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 type ResultOf<T> = Result<T, Box<dyn std::error::Error>>;
@@ -31,7 +37,11 @@ fn player() -> ResultOf<(Player, Vec<Asked>)> {
     let task = Arc::new(Task::new(settings, 2, files)?);
     let env = StrikeEnv::new(Arc::clone(&task))?;
     let player = Player {
-        policy: policy_of(&root().join(CHECKPOINT), &env, &physics)?,
+        policy: Policy::load(
+            &root().join(CHECKPOINT),
+            env.layout(),
+            World::Rapier(&physics),
+        )?,
         task,
         level_number: 2,
         level,

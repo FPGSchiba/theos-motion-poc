@@ -5,27 +5,19 @@
 //! A target comes from the clips alone, so both controllers get the same one; only the helper differs.
 
 use std::collections::BTreeMap;
-use std::path::PathBuf;
-use std::sync::Arc;
 
 use anyhow::{Context, bail};
-use motion_drive::episode::{self, Setup};
 use motion_drive::{Driver, Stage};
-use motion_env::Environment;
-use motion_formats::conditions::{ConditionValue, Conditions};
+use motion_formats::conditions::ConditionValue;
 use motion_formats::physics::PhysicsSettings;
 use motion_formats::scene::HelperSettings;
-use motion_metrics::{Aim, Aimed, Episode, Input, Reference, StrikeMode, Totals};
-use motion_policy::Policy;
+use motion_metrics::{Aim, Aimed, Input, StrikeMode, Totals};
 use motion_tasks::strike::files::Files;
 use motion_tasks::strike::schedule::{Planned, placed};
 use motion_tasks::strike::settings::{Level, Settings};
-use motion_tasks::strike::{Generated, StrikeEnv, Task, generated};
+use motion_tasks::strike::{Generated, Task, generated};
 
-use crate::commands::eval::play::HeaderParts;
-use crate::commands::eval::tracked::{
-    Trained, doll_episode, in_parallel, level_conditions, policy_episode,
-};
+use crate::commands::eval::tracked::{self, ToPlay};
 use crate::commands::eval::training::conditions;
 
 /// What drives the doll besides the clips.
@@ -178,100 +170,47 @@ pub struct Played {
     pub aimed: Aimed,
 }
 
-/// The policy with the task it was trained on, and what every episode needs.
-pub struct Player {
-    /// The task of the checkpoint's level.
-    pub task: Arc<Task>,
-    /// The checkpoint's policy.
-    pub policy: Policy,
-    /// The place of the checkpoint's level in the list, from 1.
-    pub level_number: usize,
-    /// The level itself, which says how much of the helper is left.
-    pub level: Level,
-    /// The physics settings of every world.
-    pub physics: PhysicsSettings,
-    /// What the headers say of the run.
-    pub header: HeaderParts,
-    /// The files the policy's episodes are recorded to, by the name of the scene.
-    pub recordings: BTreeMap<String, PathBuf>,
+/// The policy and what every episode needs.
+pub type Player = tracked::Player<Task, Level>;
+
+impl ToPlay for Job {
+    type Plan = Vec<Planned>;
+
+    fn controller(&self) -> &'static str {
+        self.controller.name()
+    }
+
+    fn stage(&self) -> &Stage {
+        &self.asked.stage
+    }
+
+    fn plan(&self) -> Option<Vec<Planned>> {
+        (self.controller == Controller::Policy).then(|| vec![self.asked.planned])
+    }
+
+    fn conditions(&self) -> BTreeMap<String, ConditionValue> {
+        self.asked.conditions()
+    }
 }
 
 impl Player {
-    /// Starts every job without a step, as its controller will, so that a strike the task or the
-    /// world refuses is found before the first episode.
-    ///
-    /// # Errors
-    /// The first strike that cannot be started.
-    pub fn check(&self, jobs: &[Job]) -> anyhow::Result<()> {
-        let mut env = StrikeEnv::new(Arc::clone(&self.task))?;
-        let mut observation = vec![0.0; env.layout().observation_size()];
-        for Job { controller, asked } in jobs {
-            let stage = &asked.stage;
-            let started = match controller {
-                Controller::Policy => env
-                    .reset_to_plan(stage.clone(), vec![asked.planned], &mut observation)
-                    .map_err(anyhow::Error::from),
-                Controller::NoLearning => episode::set_up(stage, &self.physics)
-                    .map(drop)
-                    .map_err(anyhow::Error::from),
-            };
-            started.with_context(|| {
-                let scene = asked.name();
-                format!("{} cannot start the scene {scene}", controller.name())
-            })?;
-        }
-        Ok(())
-    }
-
     /// Plays and measures `jobs` on a pool of `threads` threads; the results are in their order.
     ///
     /// # Errors
-    /// Those of [`in_parallel`], for an episode that cannot be played, measured or recorded.
+    /// Those of [`tracked::Player::measure_all`].
     pub fn play_all(&self, jobs: &[Job], threads: usize) -> anyhow::Result<Vec<Played>> {
-        in_parallel(jobs, threads, |job| {
-            self.play(job).with_context(|| {
-                let scene = job.asked.name();
-                format!("{} on the scene {scene}", job.controller.name())
+        self.measure_all(jobs, threads, |job, episode, reference| {
+            let aim = &job.asked.aim;
+            Ok(Played {
+                controller: job.controller,
+                totals: Totals::of(&Input {
+                    episode,
+                    strikes: StrikeMode::Attempts(&[aim.attempt()]),
+                    reference,
+                })?,
+                aimed: Aimed::of(episode, aim)?,
             })
         })
-    }
-
-    fn play(&self, job: &Job) -> anyhow::Result<Played> {
-        let Job { controller, asked } = job;
-        let (episode, reference) = match controller {
-            Controller::Policy => self.policy_episode(asked)?,
-            Controller::NoLearning => {
-                doll_episode(&asked.stage, &self.physics, &self.header.commit)?
-            }
-        };
-        let totals = Totals::of(&Input {
-            episode: &episode,
-            strikes: StrikeMode::Attempts(&[asked.aim.attempt()]),
-            reference: reference.as_ref(),
-        })?;
-        Ok(Played {
-            controller: *controller,
-            totals,
-            aimed: Aimed::of(&episode, &asked.aim)?,
-        })
-    }
-
-    /// The episode of `asked` with the policy, recorded when its scene has a file.
-    fn policy_episode(&self, asked: &Asked) -> anyhow::Result<(Episode, Option<Reference>)> {
-        let trained = Trained {
-            task: &self.task,
-            policy: &self.policy,
-            controller: &self.header.controller,
-        };
-        let mut conditions = level_conditions(self.level_number, self.level.helper_factor);
-        conditions.extend(asked.conditions());
-        let setup = Setup {
-            settings: &self.physics,
-            commit: &self.header.commit,
-            conditions: Some(Conditions::new(conditions)),
-        };
-        let path = self.recordings.get(asked.name()).map(PathBuf::as_path);
-        policy_episode(&trained, &asked.stage, vec![asked.planned], &setup, path)
     }
 }
 
