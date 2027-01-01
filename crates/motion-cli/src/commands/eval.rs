@@ -3,13 +3,16 @@
 //!
 //! A task is one subcommand with its own options (`eval/<task>.rs`), because the options differ.
 //! What the tasks share: reading a run folder, generic over the task's settings (`run_folder.rs`),
-//! the rules that pick a checkpoint (`checkpoints.rs`), the training values of the results file
-//! (`training.rs`) and the file itself (`results_text`).
+//! the rules that pick a checkpoint (`checkpoints.rs`), the loop that plays a policy (`play.rs`), the
+//! training values of the results file (`training.rs`) and the file itself (`results_text`). What only
+//! the tasks that follow clips share is in `tracked.rs`.
 
 mod checkpoints;
 mod imitation;
+mod play;
 mod run_folder;
 mod standing;
+mod tracked;
 mod training;
 
 use anyhow::{Context, bail};
