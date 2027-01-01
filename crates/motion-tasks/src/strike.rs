@@ -2,7 +2,8 @@
 //!
 //! [`StrikeEnv`] is the environment, the [`Tracker`] of [`crate::tracking`] with the rules of [`Task`]. A
 //! correction of 0 gives P08's doll on the same scene bit for bit. The same code trains (`reset`) and is
-//! judged ([`StrikeEnv::reset_to_plan`]). [`factory`] is what the bridge registers.
+//! judged ([`StrikeEnv::reset_to_plan`]). [`factory`] is what the bridge registers and [`generated`] makes
+//! the strikes of R4.
 //!
 //! The modules hold what is read before any episode runs: the settings with the levels of the
 //! curriculum, and the files a run depends on; the strikes of an episode; what the policy is told of them
@@ -10,9 +11,11 @@
 
 mod episode;
 pub mod files;
+mod generated;
 pub mod layout;
 pub mod observe;
 pub mod reward;
+mod scene;
 pub mod schedule;
 pub mod settings;
 
@@ -22,6 +25,7 @@ use std::sync::Arc;
 use motion_env::{EnvError, Factory};
 
 pub use episode::Task;
+pub use generated::{GENERATED, GENERATED_SEED, Generated, generated};
 
 use crate::TaskError;
 use crate::tracking::Tracker;
