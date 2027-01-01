@@ -53,6 +53,14 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
   seconds; `--record` keeps the policy's 100 episodes for the viewer):
   `cargo run --release --locked -p motion-cli -- eval strike --run runs/strike --record runs/strike-episodes --out docs/results/r4.json`.
   From the start of this run on, no weight, setting or strike of R4 changes.
+  Once `r4.json` is written, the comparison runs once more with R4 in it (about 10 seconds), from the root of the
+  main checkout on `main`, which has `runs/p08-fixed-scenes` and `runs/imitation-fixed-scenes`, with `r4.json` in
+  its `docs/results`. Do step 1 of P11 below first: without `docs/results/look.json` the preference stays open.
+  `cargo run --release --locked -p motion-cli -- compare --r4 docs/results/r4.json`.
+  It overwrites `docs/results/comparison.json`, `docs/results/answer.md` and the pairs in `runs/comparison`, and
+  nothing else. R4 gets three rows and its file in the page; the answer stays that of R2 and R3. Without `--r4` the
+  page says that R4 was not measured, so every later run needs the option too. `r4.json`, `comparison.json` and
+  `answer.md` then go to `main` in one small `docs/` PR, which a session can open.
 
 - P11, the fifth measure of R3 and the answer of the PoC, once the build PR is merged. From the root of the main
   checkout on `main`, which has `runs/p08-fixed-scenes` and `runs/imitation-fixed-scenes`. On this machine a broken

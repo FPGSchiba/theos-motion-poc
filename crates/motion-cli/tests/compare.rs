@@ -26,6 +26,10 @@ mod repo;
 mod results;
 #[path = "compare/rrd.rs"]
 mod rrd;
+#[path = "../../motion-compare/tests/compare/support/strikes.rs"]
+mod strikes;
+#[path = "compare/strikes_option.rs"]
+mod strikes_option;
 
 use inputs::P08;
 use repo::{Repo, stderr, succeeded};

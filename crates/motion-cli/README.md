@@ -23,14 +23,14 @@ standard settings are used, and the file records the value.
 
 ```text
 motion compare [--r1 docs/results/r1.json] [--r2 docs/results/r2.json] [--r3 docs/results/r3.json]
-               [--look docs/results/look.json]
+               [--look docs/results/look.json] [--r4 <file>]
                [--p08 runs/p08-fixed-scenes] [--p10 runs/imitation-fixed-scenes]
                [--rrd runs/comparison]
                [--out docs/results/comparison.json] [--answer docs/results/answer.md]
 ```
 
 Judges the results of R1 to R3 by the limits of the umbrella spec (`motion-compare`) and simulates
-nothing. Every option has the default shown. Run it from the root of the repository.
+nothing. Every option but `--r4` has the default shown. Run it from the root of the repository.
 
 It writes, in this order:
 
@@ -47,6 +47,12 @@ the same physics settings, setting or checkpoint, and the same values when it is
 `--look` is the judgement of the ten scenes. Without the option and without a file at its default, the
 preference is open and the command says so; a file named by hand must exist, and must have been made of
 these recordings.
+
+`--r4` is the results file of R4 (`motion eval strike`), for example `docs/results/r4.json`. R4 is
+optional: the file has no default, and without the option the page says that R4 was not measured, also
+when the file is there. With it the report and the page have the three measures of R4, which never
+change the answer. The file must be of R4, with the physics settings of the others and 100 strikes of
+the policy.
 
 The command replaces the files of its last run (see [What is refused](#what-is-refused)). Each file is
 written beside its place and renamed, so a failure leaves the old one whole.

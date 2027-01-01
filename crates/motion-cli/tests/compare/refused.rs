@@ -131,6 +131,17 @@ fn a_results_file_of_another_question_is_refused() -> TestResult {
     refused(&repo, &args, &["docs/results/r3.json", "`question` is R3"])
 }
 
+// AC: MP-12.2
+#[test]
+fn an_r4_that_is_missing_or_of_another_question_is_refused() -> TestResult {
+    let repo = Repo::with_old()?;
+    let missing = "docs/results/r4.json";
+    refused(&repo, &["--r4", missing], &["cannot read", missing])?;
+    let args = ["--r4", "docs/results/r3.json"];
+    let words = ["docs/results/r3.json", "`question` is R3, not R4"];
+    refused(&repo, &args, &words)
+}
+
 /// Makes a link that leads nowhere at `look.json` in `folder`.
 #[cfg(unix)]
 fn dangling_look(folder: &Path) -> TestResult {
