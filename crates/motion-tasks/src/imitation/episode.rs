@@ -5,7 +5,6 @@ use motion_formats::body::Body;
 use motion_formats::envelope::{FormatName, FormatVersion};
 use motion_formats::episode::{PartState, Step};
 use motion_formats::ground::Ground;
-use motion_formats::physics::PhysicsSettings;
 use motion_formats::scene::{Pose, Scene, SceneClip, Shove, Start};
 use rand::{RngExt, SeedableRng};
 use rand_chacha::ChaCha8Rng;
@@ -14,13 +13,12 @@ use super::files::Files;
 use super::layout::{LAYOUT_NAME, layout};
 use super::levels::Level;
 use super::settings::{CELL, Settings};
-use crate::config::refuse;
 use crate::numbers::narrow;
 use crate::randomise::{self, BodyRanges};
 use crate::shoves::{self, ShoveRanges};
 use crate::tracking::reference::centred;
 use crate::tracking::reward::{TERMS, Weighted};
-use crate::tracking::settings::path;
+use crate::tracking::settings::{cyclic, level_of, path, step_seconds};
 use crate::tracking::{Drawn, Rules, Shared};
 use crate::{Range, TaskError};
 
@@ -45,22 +43,10 @@ impl Task {
     pub fn new(settings: Settings, level: usize, files: Files) -> Result<Self, TaskError> {
         let physics = motion_sim::settings::standard();
         let steps = settings.episode_steps(physics.steps_per_second)?;
-        let row = level.checked_sub(1).and_then(|at| settings.levels.get(at));
-        let row = *row.ok_or_else(|| {
-            let count = settings.levels.len();
-            refuse(
-                "curriculum.level",
-                format!("{level} is not a level from 1 to {count}"),
-            )
-        })?;
+        let row = level_of(&settings.levels, level)?;
         let Files { body, clip } = files;
         let sampler = &clip.sampler;
-        if !sampler.is_cyclic() {
-            return Err(refuse(
-                "clip",
-                "the clip is not cyclic; an episode begins anywhere in its cycle".to_owned(),
-            ));
-        }
+        cyclic(sampler)?;
         path(settings.ground_size, sampler, steps, step_seconds(&physics))?;
         Ok(Self {
             shared: Shared {
@@ -173,8 +159,4 @@ impl Rules for Task {
     fn observe(&self, (): &(), _parts: &[PartState], _next: u32, _out: &mut [f32]) {}
 
     fn reward(&self, (): &(), _now: &Step, _out: &mut [f32]) {}
-}
-
-fn step_seconds(physics: &PhysicsSettings) -> f64 {
-    1.0 / f64::from(physics.steps_per_second)
 }
