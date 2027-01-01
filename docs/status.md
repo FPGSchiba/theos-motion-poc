@@ -43,6 +43,16 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
   `cargo run --release -p motion-cli -- bench --out docs/results/doll-step-time.json`. The file then goes
   to `main` in a small `docs/` PR that says which machine it was (P02 spec §6.7). No session could take
   it: other sessions kept the machine busy.
+- P12, the full run of R4 (about 10 hours on the CPU with nothing else running; 452 million steps; the run
+  folder is `runs/strike`), once the build PR of P12 is merged, from the root of a clean checkout of `main` with
+  the clips fetched, in a terminal of its own:
+  `cargo run --release --locked -p motion-cli -- train strike`.
+  A stopped run goes on from its last checkpoint, and `--iterations <total>` trains longer (a multiple of 200):
+  `cargo run --release --locked -p motion-cli -- train strike --resume runs/strike`.
+  The log names the level (of 4) and its success at every checkpoint. When it has ended, the numbers of R4 (some
+  seconds; `--record` keeps the policy's 100 episodes for the viewer):
+  `cargo run --release --locked -p motion-cli -- eval strike --run runs/strike --record runs/strike-episodes --out docs/results/r4.json`.
+  From the start of this run on, no weight, setting or strike of R4 changes.
 
 ## GitHub settings
 
