@@ -92,14 +92,15 @@ fn exactly_two_tenths_of_a_metre_is_on_target_and_the_next_single_is_not() {
 // AC: MP-12.2
 #[test]
 fn the_distance_is_read_at_the_end_of_the_due_step() {
-    // The hand is 0.5 m from the target before step 40 and on it from step 40 on.
-    let episode = played(STEPS, &[], hand_at(0.5, 0, DUE));
+    // The hand is on the target in step 40 only: 0.5 m from it before and after.
+    let episode = played(STEPS, &[], |n, step| {
+        hand_at(0.5, 0, DUE)(n, step);
+        hand_at(0.5, DUE + 1, STEPS)(n, step);
+    });
     let aimed = judged(&episode, &aim_at(HAND));
     assert_eq!(aimed.distance, Some(0.0));
     assert!(aimed.on_target());
-    // The hand leaves in step 41: the closest it came in the attempt is still 0.
-    let left = played(STEPS, &[], hand_at(0.5, DUE + 1, STEPS));
-    assert_eq!(judged(&left, &aim_at(HAND)).closest, Some(0.0));
+    assert_eq!(aimed.closest, Some(0.0));
 }
 
 // AC: MP-12.2
@@ -263,13 +264,59 @@ fn the_closest_distance_is_read_over_the_attempt_before_a_fall() {
     assert!((closest - 0.1).abs() < 1e-6, "{closest}");
     assert!(aimed.past_target());
     assert!(!aimed.on_target());
-    // A step before the attempt does not count.
-    let early = |n: u32, step: &mut Step| {
-        hand_at(0.5, 0, STEPS)(n, step);
-        hand_at(0.0, 20, 21)(n, step);
+}
+
+// AC: MP-12.2
+#[test]
+fn only_the_steps_from_the_notice_to_fifteen_after_the_due_step_count_for_the_closest() {
+    // The hand is on the target in one step only, 0.5 m from it in all others.
+    for (step, inside) in [
+        (DUE - NOTICE, false),
+        (DUE + 1 - NOTICE, true),
+        (DUE + 15, true),
+        (DUE + 16, false),
+    ] {
+        let more = move |n: u32, s: &mut Step| {
+            hand_at(0.5, 0, STEPS)(n, s);
+            hand_at(0.0, step, step + 1)(n, s);
+        };
+        let aimed = judged(&played(STEPS, &[], more), &aim_at(HAND));
+        assert_eq!(aimed.past_target(), inside, "on the target in step {step}");
+    }
+}
+
+// AC: MP-12.2
+#[test]
+fn a_peak_before_a_fall_in_the_due_step_is_found_but_not_on_time() {
+    let aimed = judged(
+        &played(STEPS, &[DUE - 1], fall_in_step("pelvis", DUE)),
+        &aim_at(HAND),
+    );
+    assert_eq!(aimed.peak_delay_steps, Some(-1));
+    assert!(!aimed.reached_due);
+    assert!(!aimed.on_time());
+    assert!(!aimed.on_target());
+}
+
+// AC: MP-12.2
+#[test]
+fn a_peak_in_the_last_step_of_an_episode_that_ends_before_the_due_step_is_not_on_time() {
+    let aimed = judged(&played(DUE, &[DUE - 1], |_, _| {}), &aim_at(HAND));
+    assert_eq!(aimed.peak_delay_steps, Some(-1));
+    assert!(!aimed.reached_due);
+    assert!(!aimed.on_time());
+    assert!(!aimed.on_target());
+}
+
+// AC: MP-12.2
+#[test]
+fn a_judgement_that_did_not_reach_the_due_step_is_not_on_time_whatever_its_peak() {
+    let aimed = Aimed {
+        reached_due: false,
+        ..hand_made(20, None, None, Some(0))
     };
-    let early = judged(&played(STEPS, &[], early), &aim_at(HAND));
-    assert!(!early.past_target());
+    assert!(!aimed.on_time());
+    assert!(hand_made(20, Some(0.0), Some(0.0), Some(0)).on_time());
 }
 
 // AC: MP-12.2
