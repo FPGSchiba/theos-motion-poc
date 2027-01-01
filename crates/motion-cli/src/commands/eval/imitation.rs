@@ -3,10 +3,10 @@
 //!
 //! The run folder gives the settings, the checkpoint and the training values (`eval/run_folder.rs`,
 //! `eval/checkpoints.rs`); the results of R1 and the sweep plan give the best setting and the fixed
-//! scenes (`imitation/scenes.rs`); the episodes are played in parallel (`imitation/play.rs`) and
-//! summed up in groups (`imitation/values.rs`). Everything is read and checked before the first
-//! step. Recordings are written while the episodes run, so when the command fails afterwards it
-//! removes those it made; the results file is written last.
+//! scenes (`eval/tracked.rs`, `imitation/scenes.rs`); the episodes are played in parallel
+//! (`imitation/play.rs`) and summed up in groups (`imitation/values.rs`). Everything is read and
+//! checked before the first step. Recordings are written while the episodes run, so when the command
+//! fails afterwards it removes those it made; the results file is written last.
 
 mod play;
 mod scenes;
@@ -16,32 +16,28 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use anyhow::{Context, bail, ensure};
+use anyhow::Context;
 use clap::Args as ClapArgs;
-use motion_drive::sweep::{BestOfResults, Plan, best_of_results};
 use motion_env::Environment;
 use motion_formats::physics::PhysicsSettings;
-use motion_formats::results::{self, Physics, Question};
+use motion_formats::results::Question;
 use motion_policy::{Policy, World};
 use motion_provenance::Provenance;
 use motion_tasks::imitation::files::Files;
 use motion_tasks::imitation::settings::Settings;
 use motion_tasks::imitation::{Imitation, Task};
 
-use super::checkpoints::{Rule, Segment, newest_passed_or_named};
+use super::play::HeaderParts;
 use super::results_text;
-use super::run_folder::{self, RunFolder};
+use super::tracked::{Chosen, best_of_r1};
 use crate::commands::files::{self, NewFile};
 use crate::commands::outputs::{Output, Outputs};
 use crate::commands::recordings::{Recordings, all_or_nothing};
-use play::{HeaderParts, Played, Player};
+use play::{Played, Player};
 use scenes::{Groups, Job, Scenes};
 
 /// The name of the task, as `config.toml` of a run has it.
 const TASK: &str = "imitation";
-/// The plan of R1: its scenes are the fixed ones of R3, its grid holds the best setting. No option,
-/// so that nobody can pick other scenes.
-const PLAN: &str = "scenes/r1.sweep.ron";
 
 /// The arguments of `motion eval imitation`.
 #[derive(Debug, ClapArgs)]
@@ -110,7 +106,7 @@ struct Prepared {
     /// The run folder as given with `--run`.
     run: String,
     provenance: Provenance,
-    chosen: Chosen,
+    chosen: Chosen<Settings>,
     /// `best_helper_share` of the results of R1.
     r1_helper_share: f64,
     jobs: Vec<Job>,
@@ -137,7 +133,8 @@ impl Prepared {
         let mut outputs = outputs(args)?;
         let provenance =
             motion_provenance::of_process().context("cannot tell where the run is from")?;
-        let chosen = Chosen::of(args)?;
+        let read = Settings::from_training_config;
+        let chosen = Chosen::of(&args.run, TASK, args.checkpoint, read)?;
         let settings = &chosen.folder.settings;
         let root = Path::new("");
         let files = Files::load(settings, root).context("cannot use the files of the run")?;
@@ -190,75 +187,6 @@ impl Prepared {
     }
 }
 
-/// The run folder, and how its checkpoint was chosen and did.
-struct Chosen {
-    folder: RunFolder<Settings>,
-    segment: Segment,
-    rule: Rule,
-}
-
-impl Chosen {
-    /// Reads the run folder and warns when the level of the checkpoint was not passed.
-    fn of(args: &Args) -> anyhow::Result<Self> {
-        let mut how = None;
-        let settings = Settings::from_training_config;
-        let folder = run_folder::read(&args.run, TASK, settings, |at, found| {
-            let (iteration, path, segment, rule) =
-                newest_passed_or_named(at, found, args.checkpoint)?;
-            how = Some((segment, rule));
-            Ok((iteration, path))
-        })?;
-        let (segment, rule) = how.context("no checkpoint was chosen")?;
-        if !segment.passed {
-            tracing::warn!(
-                "the level {} of checkpoint {} was not passed ({}): the policy is judged with help \
-                 it has not been shown to manage",
-                segment.level,
-                folder.checkpoint.0,
-                rule.text()
-            );
-        }
-        Ok(Self {
-            folder,
-            segment,
-            rule,
-        })
-    }
-}
-
-/// The plan of R1 and the best setting that follows from the results in `path`, which must have
-/// been measured in a world with the settings `physics`.
-fn best_of_r1(path: &Path, physics: &PhysicsSettings) -> anyhow::Result<(Plan, BestOfResults)> {
-    let read = |path: &Path| {
-        std::fs::read_to_string(path).with_context(|| {
-            format!(
-                "cannot read {}; run from the root of the checkout",
-                path.display()
-            )
-        })
-    };
-    let results = results::load(&read(path)?)
-        .with_context(|| format!("the results of R1 in {} are not valid", path.display()))?;
-    let Physics::Rapier(measured) = &results.physics else {
-        bail!("the results of R1 in {} used no physics", path.display());
-    };
-    let differences = measured.differences(physics);
-    ensure!(
-        differences.is_empty(),
-        "the results of R1 in {} have other physics settings: {differences:?}",
-        path.display()
-    );
-    let plan = Plan::parse(&read(Path::new(PLAN))?)
-        .with_context(|| format!("the plan {PLAN} is not valid"))?;
-    let best = best_of_results(&results, &plan).with_context(|| {
-        format!(
-            "cannot take the best setting from {} and {PLAN}",
-            path.display()
-        )
-    })?;
-    Ok((plan, best))
-}
-
 /// The files of the policy's episodes of the fixed scenes, by scene; none without `--record`. They
 /// are added to `outputs`, which is checked again.
 fn recordings(outputs: &mut Outputs, scenes: &Scenes) -> anyhow::Result<BTreeMap<String, PathBuf>> {
@@ -277,7 +205,7 @@ fn recordings(outputs: &mut Outputs, scenes: &Scenes) -> anyhow::Result<BTreeMap
 
 /// The policy of the `chosen` checkpoint with the task of its level, for worlds with `physics`.
 fn player(
-    chosen: &Chosen,
+    chosen: &Chosen<Settings>,
     files: Files,
     physics: PhysicsSettings,
     header: HeaderParts,

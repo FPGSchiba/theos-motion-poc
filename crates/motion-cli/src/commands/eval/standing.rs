@@ -23,11 +23,11 @@ use motion_tasks::standing::Standing;
 use motion_tasks::standing::settings::Settings;
 
 use super::checkpoints::newest_or_named;
+use super::play::HeaderParts;
 use super::{results_text, run_folder};
 use crate::commands::files::{self, NewFile};
 use crate::commands::outputs::{Output, Outputs};
 use crate::commands::recordings::{Recordings, all_or_nothing};
-use play::HeaderParts;
 
 /// The name of the task, as `config.toml` of a run has it.
 const TASK: &str = "standing";

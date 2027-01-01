@@ -1,5 +1,6 @@
 //! The three training values of a results file, the same for every task: how fast the run trained,
-//! up to the checkpoint that was played (spec §5.9 and Decision 9).
+//! up to the checkpoint that was played (spec §5.9 and Decision 9). Also the small parts that values
+//! and their conditions are made from.
 
 use std::collections::BTreeMap;
 
@@ -16,6 +17,23 @@ use super::run_folder::RunFolder;
 #[must_use]
 pub fn float(count: u64) -> f64 {
     count as f64
+}
+
+/// A text as the value of a condition.
+#[must_use]
+pub fn text(value: &str) -> ConditionValue {
+    ConditionValue::Text(value.to_owned())
+}
+
+/// The conditions `pairs` by name.
+#[must_use]
+pub fn conditions<const N: usize>(
+    pairs: [(&str, ConditionValue); N],
+) -> BTreeMap<String, ConditionValue> {
+    pairs
+        .into_iter()
+        .map(|(name, value)| (name.to_owned(), value))
+        .collect()
 }
 
 /// `train_steps_per_second`, `train_collect_steps_per_second` and `train_env_steps`, in this order.

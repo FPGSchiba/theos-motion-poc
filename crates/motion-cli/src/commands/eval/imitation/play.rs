@@ -5,22 +5,21 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use anyhow::{Context, anyhow, bail};
+use anyhow::Context;
 use motion_drive::Stage;
 use motion_drive::episode::{self, Setup};
-use motion_env::{Environment, Outcome, scale_action};
-use motion_formats::conditions::{ConditionValue, Conditions};
-use motion_formats::episode::{EndReason, Header, Step};
+use motion_env::Environment;
+use motion_formats::conditions::Conditions;
 use motion_formats::physics::PhysicsSettings;
 use motion_metrics::{Episode, Input, Reference, StrikeMode, Totals};
 use motion_policy::Policy;
-use motion_record::{FileRecorder, Recorder};
 use motion_tasks::imitation::levels::Level;
-use motion_tasks::imitation::{Ending, Imitation, Task};
+use motion_tasks::imitation::{Imitation, Task};
 use rayon::prelude::*;
 
 use super::scenes::{Controller, Job};
-use crate::commands::eval::training::float;
+use crate::commands::eval::play::HeaderParts;
+use crate::commands::eval::tracked::{Trained, doll_episode, level_conditions, policy_episode};
 
 /// One episode that was played and measured; its steps are dropped.
 #[derive(Debug, Clone)]
@@ -31,15 +30,6 @@ pub struct Played {
     pub scene: String,
     /// What the metrics add up.
     pub totals: Totals,
-}
-
-/// The parts of a recording's header that come from the run, not from the episode.
-#[derive(Debug, Clone)]
-pub struct HeaderParts {
-    /// What drove the motors: `policy <run>/<checkpoint>`.
-    pub controller: String,
-    /// The full git commit of the code that runs.
-    pub commit: String,
 }
 
 /// The policy with the task it was trained on, and what every episode needs.
@@ -103,7 +93,7 @@ impl Player {
         let scene = job.stage.scene.name.clone();
         let played = match job.controller {
             Controller::Policy => self.policy_episode(&job.stage),
-            Controller::R1Best => self.r1_best_episode(&job.stage),
+            Controller::R1Best => doll_episode(&job.stage, &self.physics, &self.header.commit),
         };
         let totals = played
             .and_then(|(episode, reference)| {
@@ -121,97 +111,21 @@ impl Player {
         })
     }
 
-    /// The episode of `stage` with P08's doll, as `motion sweep` plays it.
-    fn r1_best_episode(&self, stage: &Stage) -> anyhow::Result<(Episode, Option<Reference>)> {
-        let setup = Setup {
-            settings: &self.physics,
-            commit: &self.header.commit,
-            conditions: None,
-        };
-        let played = episode::run(stage, &setup, None)?;
-        Ok((played.episode, played.reference))
-    }
-
-    /// The episode of `stage` with the policy: its output, scaled, corrects the clip until the
-    /// episode ends.
+    /// The episode of `stage` with the policy, recorded when its scene has a file.
     fn policy_episode(&self, stage: &Stage) -> anyhow::Result<(Episode, Option<Reference>)> {
-        let mut env = Imitation::new(Arc::clone(&self.task))?;
-        let mut observation = vec![0.0; env.layout().observation_size()];
-        env.reset_to(stage.clone(), &mut observation)?;
-        let header = self.header_of(stage, &env);
-        let path = self.recordings.get(&stage.scene.name);
-        let mut recorder = path
-            .map(|path| FileRecorder::create(path, &header).map(Box::new))
-            .transpose()?;
-        let record = |step: &Step| -> anyhow::Result<()> {
-            if let Some(recorder) = recorder.as_mut() {
-                recorder.step(step)?;
-            }
-            Ok(())
+        let trained = Trained {
+            task: &self.task,
+            policy: &self.policy,
+            controller: &self.header.controller,
         };
-        let steps = self.drive(&mut env, &mut observation, record)?;
-        let reason = end_reason(env.ending())?;
-        if let Some(recorder) = recorder {
-            recorder.finish(reason)?;
-        }
-        let driver = env
-            .driver()
-            .ok_or_else(|| anyhow!("the task has no episode"))?;
-        let reference = episode::reference_of(stage, driver)?;
-        Ok((Episode::new(header, steps, reason)?, reference))
-    }
-
-    /// Steps `env` until its episode ends; `record` gets every step, and all are given back.
-    fn drive(
-        &self,
-        env: &mut Imitation,
-        observation: &mut [f32],
-        mut record: impl FnMut(&Step) -> anyhow::Result<()>,
-    ) -> anyhow::Result<Vec<Step>> {
-        let layout = env.layout().clone();
-        let mut action = vec![0.0; layout.action_size()];
-        let mut rewards = vec![0.0; env.reward_terms().len()];
-        let mut steps = Vec::new();
-        loop {
-            let output = self.policy.act(observation)?;
-            scale_action(&layout, &output, &mut action)?;
-            let outcome = env.step(&action, observation, &mut rewards)?;
-            record(env.last_step())?;
-            steps.push(env.last_step().clone());
-            if outcome != Outcome::Running {
-                return Ok(steps);
-            }
-        }
-    }
-
-    /// The header of the episode `env` has just been reset to.
-    fn header_of(&self, stage: &Stage, env: &Imitation) -> Header {
-        let conditions = [
-            ("level", float(self.level_number as u64)),
-            ("helper_factor", self.level.helper_factor),
-        ]
-        .map(|(name, value)| (name.to_owned(), ConditionValue::Number(value)));
+        let conditions = level_conditions(self.level_number, self.level.helper_factor);
         let setup = Setup {
             settings: &self.physics,
             commit: &self.header.commit,
-            conditions: Some(Conditions::new(conditions.into())),
+            conditions: Some(Conditions::new(conditions)),
         };
-        Header {
-            controller: self.header.controller.clone(),
-            rewards: env.reward_terms().to_vec(),
-            ..episode::header(stage, &setup, env.start())
-        }
-    }
-}
-
-/// The end reason of an episode, as `motion_drive::episode::run` would give it: a broken one was
-/// stopped. An evaluation is never lost.
-fn end_reason(ending: Option<Ending>) -> anyhow::Result<EndReason> {
-    match ending {
-        Some(Ending::Survived) => Ok(EndReason::Finished),
-        Some(Ending::Fell) => Ok(EndReason::Fell),
-        Some(Ending::Broken) => Ok(EndReason::Stopped),
-        Some(Ending::Lost) | None => bail!("the episode ended as {ending:?} in an evaluation"),
+        let path = self.recordings.get(&stage.scene.name);
+        policy_episode(&trained, stage, (), &setup, path.map(PathBuf::as_path))
     }
 }
 
