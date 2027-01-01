@@ -17,7 +17,7 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
 | P08 | Driven doll | 2 | done | #36 | #38 |
 | P09 | Standing task | 2 | done | #43 | #44 |
 | P10 | Imitation | 3 | done | #47 | #49 |
-| P11 | Comparison and answer | 4 | in-progress | #55 | |
+| P11 | Comparison and answer | 4 | pr-open | #55 | |
 | P12 | Strike toward a target (optional) | 4 | spec-pr | #56 | |
 
 ## Active sessions
@@ -45,7 +45,9 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
   it: other sessions kept the machine busy.
 
 - P11, the fifth measure of R3 and the answer of the PoC, once the build PR is merged. From the root of the main
-  checkout on `main`, which has `runs/p08-fixed-scenes` and `runs/imitation-fixed-scenes`:
+  checkout on `main`, which has `runs/p08-fixed-scenes` and `runs/imitation-fixed-scenes`. On this machine a broken
+  `uvx` in Python's `Scripts` folder is found first, so start with this line in the same PowerShell window:
+  `$env:Path = "$HOME\.local\bin;$env:Path"`.
   1. `cargo run --release -p motion-cli -- compare look` shows the ten pairs in rerun, one after the other, and asks
      after each and once overall which doll is better (10 to 20 minutes). Close the viewer to get to the question.
      It writes `docs/results/look.json` only after a `y` at the end; `q` or Ctrl+C write nothing.
