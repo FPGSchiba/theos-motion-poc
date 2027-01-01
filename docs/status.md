@@ -35,6 +35,8 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
 | R3 Does learning beat no learning? | P10 | answered | `docs/results/r3.json` |
 | R4 Can a learned strike be timed? | P12 | open | |
 
+The answer of the PoC from R1 to R3: `docs/results/answer.md`, made by `motion compare`.
+
 ## Runs for Jann
 
 - P02, step time of the simulation (some seconds after the build), with nothing else running, on a clean
@@ -42,18 +44,6 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
   `cargo run --release -p motion-cli -- bench --out docs/results/doll-step-time.json`. The file then goes
   to `main` in a small `docs/` PR that says which machine it was (P02 spec §6.7). No session could take
   it: other sessions kept the machine busy.
-
-- P11, the fifth measure of R3 and the answer of the PoC. `git pull` first. From the root of the main
-  checkout on `main`, which has `runs/p08-fixed-scenes` and `runs/imitation-fixed-scenes`. On this machine a broken
-  `uvx` in Python's `Scripts` folder is found first, so start with this line in the same PowerShell window:
-  `$env:Path = "$HOME\.local\bin;$env:Path"`.
-  1. `cargo run --release -p motion-cli -- compare look` shows the ten pairs in rerun, one after the other, and asks
-     after each and once overall which doll is better (10 to 20 minutes). Close the viewer to get to the question.
-     It writes `docs/results/look.json` only after a `y` at the end; `q` or Ctrl+C write nothing.
-  2. `cargo run --release -p motion-cli -- compare` writes `docs/results/comparison.json`, `docs/results/answer.md` and
-     the pairs in `runs/comparison` (about 10 seconds).
-
-  The three files in `docs/results` then go to `main` in one small `docs/` PR, which a session can open.
 
 ## GitHub settings
 
@@ -95,9 +85,6 @@ pass  github
 - P04: the gate and the viewer have not run on a Windows machine. To check both: `cargo xtask gate`,
   and `cargo run -p motion-cli -- replay docs/contracts/examples/fall.episode.msgpack`, which opens a
   window (it needs `uv`) and ends when the window is closed.
-- P11: keep `runs/imitation` and `runs/imitation-fixed-scenes` in the main checkout. The second folder holds the
-  recordings of the ten fixed scenes that P11 shows next to P08's; git ignores both.
-- P11, the fifth measure of R3: on 2026-12-27 Jann compared P08 and P10 in rerun and clearly prefers P10
-  ("looks sooo much better. And nearly like an animation"). Opened for that were `walk-shoves-1`, `walk-bumps-1`
-  and `walk-flat`; the measure asks for all ten scenes, so P11 shows the other seven too. P08's recordings are in
-  `runs/p08-fixed-scenes`, made with `motion sweep --recordings`.
+- P11: keep `runs/imitation`, `runs/imitation-fixed-scenes` and `runs/p08-fixed-scenes` in the main checkout.
+  `motion compare` reads the recordings on every run, also when P12 adds R4, and `docs/results/look.json` is tied
+  to these very files; git ignores them.
