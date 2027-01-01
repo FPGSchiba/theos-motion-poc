@@ -1,4 +1,5 @@
-//! The observation of the imitation task (spec §5.3): the doll and the clip side by side.
+//! The observation every tracking task begins with (P10 spec, §5.3): the doll and the clip side by
+//! side.
 //!
 //! The terms the doll shares with `standing` come from [`BodyFrame`]; the clip's pelvis is seen from
 //! the doll's pelvis in `f64`, so nothing in it depends on the place or the heading in the world.
@@ -25,7 +26,7 @@ pub struct View<'a> {
     pub clip_next: &'a [Target],
 }
 
-/// Writes the 183 numbers of layout `imitation` version 1 into a slice.
+/// Writes the 183 numbers of a tracking task into a slice, in the order of its layout.
 #[derive(Clone, Debug)]
 pub struct Observer {
     frame: BodyFrame,

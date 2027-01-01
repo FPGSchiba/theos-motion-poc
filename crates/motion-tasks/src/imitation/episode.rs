@@ -20,10 +20,6 @@ use rand_chacha::ChaCha8Rng;
 use super::files::Files;
 use super::layout::{LAYOUT_NAME, layout};
 use super::levels::Level;
-use super::lost::is_lost;
-use super::observe::Observer;
-use super::reference::{Moment, moment, targets};
-use super::reward::{Fixed, TERMS, Weighted};
 use super::settings::{CELL, LostLimits, Settings};
 use crate::broken::is_out_of_bounds;
 use crate::config::refuse;
@@ -31,6 +27,10 @@ use crate::delay::Delay;
 use crate::parts::first_with_role;
 use crate::randomise::{self, BodyRanges};
 use crate::shoves::{self, ShoveRanges};
+use crate::tracking::lost::is_lost;
+use crate::tracking::observe::Observer;
+use crate::tracking::reference::{Moment, moment, targets};
+use crate::tracking::reward::{Fixed, TERMS, Weighted};
 use crate::{Range, TaskError};
 
 /// The ground the clip's path must leave free on every side, in m.

@@ -55,6 +55,12 @@ impl Driver {
         })
     }
 
+    /// The scene the driver plays.
+    #[must_use]
+    pub fn scene(&self) -> &Scene {
+        &self.scene
+    }
+
     /// What the doll should be doing at any time.
     #[must_use]
     pub fn track(&self) -> &Track {

@@ -11,9 +11,6 @@ use motion_formats::episode::{PartState, Target};
 
 use crate::TaskError;
 
-/// The scene name the errors of this task give.
-const SCENE: &str = "imitation";
-
 /// The clip at one time: the state of every part, level as the track is.
 #[derive(Clone, Debug)]
 pub struct Moment {
@@ -29,7 +26,7 @@ pub fn moment(driver: &Driver, body: &Body, seconds: f64) -> Result<Moment, Task
     let pose = driver.track().pose_held(seconds);
     let parts = part_states(body, &pose).map_err(|source| {
         TaskError::Drive(DriveError::Track {
-            scene: SCENE.to_owned(),
+            scene: driver.scene().name.clone(),
             source,
         })
     })?;

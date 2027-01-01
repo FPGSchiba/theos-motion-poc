@@ -9,16 +9,11 @@
 //! the two files a run depends on) and what the doll is shown: the clip as a reference, the layout
 //! and the observation, the reward and the rule that ends a lost episode.
 
-mod correction;
 mod episode;
 pub mod files;
 mod generated;
 pub mod layout;
 pub mod levels;
-pub mod lost;
-pub mod observe;
-pub mod reference;
-pub mod reward;
 pub mod settings;
 #[cfg(test)]
 mod tests;
@@ -34,13 +29,13 @@ use motion_formats::physics::PhysicsSettings;
 use motion_sim::world::empty_step;
 use motion_sim::{Controls, NO_HELPER};
 
-pub use correction::corrected;
+pub use crate::tracking::{corrected, lost, observe, reference, reward};
 pub use episode::{Ending, Task};
 pub use generated::{GENERATED, GENERATED_SEED, generated};
 
 use crate::TaskError;
 use crate::numbers::{check_length, make_finite};
-use correction::correct;
+use crate::tracking::correction::correct;
 use episode::Episode;
 use files::Files;
 use observe::{Observer, View};
