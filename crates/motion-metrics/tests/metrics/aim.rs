@@ -1,6 +1,7 @@
-//! Tests of the judgement of a strike against its target (task 7). Every episode is synthetic: the
-//! walker stands at rest, its hand at (1, 1.5, 0), and only the hand's velocity, its place, falls and
-//! broken numbers are set. The strike is due in step 40 and was announced 20 steps before.
+//! Tests of the judgement of a strike against its target (P12 spec, §5.8). Every episode is
+//! synthetic: the walker stands at rest, its hand at (1, 1.5, 0), and only the hand's velocity, its
+//! place, falls and broken numbers are set. The strike is due in step 40 and was announced 20 steps
+//! before.
 
 use motion_formats::conditions::Conditions;
 use motion_formats::episode::Step;

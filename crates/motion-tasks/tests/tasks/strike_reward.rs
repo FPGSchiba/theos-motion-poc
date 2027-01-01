@@ -1,5 +1,5 @@
 //! The two reward terms of the strike on hand-made states. The expected values are written out from the
-//! formulas of the spec (§5.5); no clip is read.
+//! formulas of the P12 spec, §5.5; no clip is read.
 
 use motion_formats::episode::Step;
 use motion_tasks::strike::reward::{StrikeReward, TERMS};

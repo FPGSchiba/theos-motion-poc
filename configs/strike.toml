@@ -120,7 +120,7 @@ notice_steps = [7, 36]
 pause_steps = [75, 150]
 box = [0.30, 0.25, 0.15]
 
-# The 4 levels of §5.6: the ground is flat, and each has less of the helper.
+# The 4 levels of P12 spec, §5.6: the ground is flat, and each has less of the helper.
 [[env.args.settings.levels]]
 helper_factor = 1.0
 

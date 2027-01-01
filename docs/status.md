@@ -25,7 +25,7 @@ States: `todo` → `spec-pr` → `spec-approved` → `in-progress` → `pr-open`
 | Phase | Worktree | Branch | Owns | Uses |
 |---|---|---|---|---|
 | P11 | `.worktrees/P11-comparison-and-answer-spec` | `spec/P11-comparison` | `docs/specs/phases/P11-comparison-and-answer.md`, `docs/decisions/0017-one-report-and-a-strict-answer.md`; in the build `crates/motion-compare`, `compare*` in `crates/motion-cli/src/commands`, `write_rrd` in `crates/motion-viewer` | `docs/results/r1.json` to `r3.json`, the contracts `results` and `episode`, `motion-metrics` |
-| P12 | `.worktrees/P12-strike` | `phase/P12-strike`; `docs/scene-hold` (contract PR) | `crates/motion-tasks`, `crates/motion-bridge/src/tasks.rs`, `crates/motion-metrics/src/aim.rs`, `crates/motion-drive/src/track*`, `eval*` and `train.rs` in `crates/motion-cli/src/commands`, `configs/strike.toml`; the contract `scene` (version 3) and `envelope.rs` | the contracts `clip`, `layout`, `episode`, `strikes`, `results`; `docs/results/r1.json`; P11's `crates/motion-compare` once it is merged |
+| P12 | `.worktrees/P12-strike` | `phase/P12-strike` | `crates/motion-tasks`, `crates/motion-bridge/src/tasks.rs`, `crates/motion-metrics/src/aim.rs`, `crates/motion-drive/src/track*`, `eval*` and `train.rs` in `crates/motion-cli/src/commands`, `configs/strike.toml` | the contracts `clip`, `layout`, `scene` (version 3), `episode`, `strikes`, `results`; `docs/results/r1.json`; P11's `crates/motion-compare` once it is merged |
 
 ## Result questions
 
@@ -65,6 +65,11 @@ pass  github
 
 ## Needs Jann
 
+- P12: with the real clips the reference punch of `strike-094`, one of the 100 strikes of R4, peaks one step
+  after its due step (6.900 against 6.899 m/s), while the P12 spec, §5.2, says the peak falls on the end of
+  step `d`. The seed, the clip frames and the settings stay, since choosing them again would pick the
+  strikes by hand. R4 allows one step, so the strike can still count as on time, with less room on the late
+  side. Nothing to do unless you want the sentence of §5.2 corrected in a docs PR.
 - P00: whether a push that changes only unprotected files should keep `approved`. Built as in
   theos-editor: every push that changes the pull request's diff removes it. Recommendation: keep.
 - P00: start the workflow `platforms` once by hand on `main` after the merge. Only a run of `main`
