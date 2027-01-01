@@ -15,6 +15,7 @@ path = "src/main.rs"
 anyhow.workspace = true
 clap.workspace = true
 ctrlc.workspace = true
+motion-compare.workspace = true
 motion-drive.workspace = true
 motion-env.workspace = true
 motion-formats.workspace = true
@@ -38,6 +39,8 @@ tracing.workspace = true
 [dev-dependencies]
 glam = { workspace = true, features = ["f64"] }
 motion-clips.workspace = true
+re_log_encoding.workspace = true
+rerun.workspace = true
 sysinfo.workspace = true
 
 [lints]

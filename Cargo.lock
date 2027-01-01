@@ -2637,6 +2637,7 @@ dependencies = [
  "ctrlc",
  "glam 0.33.12",
  "motion-clips",
+ "motion-compare",
  "motion-drive",
  "motion-env",
  "motion-formats",
@@ -2650,6 +2651,8 @@ dependencies = [
  "motion-viewer",
  "process-wrap",
  "rayon",
+ "re_log_encoding",
+ "rerun",
  "serde",
  "serde_json",
  "sysinfo 0.40.5",
@@ -2667,6 +2670,16 @@ dependencies = [
  "glam 0.33.12",
  "libm",
  "motion-formats",
+ "thiserror",
+]
+
+[[package]]
+name = "motion-compare"
+version = "0.1.0"
+dependencies = [
+ "motion-formats",
+ "motion-metrics",
+ "pulldown-cmark",
  "thiserror",
 ]
 

@@ -1,4 +1,6 @@
 //! The files a command writes: nothing is overwritten, and either all of them are there or none.
+//!
+//! The one exception is `motion compare`, which replaces its own files (`compare/replace.rs`).
 
 use std::fs::{self, OpenOptions};
 use std::io::Write;
