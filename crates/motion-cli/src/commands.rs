@@ -30,8 +30,8 @@ use clap::Subcommand;
 pub enum Command {
     /// Time a step of the simulation with several dolls and write a results file.
     Bench(bench::Args),
-    /// Judge the results of R1 to R3: write the report, its page, and recordings that show P08 next
-    /// to P10.
+    /// Judge the results of R1 to R3, and of R4 when its file is given: write the report, its page,
+    /// and recordings that show P08 next to P10.
     ///
     /// Run it from the root of the repository: the results, the recordings and the files it writes
     /// are relative to the current folder. It replaces the files of its last run.

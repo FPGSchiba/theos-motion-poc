@@ -29,8 +29,8 @@ motion compare [--r1 docs/results/r1.json] [--r2 docs/results/r2.json] [--r3 doc
                [--out docs/results/comparison.json] [--answer docs/results/answer.md]
 ```
 
-Judges the results of R1 to R3 by the limits of the umbrella spec (`motion-compare`) and simulates
-nothing. Every option but `--r4` has the default shown. Run it from the root of the repository.
+Judges the results of R1 to R3, and of R4 when its file is given, by the limits of the umbrella spec
+(`motion-compare`) and simulates nothing. Every option but `--r4` has the default shown. Run it from the root of the repository.
 
 It writes, in this order:
 
