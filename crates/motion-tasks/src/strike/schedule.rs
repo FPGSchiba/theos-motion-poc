@@ -103,7 +103,7 @@ pub fn draw(draws: &Draws, steps: u32, rng: &mut ChaCha8Rng) -> Vec<Planned> {
 }
 
 /// The punch for every strike, to be laid over the walk: each is held at the end of its guard until its
-/// peak falls on the end of the due step. The guard after the last strike is held to the end of the
+/// peak falls on the end of the due step. The guard after the last strike is held past the end of the
 /// episode, and is left out when it would begin only then.
 #[must_use]
 pub fn layers(strikes: &[Planned], punch: &Punch<'_>, steps: u32) -> Vec<SceneClip> {
@@ -111,10 +111,12 @@ pub fn layers(strikes: &[Planned], punch: &Punch<'_>, steps: u32) -> Vec<SceneCl
     // How long the clip plays from the hold to the peak; a step is as long as a frame.
     let lead = punch.peak_frame.saturating_sub(punch.hold_frame);
     let starts = once(0).chain(strikes.iter().map(|strike| strike.due + RECOVERY_STEPS));
+    // The last observation shows the clip one step after the end, and its velocity there looks a little
+    // further ahead.
     let ends = strikes
         .iter()
         .map(|strike| (strike.due + 1).saturating_sub(lead))
-        .chain(once(steps));
+        .chain(once(steps + 2));
     starts
         .zip(ends)
         .filter(|&(start_step, _)| start_step < steps)

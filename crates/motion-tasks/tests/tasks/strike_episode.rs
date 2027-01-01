@@ -13,7 +13,7 @@ use motion_formats::ground::Ground;
 use motion_formats::scene::Scene;
 use motion_tasks::imitation::reference::moment;
 use motion_tasks::randomise::{self, BodyRanges};
-use motion_tasks::strike::schedule::{Draws, Planned, draw};
+use motion_tasks::strike::schedule::{Draws, Planned, draw, layers};
 use motion_tasks::strike::settings::Settings;
 use motion_tasks::strike::{StrikeEnv, Task, factory_at};
 use motion_tasks::tracking::Ending;
@@ -23,7 +23,7 @@ use rand_chacha::ChaCha8Rng;
 
 use crate::imitation::{Buffers, NO_CORRECTION, bits, p08};
 use crate::imitation_episode::{reward, term, wave};
-use crate::strike_schedule::{files, laid_over, planned};
+use crate::strike_schedule::{files, laid_over, planned, punch};
 use crate::strike_settings::committed;
 use crate::synthetic::{Data, WALK_FILE, guard_punch, human, root, walk, walk_scene};
 
@@ -176,6 +176,7 @@ fn the_draws_come_in_the_order_body_delay_time_strikes() {
         assert_eq!(plans(&env), strikes);
         // The walk, a punch for each strike and the guard after the last one.
         assert!([1, 2].contains(&(clips.len() - strikes.len())), "{clips:?}");
+        assert_eq!(clips[1..], layers(&strikes, &punch(&settings), 1200));
         assert_eq!(clips.len(), stage.clips.len());
         let Ground::Flat { friction } = stage.scene.ground else {
             panic!("the ground is flat")

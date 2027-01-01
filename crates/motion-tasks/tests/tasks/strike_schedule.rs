@@ -60,7 +60,8 @@ fn drawn(seed: u64) -> Vec<Planned> {
     draw(&DRAWS, STEPS, &mut ChaCha8Rng::seed_from_u64(seed))
 }
 
-fn punch(settings: &Settings) -> Punch<'_> {
+/// The punch as `settings` say.
+pub(crate) fn punch(settings: &Settings) -> Punch<'_> {
     Punch {
         file: &settings.punch,
         hold_frame: settings.strike.hold_frame,
@@ -183,13 +184,13 @@ fn each_punch_is_held_until_4_steps_before_its_due_step() {
     let strike = |due| planned(due, 7, [0.0; 3]);
     assert_eq!(
         times(&[strike(100), strike(250)], 400),
-        [(0, 96), (148, 246), (298, 400)]
+        [(0, 96), (148, 246), (298, 402)]
     );
     // The guard after the last punch would start at step 408, or just at the end.
     assert_eq!(times(&[strike(360)], 400), [(0, 356)]);
     assert_eq!(times(&[strike(352)], 400), [(0, 348)]);
-    assert_eq!(times(&[strike(351)], 400), [(0, 347), (399, 400)]);
-    assert_eq!(times(&[], 400), [(0, 400)]);
+    assert_eq!(times(&[strike(351)], 400), [(0, 347), (399, 402)]);
+    assert_eq!(times(&[], 400), [(0, 402)]);
 }
 
 /// The peaks of the reference with `files` are in the due steps of 20 seeds.
