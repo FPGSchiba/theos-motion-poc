@@ -85,6 +85,16 @@ pub enum CompareError {
         /// How many the limit is for.
         needed: f64,
     },
+    /// R4 was measured over another number of strikes than its limits are for.
+    #[error("{file}: `strikes_due` is {found}, but the limits are for {needed}")]
+    Strikes {
+        /// The file.
+        file: String,
+        /// How many there are.
+        found: f64,
+        /// How many the limits are for.
+        needed: f64,
+    },
     /// No setting of R1 is usable, so half of its best helper share does not exist.
     #[error(
         "{file}: `usable_settings` is 0: R1 is bad, and there is no limit for the helper share of R3"

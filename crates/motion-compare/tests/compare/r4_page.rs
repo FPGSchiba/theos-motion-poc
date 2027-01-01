@@ -1,0 +1,132 @@
+//! The report and the page with and without R4. All files are synthetic.
+
+use motion_compare::answer::answer;
+use motion_compare::report::values;
+use motion_formats::results::{self, Measure, Results};
+
+use crate::answer_page::{headline, judged, page, tables};
+use crate::r4::{find, inputs};
+use crate::report::{fits, report, wrapped};
+use crate::support::change::{WALKS, set};
+use crate::support::results::Files;
+use crate::support::strikes::r4;
+
+/// The report with R4, after `change`.
+fn report_with(change: impl FnOnce(&mut Files, &mut Results)) -> Results {
+    let (mut files, mut r4) = (Files::of_episodes(), r4());
+    change(&mut files, &mut r4);
+    wrapped(values(&inputs(files, r4).unwrap()).unwrap())
+}
+
+fn is_of_r4(value: &Measure) -> bool {
+    fits(value, &[("question", "R4")])
+}
+
+/// Breaks every limit of R4.
+fn fail(r4: &mut Results) {
+    for (name, value) in [
+        ("strikes_on_target", 1.0),
+        ("strikes_on_time", 2.0),
+        ("peak_limb_speed_spread", 50.0),
+    ] {
+        find(r4, name).value = value;
+    }
+}
+
+// AC: MP-12.2
+#[test]
+fn without_r4_the_report_and_the_page_are_as_before() {
+    let without = wrapped(report(|_| {}));
+    let saved = results::save(&without).unwrap();
+    assert!(!saved.contains("R4"));
+    let stored = include_str!("../fixtures/answer-yes.md");
+    assert_eq!(answer(&without).unwrap(), stored);
+    // R4 only adds values of its own, so all others keep their places.
+    let mut with = report_with(|_, _| {});
+    with.values.retain(|value| !is_of_r4(value));
+    assert_eq!(results::save(&with).unwrap(), saved);
+}
+
+// AC: MP-12.2
+#[test]
+fn without_r4_the_headline_does_not_call_it_open() {
+    let page = page(|files| files.look = None);
+    assert_eq!(
+        headline(&page),
+        "**Open.** No measure failed; 1 is open: Jann looks at the ten fixed scenes, P08 next to \
+         P10"
+    );
+}
+
+// AC: MP-12.2
+#[test]
+fn an_r4_that_fails_does_not_change_the_headline() {
+    let yes = answer(&report_with(|_, r4| fail(r4))).unwrap();
+    assert_eq!(headline(&yes), "**Yes.** All 6 measures passed.");
+
+    let not_yet = report_with(|files, r4| {
+        fail(r4);
+        set(&mut files.r3, "foot_sliding", WALKS, 25.0);
+    });
+    assert_eq!(
+        headline(&answer(&not_yet).unwrap()),
+        "**Not yet.** 1 of 6 measures failed: Planted foot sliding (25 mm per step)"
+    );
+}
+
+// AC: MP-12.2
+#[test]
+fn the_page_has_the_measures_and_the_file_of_r4() {
+    let report = report_with(|_, r4| find(r4, "strikes_on_time").value = 89.0);
+    let saved = results::save(&report).unwrap();
+    assert_eq!(results::load(&saved).unwrap(), report);
+    let tables = tables(&answer(&report).unwrap());
+    let rows = tables[1].iter().filter(|row| row[0] == "R4");
+    let rows: Vec<_> = rows.map(|row| row[1..].join(" | ")).collect();
+    assert_eq!(
+        rows,
+        [
+            "strikes within 0.2 m of the target | 99 of 100 strikes | 99 of 100 | pass",
+            "speed peak within ±17 ms of the due time | 89 of 100 strikes | 90 of 100 | fail",
+            "standard deviation of peak fist speed | 6.3 % | 3–12 % | pass",
+        ]
+    );
+    let command = "synthetic, not a measurement: motion eval R4";
+    let source = tables[3].last().unwrap();
+    assert_eq!(*source, ["r4.json", "R4", command, &"5".repeat(40)]);
+}
+
+// AC: MP-12.2
+#[test]
+fn a_report_with_only_a_part_of_r4_gives_no_page() {
+    let whole = report_with(|_, _| {});
+    let of_r4: Vec<_> = whole.values.iter().filter(|v| is_of_r4(v)).collect();
+    assert_eq!(of_r4.len(), 4);
+    for gone in of_r4 {
+        let mut report = whole.clone();
+        report.values.retain(|value| value != gone);
+        let message = answer(&report).unwrap_err().to_string();
+        for word in [gone.name.as_str(), "`R4`", "is missing"] {
+            assert!(message.contains(word), "`{word}` is not in: {message}");
+        }
+    }
+}
+
+// AC: MP-12.2
+#[test]
+fn a_value_of_r4_never_looks_like_a_limit_that_it_is_not() {
+    for (name, measure, inside, outside) in [
+        ("strikes_on_target", "strikes within", 99.0, 98.999),
+        ("strikes_on_time", "speed peak", 90.0, 89.999),
+        ("peak_limb_speed_spread", "standard", 3.0, 2.999),
+        ("peak_limb_speed_spread", "standard", 12.0, 12.001),
+    ] {
+        let at = |value: f64| {
+            let report = report_with(|_, r4| find(r4, name).value = value);
+            judged(&answer(&report).unwrap(), measure, "")
+        };
+        let (inside, outside) = (at(inside), at(outside));
+        assert_eq!((inside.1.as_str(), outside.1.as_str()), ("pass", "fail"));
+        assert_ne!(inside.0, outside.0, "{name}");
+    }
+}

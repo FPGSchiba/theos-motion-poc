@@ -63,12 +63,13 @@ impl Sides {
     }
 }
 
-/// Everything that is judged: both sides, R2, and what was said about the ten scenes.
+/// Everything that is judged: both sides, R2, what was said about the ten scenes, and R4.
 #[derive(Debug, Clone)]
 pub struct Inputs {
     sides: Sides,
     r2: Source,
     look: Option<Source>,
+    r4: Option<Source>,
 }
 
 impl Inputs {
@@ -83,7 +84,26 @@ impl Inputs {
             check_question(look, Question::R3)?;
             check_physics(look, &sides.physics, &sides.r1.file)?;
         }
-        Ok(Self { sides, r2, look })
+        Ok(Self {
+            sides,
+            r2,
+            look,
+            r4: None,
+        })
+    }
+
+    /// The same inputs with the results of R4, which is optional: without them its measures are not
+    /// judged.
+    ///
+    /// # Errors
+    /// A file of another question or with other physics settings than the sides.
+    pub fn with_r4(self, r4: Source) -> Result<Self, CompareError> {
+        check_question(&r4, Question::R4)?;
+        check_physics(&r4, &self.sides.physics, &self.sides.r1.file)?;
+        Ok(Self {
+            r4: Some(r4),
+            ..self
+        })
     }
 
     /// The two sides.
@@ -104,6 +124,12 @@ impl Inputs {
         self.look.as_ref()
     }
 
+    /// The results of R4, if they are given.
+    #[must_use]
+    pub fn r4(&self) -> Option<&Source> {
+        self.r4.as_ref()
+    }
+
     /// The seeds of every file, sorted, each once.
     #[must_use]
     pub fn seeds(&self) -> Vec<u64> {
@@ -111,6 +137,7 @@ impl Inputs {
         let seeds: BTreeSet<u64> = files
             .into_iter()
             .chain(&self.look)
+            .chain(&self.r4)
             .flat_map(|source| source.results.seeds.iter().copied())
             .collect();
         seeds.into_iter().collect()

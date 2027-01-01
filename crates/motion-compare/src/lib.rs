@@ -1,4 +1,4 @@
-//! The rules that turn the results files of R1 to R3 into verdicts.
+//! The rules that turn the results files of R1 to R4 into verdicts.
 //!
 //! [`Sides`] and [`Inputs`] hold the files and check that they belong together. [`table`] lists
 //! every measure of the umbrella spec with its limit, and [`judge`] gives the verdicts.

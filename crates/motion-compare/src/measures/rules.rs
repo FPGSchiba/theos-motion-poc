@@ -67,6 +67,21 @@ pub(super) fn r3_preference(prefers_p10: f64) -> Verdict {
     pass_when(prefers_p10 >= 1.0)
 }
 
+/// Of 100 strikes.
+pub(super) fn r4_on_target(strikes: f64) -> Verdict {
+    pass_when(strikes >= 99.0)
+}
+
+/// Of 100 strikes.
+pub(super) fn r4_on_time(strikes: f64) -> Verdict {
+    pass_when(strikes >= 90.0)
+}
+
+/// In %. Too little is as wrong as too much, as in R1.
+pub(super) fn r4_peak_spread(spread: f64) -> Verdict {
+    pass_when((3.0..=12.0).contains(&spread))
+}
+
 /// For a limit that comes from a file.
 pub(super) fn at_most(value: f64, limit: f64) -> Verdict {
     pass_when(value <= limit)
@@ -160,6 +175,22 @@ mod tests {
     #[test]
     fn only_a_preference_for_p10_passes() {
         assert_verdicts(r3_preference, &[(1.0, Pass), (0.0, Fail)]);
+    }
+
+    // AC: MP-12.2
+    #[test]
+    fn the_strikes_of_r4_pass_from_99_on_target_and_90_on_time() {
+        assert_verdicts(r4_on_target, &[(98.0, Fail), (99.0, Pass), (100.0, Pass)]);
+        assert_verdicts(r4_on_time, &[(89.0, Fail), (90.0, Pass), (100.0, Pass)]);
+    }
+
+    // AC: MP-12.2
+    #[test]
+    fn the_spread_of_r4_passes_from_3_to_12() {
+        assert_verdicts(
+            r4_peak_spread,
+            &[(2.999, Fail), (3.0, Pass), (12.0, Pass), (12.001, Fail)],
+        );
     }
 
     // AC: MP-11.1

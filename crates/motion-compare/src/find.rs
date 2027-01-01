@@ -31,6 +31,12 @@ impl<'a> Values<'a> {
         self.file
     }
 
+    /// Whether any value belongs to `question`, by its condition of that name.
+    pub fn has_question(self, question: &str) -> bool {
+        let point = [("question", question)];
+        self.all.iter().any(|value| has_texts(value, &point))
+    }
+
     /// Every value `name`, in the order of the file.
     pub fn named(self, name: &str) -> impl Iterator<Item = &'a Measure> {
         self.all.iter().filter(move |value| value.name == name)
@@ -63,9 +69,34 @@ pub(crate) fn at_most_one<'a>(
     point: &[(&str, &str)],
 ) -> Result<Option<&'a Measure>, CompareError> {
     let values = source.into();
-    let mut found = values
+    let found = values
         .named(name)
         .filter(|measure| has_texts(measure, point));
+    first_and_only(values, found, name, point)
+}
+
+/// As [`one`], but a value that has the condition `without` does not fit. This finds the value over
+/// everything in a file that has the same one for parts of it.
+pub(crate) fn one_without<'a>(
+    source: impl Into<Values<'a>>,
+    name: &str,
+    point: &[(&str, &str)],
+    without: &str,
+) -> Result<&'a Measure, CompareError> {
+    let values = source.into();
+    let found = values
+        .named(name)
+        .filter(|measure| has_texts(measure, point) && condition_of(measure, without).is_none());
+    first_and_only(values, found, name, point)?.ok_or_else(|| missing(values, name, point))
+}
+
+/// The only value of `found`, which are those `name` at `point`.
+fn first_and_only<'a>(
+    values: Values<'_>,
+    mut found: impl Iterator<Item = &'a Measure>,
+    name: &str,
+    point: &[(&str, &str)],
+) -> Result<Option<&'a Measure>, CompareError> {
     let first = found.next();
     if found.next().is_some() {
         return Err(CompareError::Doubled {

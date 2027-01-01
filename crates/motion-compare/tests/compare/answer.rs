@@ -95,7 +95,9 @@ fn the_preference_is_written_as_it_was_given() {
 #[test]
 fn every_limit_of_r2_and_r3_has_a_part_and_every_part_a_measure() {
     for entry in table() {
-        let needed = entry.question != Question::R1 && matches!(entry.limit, Limit::Pass(_));
+        // R4 is optional and answers no part of the question.
+        let is_asked = ![Question::R1, Question::R4].contains(&entry.question);
+        let needed = is_asked && matches!(entry.limit, Limit::Pass(_));
         assert_eq!(entry.part.is_some(), needed, "{}", entry.measure);
     }
     for part in Part::ALL {
@@ -109,7 +111,9 @@ fn every_limit_of_r2_and_r3_has_a_part_and_every_part_a_measure() {
 fn every_measure_of_the_table_has_a_row() {
     let page = page(|_| {});
     let rows = &tables(&page)[1];
-    for entry in table() {
+    // No file of R4 is given, so its measures have one row together.
+    let given = || table().iter().filter(|e| e.question != Question::R4);
+    for entry in given() {
         let question = format!("{:?}", entry.question);
         let limit = entry.limit.to_string();
         let found = rows
@@ -119,7 +123,7 @@ fn every_measure_of_the_table_has_a_row() {
         assert_eq!(found.count(), needed, "{}", entry.measure);
     }
     // The header, the second row of the falls, and R4.
-    assert_eq!(rows.len(), 1 + table().len() + 1 + 1);
+    assert_eq!(rows.len(), 1 + given().count() + 1 + 1);
 }
 
 // AC: MP-11.2

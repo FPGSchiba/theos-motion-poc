@@ -43,6 +43,7 @@ pub(super) fn files(inputs: &Inputs) -> Vec<Measure> {
         Some(inputs.r2()),
         Some(sides.r3()),
         inputs.look(),
+        inputs.r4(),
     ];
     all.into_iter().flatten().map(file).collect()
 }

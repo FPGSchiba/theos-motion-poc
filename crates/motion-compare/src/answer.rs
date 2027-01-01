@@ -10,7 +10,7 @@ mod parts;
 mod rows;
 mod tables;
 
-use motion_formats::results::Results;
+use motion_formats::results::{Question, Results};
 
 use crate::error::CompareError;
 use crate::find::{Values, number_of, one, text_of, unknown_text};
@@ -109,10 +109,12 @@ fn checked_answer(values: Values<'_>, rows: &[Row]) -> Result<&'static str, Comp
     })
 }
 
-/// The measures with this verdict, each once and with its values in brackets.
+/// The measures with this verdict, each once and with its values in brackets. Only those that a part
+/// of the question has: R1 and R4 are neither failed nor open here (decision 0017).
 fn measures(rows: &[Row], verdict: Verdict) -> Vec<String> {
     table()
         .iter()
+        .filter(|entry| entry.part.is_some())
         .filter_map(|entry| {
             let own = || rows.iter().filter(|row| std::ptr::eq(row.entry, entry));
             if verdict_of(own().map(|row| row.verdict)) != verdict {
@@ -130,17 +132,18 @@ fn measures(rows: &[Row], verdict: Verdict) -> Vec<String> {
 }
 
 fn every_measure(rows: &[Row]) -> String {
-    let not_measured = [
+    let has_r4 = rows.iter().any(|row| row.entry.question == Question::R4);
+    let not_measured = (!has_r4).then_some([
         "R4",
         "Can a learned strike be timed?",
         "–",
         "–",
         "not measured (P12, optional)",
-    ];
+    ]);
     markdown::table(
         ["Question", "Measure", "Value", "Limit", "Verdict"],
         rows.iter()
             .map(Row::cells)
-            .chain([not_measured.map(str::to_owned)]),
+            .chain(not_measured.map(|cells| cells.map(str::to_owned))),
     )
 }

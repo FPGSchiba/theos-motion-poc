@@ -9,6 +9,8 @@ mod answer_page;
 mod inputs;
 mod look;
 mod measures;
+mod r4;
+mod r4_page;
 mod recorded_values;
 mod recordings;
 mod refusals;
