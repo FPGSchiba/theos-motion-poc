@@ -26,6 +26,8 @@ motion eval standing --run <run folder> --out <file> [--checkpoint <iteration>] 
                      [--seconds 30] [--seed 9000] [--threads <n>] [--record <folder>]
 motion eval imitation --run <run folder> --out <file> [--checkpoint <iteration>]
                       [--r1 docs/results/r1.json] [--threads <n>] [--record <folder>]
+motion eval strike --run <run folder> --out <file> [--checkpoint <iteration>]
+                   [--r1 docs/results/r1.json] [--threads <n>] [--record <folder>]
 ```
 
 Plays a trained checkpoint in Rust, without Python, and writes the results file of the task's
@@ -47,6 +49,15 @@ the root of the repository: the body, the clips and the scenes are relative to t
   - The body, the clip and the physics settings must be those of the run and of R1; the clips must be
     fetched. `--record` writes the policy's episodes of the ten fixed scenes, named after them, and
     `motion measure` gives the same numbers for them.
+- **`strike`** (R4) chooses the checkpoint as `imitation` does.
+  - The policy and the best setting without learning, found in `--r1`, play the same 100 strikes, one
+    per episode. The strikes, their number and their seed are no options.
+  - The values are given per `controller` (`policy`, `no_learning`). The counts of strikes due, on
+    target and on time come also per `notice`, in steps: `7-12`, `13-24`, `25-36`.
+  - The body, the clips and the physics settings must be those of the run, and the physics settings
+    those of R1 too; the clips must be fetched. `--record` writes the policy's 100 episodes,
+    `strike-001` to `strike-100`. Their `conditions` hold the due step, the step of the notice and the
+    target.
 
 The episodes run in parallel, and `--threads` changes no value but the speed that `standing` reports.
 Nothing is overwritten, and everything the command will write is checked before the first step (see
