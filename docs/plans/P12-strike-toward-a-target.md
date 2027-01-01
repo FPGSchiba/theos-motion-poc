@@ -130,7 +130,8 @@ Where the spec leaves something open. Each is a `Ruling:` in the ledger and in t
 5. **`pause_steps`** must lie within 63 to 150: after 48 + 15 steps the next guard has its full weight.
 6. **A strike fits** when `due + 30 < steps`, so 30 whole steps follow the due one. The evaluation's episodes have
    `due + 31` steps. When a strike does not fit, no further one is drawn.
-7. **The guard after the last strike** is held `until_step: steps`; without any strike the first layer is.
+7. **The guard after the last strike** is held `until_step: steps + 2`, as is the first layer without any strike: with
+   `steps` the last observations would show the reference move (found in the review of Task 5).
 8. **The wanted speed** of `strike_speed` is that of the reference's fist relative to its pelvis at the end of
    step `d`, computed per strike.
 9. **0.2 m is compared in single precision,** as positions are recorded: exactly 0.2 m counts.
@@ -366,7 +367,7 @@ into `phase/P12-strike`.
 - [ ] **Step 1: failing tests of the schedule**, `// AC: MP-12.1`: over 2000 seeds of 1200 steps every notice from 7 to
   36 occurs and none else, first notices lie in 75..=150, each later one 75..=150 after the due step before it,
   `due + 30 < steps`, offsets lie in the box and come within 2 % of each side; 20 s give 7 to 10 strikes on average.
-  Layers for dues 100 and 250 of 400 steps: starts 0, 148, 298; `until_step` 96, 246, 400; `from == at == 32/60`. With a
+  Layers for dues 100 and 250 of 400 steps: starts 0, 148, 298; `until_step` 96, 246, 402; `from == at == 32/60`. With a
   last due step of 360 there is no layer after it. No strike: one guard held to the end. The peak of the
   reference, by the detector, is in the due step for 20 seeds.
 - [ ] **Step 2: failing tests of layout and observation**, `// AC: MP-12.1`: the first 183 numbers are those of layout
