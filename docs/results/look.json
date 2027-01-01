@@ -1,0 +1,167 @@
+{
+  "format": "results",
+  "version": 1,
+  "question": "R3",
+  "command": "motion compare look",
+  "commit": "452c24e60b81c84291622303a3f7a4f8e1d2fa72",
+  "dirty": false,
+  "machine": {
+    "os": "windows",
+    "arch": "x86_64",
+    "cpu": "Intel(R) Core(TM) Ultra 7 270K Plus",
+    "cores": 24
+  },
+  "physics": {
+    "rapier": {
+      "rapier_version": "0.36.1",
+      "features": [
+        "dim3",
+        "f32",
+        "std"
+      ],
+      "steps_per_second": 60,
+      "gravity": [
+        0.0,
+        -9.81,
+        0.0
+      ],
+      "joints": "Impulse",
+      "solver_iterations": 8,
+      "internal_pgs_iterations": 2,
+      "stabilization_iterations": 1,
+      "warmstart_joints": false,
+      "max_ccd_substeps": 1
+    }
+  },
+  "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+  ],
+  "values": [
+    {
+      "name": "prefers_p10",
+      "value": 1.0,
+      "unit": "1",
+      "conditions": {
+        "answer": "P10",
+        "p08_sha256": "9d02b194e83c889a33b553c2bef756aa4c88e768b0bc4d6287d71274e6922ffc",
+        "p10_sha256": "33ecbda5f122edb2d42e6ee054f79b13c34138c29305497974439d77cdb84caf",
+        "scene": "walk-flat"
+      }
+    },
+    {
+      "name": "prefers_p10",
+      "value": 1.0,
+      "unit": "1",
+      "conditions": {
+        "answer": "P10",
+        "p08_sha256": "eecf4f658e5dbd1f18da548f3130fb9f983b207f36400518a66e263d6b925b9b",
+        "p10_sha256": "017e94dfc95266d4e4dcafd483660976cefc40ca01e2ba633770978b71886547",
+        "scene": "walk-bumps-1"
+      }
+    },
+    {
+      "name": "prefers_p10",
+      "value": 1.0,
+      "unit": "1",
+      "conditions": {
+        "answer": "P10",
+        "p08_sha256": "bd9019a6bf3b117d87058544a6817bb80a0b35b45bddfb86aa0563702cd730d0",
+        "p10_sha256": "1cd970e7664acd991a5a919b91edea1e69edaa311644d3c2c3195dec4e040786",
+        "scene": "walk-bumps-2"
+      }
+    },
+    {
+      "name": "prefers_p10",
+      "value": 1.0,
+      "unit": "1",
+      "conditions": {
+        "answer": "P10",
+        "p08_sha256": "fcd29448d05ae6fa2aa8dc772d34b88d1b8c90be144a3f02e30eb65ed0be2b6f",
+        "p10_sha256": "4ac3989e0b8871a70ff8ee8432bc756ef99557752d80e2e85314b1cbc505c8fb",
+        "scene": "walk-bumps-3"
+      }
+    },
+    {
+      "name": "prefers_p10",
+      "value": 1.0,
+      "unit": "1",
+      "conditions": {
+        "answer": "P10",
+        "p08_sha256": "56079f36f928513bfb0e5642bc3881e527d795a40bb5212f7c4007a6e663e708",
+        "p10_sha256": "85086fe545c51409639934bf715a94d50becb66b2a1cf661ae06e409d6940044",
+        "scene": "walk-bumps-4"
+      }
+    },
+    {
+      "name": "prefers_p10",
+      "value": 1.0,
+      "unit": "1",
+      "conditions": {
+        "answer": "P10",
+        "p08_sha256": "308787c1ca976168faff7ccc771f79023ad65251f26a096e2d170244a296392c",
+        "p10_sha256": "028f1c8232123afcab696c4b348e1975fd601c8ca7d0e30312c51f7153a2e6d6",
+        "scene": "walk-bumps-5"
+      }
+    },
+    {
+      "name": "prefers_p10",
+      "value": 1.0,
+      "unit": "1",
+      "conditions": {
+        "answer": "P10",
+        "p08_sha256": "b8db01222343ab3724f1749e123c6fcdcdf4b0079c8d98ac5493ef6739eddf77",
+        "p10_sha256": "be9e6b04ef1c07c0057d7bc6e8710bbd0b78b10b3ace4b59cdf530a8978d7aab",
+        "scene": "walk-shoves-1"
+      }
+    },
+    {
+      "name": "prefers_p10",
+      "value": 1.0,
+      "unit": "1",
+      "conditions": {
+        "answer": "P10",
+        "p08_sha256": "dc6e09abcc95fe820c8a28a3cd34a39b286f8daa5f7311f82f7223ea7c100d9b",
+        "p10_sha256": "5e777b0580781b37dd93635bb9fac09287fd6794714425ab74f68a6c97bde88a",
+        "scene": "walk-shoves-2"
+      }
+    },
+    {
+      "name": "prefers_p10",
+      "value": 1.0,
+      "unit": "1",
+      "conditions": {
+        "answer": "P10",
+        "p08_sha256": "ddad34382e6a9579080098ddd5ebc7d73f00f72e9e0cec737baab5bdd60e22b7",
+        "p10_sha256": "8e54b8be9d434bf3d8bfef160a3e8ab5cb66c891cb3026ccceff25e4b23376ef",
+        "scene": "walk-shoves-3"
+      }
+    },
+    {
+      "name": "prefers_p10",
+      "value": 1.0,
+      "unit": "1",
+      "conditions": {
+        "answer": "P10",
+        "p08_sha256": "92cd8fc36d02ce5993127431b21faf7582a9b037b5a8651e5ab5191ab1f089b9",
+        "p10_sha256": "26ce13cdbf17987794bdfaa551a3b3ec35f3cb6674b9d4f37995474421a99554",
+        "scene": "walk-punch"
+      }
+    },
+    {
+      "name": "prefers_p10",
+      "value": 1.0,
+      "unit": "1",
+      "conditions": {
+        "answer": "P10"
+      }
+    }
+  ]
+}
