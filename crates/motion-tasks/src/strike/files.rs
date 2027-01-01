@@ -16,7 +16,7 @@ use crate::tracking::files::load;
 use crate::tracking::settings::cyclic;
 
 /// The frames of the settings in a second of the punch.
-const FRAMES_PER_SECOND: f64 = 60.0;
+pub(super) const FRAMES_PER_SECOND: f64 = 60.0;
 
 /// How far a time may be past an end and still count, in s: a sum of frames is not exactly the end
 /// of a clip.

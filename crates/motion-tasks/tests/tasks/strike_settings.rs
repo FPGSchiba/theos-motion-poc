@@ -265,6 +265,23 @@ fn the_peak_comes_after_the_hold() {
 
 // AC: MP-12.1
 #[test]
+fn the_clip_moves_only_after_the_shortest_notice() {
+    let frames = |peak: u32, shortest: u32| {
+        let mut value = settings_json();
+        let strike = table(&mut value, "/strike");
+        strike.insert("peak_frame".to_owned(), json!(peak));
+        strike.insert("notice_steps".to_owned(), json!([shortest, 36]));
+        Settings::from_json(&value.to_string()).map_err(Box::new)
+    };
+    // The hold ends at frame 32.
+    frames(38, 7).expect("the clip moves 6 steps before the strike");
+    let error = frames(39, 7).expect_err("it moves as the strike is told");
+    assert_eq!(key_of(*error), "strike.peak_frame");
+    frames(39, 8).expect("told a step earlier");
+}
+
+// AC: MP-12.1
+#[test]
 fn the_factors_start_at_1_and_never_rise() {
     let levels = |factors: &[f64]| {
         let list: Vec<Value> = factors

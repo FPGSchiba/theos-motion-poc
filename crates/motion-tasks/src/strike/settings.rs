@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 use motion_formats::scene::HelperSettings;
 use serde::Deserialize;
 
+use super::schedule::RECOVERY_STEPS;
 use crate::TaskError;
 use crate::config::{self, refuse};
 use crate::limits::LIMITS;
@@ -25,9 +26,9 @@ pub const PAUSE: StepRange = StepRange::new(75, 150);
 /// height, z along the walk.
 pub const BOX: [f64; 3] = [0.30, 0.25, 0.15];
 
-/// What `pause_steps` may be. The next guard is laid over the last punch 48 steps after its due step
-/// and has its full weight 15 steps later; no notice comes before that.
-const PAUSE_LIMIT: StepRange = StepRange::new(48 + 15, PAUSE.high);
+/// What `pause_steps` may be. The next guard is laid over the last punch [`RECOVERY_STEPS`] after its due
+/// step and has its full weight 15 steps later; no notice comes before that.
+const PAUSE_LIMIT: StepRange = StepRange::new(RECOVERY_STEPS + 15, PAUSE.high);
 
 /// The reward terms of the strike, both tracking terms, in their order after the shared ones.
 const TERMS: [&str; 2] = ["strike_position", "strike_speed"];
@@ -207,6 +208,17 @@ impl StrikeSettings {
         }
         self.notice_steps.check("strike.notice_steps", NOTICE)?;
         self.pause_steps.check("strike.pause_steps", PAUSE_LIMIT)?;
+        let lead = self.peak_frame - self.hold_frame;
+        if lead >= self.notice_steps.low {
+            return Err(refuse(
+                "strike.peak_frame",
+                format!(
+                    "{} is {lead} frames after `hold_frame`; the clip would move before a strike is \
+                     told, {} steps before it is due",
+                    self.peak_frame, self.notice_steps.low
+                ),
+            ));
+        }
         for (side, most) in self.r#box.into_iter().zip(BOX) {
             // Not a number is in no range.
             if !(0.0..=most).contains(&side) {
