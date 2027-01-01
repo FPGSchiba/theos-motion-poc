@@ -1,4 +1,4 @@
-//! The play loop of every task (spec §5.1): a trained policy drives the environment it was trained in
+//! The play loop of every task (P12 spec, §5.1): a trained policy drives the environment it was trained in
 //! until the episode ends. What an episode is made from and what is kept of it is the task's.
 
 use motion_env::{Environment, Outcome, scale_action};

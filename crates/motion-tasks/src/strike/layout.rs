@@ -13,7 +13,7 @@ pub const LAYOUT_NAME: &str = "strike";
 /// The version of the layout.
 pub const LAYOUT_VERSION: u32 = 1;
 
-/// The layout of §5.3 for `body`: 188 numbers for the human body.
+/// The layout of P12 spec, §5.3 for `body`: 188 numbers for the human body.
 #[must_use]
 pub fn layout(body: &Body) -> Layout {
     let mut observations = observations(body);

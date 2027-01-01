@@ -147,7 +147,7 @@ fn every_strike_starts_and_its_clip_is_fastest_in_the_due_step() {
 #[ignore = "needs data"]
 fn every_strike_starts_with_the_real_clips() {
     // With the real clips `strike-094` peaks one step after the due step, against "on the end of step `d`" of
-    // spec §5.2. It stays: the seed is fixed, and the fist's speed is flat there, 6.899 m/s in the due step
+    // P12 spec, §5.2. It stays: the seed is fixed, and the fist's speed is flat there, 6.899 m/s in the due step
     // and 6.900 m/s in the next.
     let off = check(&real().0);
     assert!(matches!(off.as_slice(), [] | [(_, 1)]), "{off:?}");

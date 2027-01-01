@@ -1,9 +1,9 @@
-//! How a strike did against its target (spec §5.8): was the fist at the target at the end of the
+//! How a strike did against its target (P12 spec, §5.8): was the fist at the target at the end of the
 //! due step, and was its peak in time.
 //!
 //! The steps that count are those before the fall and before a broken step. A strike that did not
 //! reach its due step in them misses the target and is not on time; the peak of such a strike is
-//! still given when the detector finds one.
+//! still given when the detector finds one. A broken episode has no peak.
 
 use motion_formats::conditions::Conditions;
 use motion_formats::episode::Step;
