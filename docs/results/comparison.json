@@ -1,0 +1,1516 @@
+{
+  "format": "results",
+  "version": 1,
+  "command": "motion compare",
+  "commit": "452c24e60b81c84291622303a3f7a4f8e1d2fa72",
+  "dirty": false,
+  "machine": {
+    "os": "windows",
+    "arch": "x86_64",
+    "cpu": "Intel(R) Core(TM) Ultra 7 270K Plus",
+    "cores": 24
+  },
+  "physics": {
+    "rapier": {
+      "rapier_version": "0.36.1",
+      "features": [
+        "dim3",
+        "f32",
+        "std"
+      ],
+      "steps_per_second": 60,
+      "gravity": [
+        0.0,
+        -9.81,
+        0.0
+      ],
+      "joints": "Impulse",
+      "solver_iterations": 8,
+      "internal_pgs_iterations": 2,
+      "stabilization_iterations": 1,
+      "warmstart_joints": false,
+      "max_ccd_substeps": 1
+    }
+  },
+  "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    63543805973203453,
+    186453839946600836,
+    451968967075207752,
+    626548130270080874,
+    756535419383878521,
+    1037573067916065905,
+    1097389570588857683,
+    1162692929892238318,
+    1295071597667945060,
+    1397105636310854033,
+    1878496529876057733,
+    1925388487277175764,
+    2003596753255050171,
+    2077653940735158924,
+    2258530598027113144,
+    2258882210017038162,
+    2441884162384761449,
+    2531999137935527307,
+    2632698568620763778,
+    3043323116775936144,
+    3132108813784823343,
+    3224272793210948940,
+    3358967479021544426,
+    3708367541619136606,
+    3748696418885514898,
+    3863084872832574907,
+    4285118939454394709,
+    4868591042778632670,
+    4965421904958799584,
+    4986159814169732750,
+    5461092871575789395,
+    5579492643763812802,
+    5667795482557800546,
+    5957512015958123906,
+    5968493918203780976,
+    6047170774836574927,
+    6051939415690525235,
+    6469128359621169362,
+    6512173044443113986,
+    6678553742840309066,
+    6682431210065647274,
+    6720257348604310168,
+    6762387632793397830,
+    7138349828727439092,
+    7247258529667889564,
+    7311344539476802843,
+    7562064400626064815,
+    7673182975393640365,
+    7804716815428264446,
+    7842509696632849157,
+    7844606817462418609,
+    7980644330382000087,
+    8116192693944406256,
+    8427040244361634413,
+    8499158394315488043,
+    8519535118296012790,
+    8575461205123666440,
+    8578922323482061571,
+    8687605044466180270,
+    8863496235635111431,
+    9056170233949542924,
+    9067834208778201275,
+    9167014695783534670,
+    9195342415928767650,
+    9237794654068357220,
+    9301396572846110090,
+    9482690621865318746,
+    9495747117331441595,
+    9594244205921420203,
+    9741562605784860962,
+    10018695333462339873,
+    10083862650431233536,
+    10222559526603250722,
+    10263988906164525605,
+    10272750206405956221,
+    10308959566854031460,
+    10598313239716180813,
+    10627013458577063873,
+    10632799433097722906,
+    10799351211491322818,
+    10834568641945020036,
+    10917663525037961929,
+    10972534725599149513,
+    11258679829758625779,
+    11302403177378897081,
+    11374455560359725507,
+    11671039815502642441,
+    11775811891940177102,
+    11880961696817620855,
+    11920743275804816276,
+    11921755251466163703,
+    11968054958599377468,
+    12160301808736912046,
+    12190569673736799327,
+    12385175332908780887,
+    12489498273959433621,
+    12673727728825777813,
+    12697296335545307663,
+    12848713623418963801,
+    13021765419920037731,
+    13076253515080166950,
+    13128879524704632879,
+    13185118581292709186,
+    13457414193212722810,
+    13577570033475838919,
+    13594318417019440526,
+    13625454326794619834,
+    13709852490396175018,
+    13811818440418851615,
+    13847785012912860219,
+    13866501886287737810,
+    13892059216538765573,
+    14049905188324225721,
+    14083103113273924431,
+    14083876529221211741,
+    14614034546525684853,
+    14970702110841709439,
+    15054650651479773271,
+    15186041707754289453,
+    15187917332751635009,
+    15244522575806932831,
+    15278105333903272009,
+    15370135382282864281,
+    15632508770508104644,
+    15931785550763925549,
+    16104279758992780976,
+    16354006627699813310,
+    16373955507277032654,
+    16431067849316903113,
+    16723531540225557384,
+    16955430712401951566,
+    17298828546675515177,
+    17348346349016546323,
+    17685382071720378917,
+    17702878350154302290,
+    17718751862414022579,
+    17915754845272561482,
+    17945368699073274184,
+    18117383880262097222,
+    18314146147352338098
+  ],
+  "values": [
+    {
+      "name": "best_helper_share",
+      "value": 60.895113619427185,
+      "unit": "%",
+      "conditions": {
+        "limit": "good: below 70 %; in between: 70–90 %; bad: above 90 % at every setting, or never stays up",
+        "measure": "Helper share while walking on ±5 cm bumps, settings where the doll stays up and keeps pace",
+        "question": "R1",
+        "verdict": "good"
+      }
+    },
+    {
+      "name": "peak_limb_speed_spread",
+      "value": 3.8456163358844826,
+      "unit": "%",
+      "conditions": {
+        "limit": "good: 3–12 %; in between: 1–3 % or 12–20 %; bad: below 1 % or above 20 %",
+        "measure": "Standard deviation of peak fist speed over 100 punches from different walk steps",
+        "question": "R1",
+        "verdict": "good"
+      }
+    },
+    {
+      "name": "peak_limb_speed_share",
+      "value": 109.75132309280735,
+      "unit": "%",
+      "conditions": {
+        "limit": "good: at least 80 %; in between: 50–80 %; bad: below 50 %",
+        "measure": "Peak fist speed against the clip's own",
+        "question": "R1",
+        "verdict": "good"
+      }
+    },
+    {
+      "name": "momentum_change_spread",
+      "value": 7.500755746970084,
+      "unit": "%",
+      "conditions": {
+        "limit": "recorded, no limit",
+        "measure": "Which varies less: peak speed or change of momentum",
+        "question": "R1",
+        "verdict": "recorded"
+      }
+    },
+    {
+      "name": "survived",
+      "value": 69.0,
+      "unit": "count",
+      "conditions": {
+        "limit": "Survives 95 of 100",
+        "measure": "shove episodes of 30 s without a helper",
+        "question": "R2",
+        "verdict": "fail"
+      }
+    },
+    {
+      "name": "train_steps_per_second",
+      "value": 16153.005440391027,
+      "unit": "steps/s",
+      "conditions": {
+        "limit": "recorded",
+        "measure": "Throughput in steps per second",
+        "question": "R2",
+        "verdict": "recorded"
+      }
+    },
+    {
+      "name": "helper_share",
+      "value": 2.3041225447098745,
+      "unit": "%",
+      "conditions": {
+        "limit": "at most half of the best R1 setting that stayed up",
+        "limit_value": 30.447556809713593,
+        "measure": "Helper share on bumps",
+        "question": "R3",
+        "verdict": "pass"
+      }
+    },
+    {
+      "name": "falls_per_minute",
+      "value": 0.05047530916126861,
+      "unit": "1/min",
+      "conditions": {
+        "limit": "at most 1 per 10 simulated minutes, shoves every 3–8 s",
+        "measure": "Falls",
+        "question": "R3",
+        "verdict": "pass"
+      }
+    },
+    {
+      "name": "falls",
+      "value": 0.0,
+      "unit": "count",
+      "conditions": {
+        "limit": "at most 1 per 10 simulated minutes, shoves every 3–8 s",
+        "measure": "Falls",
+        "question": "R3",
+        "verdict": "pass"
+      }
+    },
+    {
+      "name": "joint_error",
+      "value": 1.9299641147090842,
+      "unit": "cm",
+      "conditions": {
+        "limit": "below 5 cm (published trackers report 3–5 cm)",
+        "measure": "Mean joint position error to the clip",
+        "question": "R3",
+        "verdict": "pass"
+      }
+    },
+    {
+      "name": "foot_sliding",
+      "value": 67.83613741886863,
+      "unit": "mm per footstep",
+      "conditions": {
+        "limit": "below 20 mm per step (people notice less than 21 mm)",
+        "measure": "Planted foot sliding",
+        "question": "R3",
+        "verdict": "fail"
+      }
+    },
+    {
+      "name": "scenes_looked_at",
+      "value": 10.0,
+      "unit": "count",
+      "conditions": {
+        "answer": "P10",
+        "limit": "prefers P10",
+        "measure": "Jann looks at the ten fixed scenes, P08 next to P10",
+        "question": "R3",
+        "verdict": "pass"
+      }
+    },
+    {
+      "name": "measures_passed",
+      "value": 0.0,
+      "unit": "count",
+      "conditions": {
+        "of": 1.0,
+        "question": "R2",
+        "verdict": "fail"
+      }
+    },
+    {
+      "name": "measures_passed",
+      "value": 4.0,
+      "unit": "count",
+      "conditions": {
+        "of": 5.0,
+        "question": "R3",
+        "verdict": "fail"
+      }
+    },
+    {
+      "name": "answer",
+      "value": 0.0,
+      "unit": "1",
+      "conditions": {
+        "verdict": "not yet"
+      }
+    },
+    {
+      "name": "helper_share",
+      "value": 56.35786712385158,
+      "unit": "%",
+      "conditions": {
+        "controller": "P08",
+        "scene": "walk-flat"
+      }
+    },
+    {
+      "name": "helper_side_share",
+      "value": 35.68842519908768,
+      "unit": "%",
+      "conditions": {
+        "controller": "P08",
+        "scene": "walk-flat"
+      }
+    },
+    {
+      "name": "joint_error",
+      "value": 15.953266649412171,
+      "unit": "cm",
+      "conditions": {
+        "controller": "P08",
+        "scene": "walk-flat"
+      }
+    },
+    {
+      "name": "foot_sliding",
+      "value": 1430.8869435041554,
+      "unit": "mm per footstep",
+      "conditions": {
+        "controller": "P08",
+        "scene": "walk-flat"
+      }
+    },
+    {
+      "name": "falls",
+      "value": 0.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "P08",
+        "scene": "walk-flat"
+      }
+    },
+    {
+      "name": "measured_time",
+      "value": 30.0,
+      "unit": "s",
+      "conditions": {
+        "controller": "P08",
+        "scene": "walk-flat"
+      }
+    },
+    {
+      "name": "helper_share",
+      "value": 3.371198744932677,
+      "unit": "%",
+      "conditions": {
+        "controller": "P10",
+        "scene": "walk-flat"
+      }
+    },
+    {
+      "name": "helper_side_share",
+      "value": 3.8077322679518995,
+      "unit": "%",
+      "conditions": {
+        "controller": "P10",
+        "scene": "walk-flat"
+      }
+    },
+    {
+      "name": "joint_error",
+      "value": 1.6700331546578358,
+      "unit": "cm",
+      "conditions": {
+        "controller": "P10",
+        "scene": "walk-flat"
+      }
+    },
+    {
+      "name": "foot_sliding",
+      "value": 67.80566538770451,
+      "unit": "mm per footstep",
+      "conditions": {
+        "controller": "P10",
+        "scene": "walk-flat"
+      }
+    },
+    {
+      "name": "falls",
+      "value": 0.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "P10",
+        "scene": "walk-flat"
+      }
+    },
+    {
+      "name": "measured_time",
+      "value": 30.0,
+      "unit": "s",
+      "conditions": {
+        "controller": "P10",
+        "scene": "walk-flat"
+      }
+    },
+    {
+      "name": "helper_share",
+      "value": 61.02896413956221,
+      "unit": "%",
+      "conditions": {
+        "controller": "P08",
+        "scene": "walk-bumps-1"
+      }
+    },
+    {
+      "name": "helper_side_share",
+      "value": 43.35296492513561,
+      "unit": "%",
+      "conditions": {
+        "controller": "P08",
+        "scene": "walk-bumps-1"
+      }
+    },
+    {
+      "name": "joint_error",
+      "value": 17.147805882284555,
+      "unit": "cm",
+      "conditions": {
+        "controller": "P08",
+        "scene": "walk-bumps-1"
+      }
+    },
+    {
+      "name": "foot_sliding",
+      "value": 1286.2394069345457,
+      "unit": "mm per footstep",
+      "conditions": {
+        "controller": "P08",
+        "scene": "walk-bumps-1"
+      }
+    },
+    {
+      "name": "falls",
+      "value": 0.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "P08",
+        "scene": "walk-bumps-1"
+      }
+    },
+    {
+      "name": "measured_time",
+      "value": 30.0,
+      "unit": "s",
+      "conditions": {
+        "controller": "P08",
+        "scene": "walk-bumps-1"
+      }
+    },
+    {
+      "name": "helper_share",
+      "value": 2.4440280441538476,
+      "unit": "%",
+      "conditions": {
+        "controller": "P10",
+        "scene": "walk-bumps-1"
+      }
+    },
+    {
+      "name": "helper_side_share",
+      "value": 5.3809881074145265,
+      "unit": "%",
+      "conditions": {
+        "controller": "P10",
+        "scene": "walk-bumps-1"
+      }
+    },
+    {
+      "name": "joint_error",
+      "value": 1.7362948867507662,
+      "unit": "cm",
+      "conditions": {
+        "controller": "P10",
+        "scene": "walk-bumps-1"
+      }
+    },
+    {
+      "name": "foot_sliding",
+      "value": 65.20509298388315,
+      "unit": "mm per footstep",
+      "conditions": {
+        "controller": "P10",
+        "scene": "walk-bumps-1"
+      }
+    },
+    {
+      "name": "falls",
+      "value": 0.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "P10",
+        "scene": "walk-bumps-1"
+      }
+    },
+    {
+      "name": "measured_time",
+      "value": 30.0,
+      "unit": "s",
+      "conditions": {
+        "controller": "P10",
+        "scene": "walk-bumps-1"
+      }
+    },
+    {
+      "name": "helper_share",
+      "value": 60.599859747605365,
+      "unit": "%",
+      "conditions": {
+        "controller": "P08",
+        "scene": "walk-bumps-2"
+      }
+    },
+    {
+      "name": "helper_side_share",
+      "value": 43.80107260293059,
+      "unit": "%",
+      "conditions": {
+        "controller": "P08",
+        "scene": "walk-bumps-2"
+      }
+    },
+    {
+      "name": "joint_error",
+      "value": 17.273538636274115,
+      "unit": "cm",
+      "conditions": {
+        "controller": "P08",
+        "scene": "walk-bumps-2"
+      }
+    },
+    {
+      "name": "foot_sliding",
+      "value": 1255.7589931385173,
+      "unit": "mm per footstep",
+      "conditions": {
+        "controller": "P08",
+        "scene": "walk-bumps-2"
+      }
+    },
+    {
+      "name": "falls",
+      "value": 0.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "P08",
+        "scene": "walk-bumps-2"
+      }
+    },
+    {
+      "name": "measured_time",
+      "value": 30.0,
+      "unit": "s",
+      "conditions": {
+        "controller": "P08",
+        "scene": "walk-bumps-2"
+      }
+    },
+    {
+      "name": "helper_share",
+      "value": 2.3418957224806376,
+      "unit": "%",
+      "conditions": {
+        "controller": "P10",
+        "scene": "walk-bumps-2"
+      }
+    },
+    {
+      "name": "helper_side_share",
+      "value": 5.127339808482844,
+      "unit": "%",
+      "conditions": {
+        "controller": "P10",
+        "scene": "walk-bumps-2"
+      }
+    },
+    {
+      "name": "joint_error",
+      "value": 1.659486620594115,
+      "unit": "cm",
+      "conditions": {
+        "controller": "P10",
+        "scene": "walk-bumps-2"
+      }
+    },
+    {
+      "name": "foot_sliding",
+      "value": 66.93987516890688,
+      "unit": "mm per footstep",
+      "conditions": {
+        "controller": "P10",
+        "scene": "walk-bumps-2"
+      }
+    },
+    {
+      "name": "falls",
+      "value": 0.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "P10",
+        "scene": "walk-bumps-2"
+      }
+    },
+    {
+      "name": "measured_time",
+      "value": 30.0,
+      "unit": "s",
+      "conditions": {
+        "controller": "P10",
+        "scene": "walk-bumps-2"
+      }
+    },
+    {
+      "name": "helper_share",
+      "value": 60.74538975461674,
+      "unit": "%",
+      "conditions": {
+        "controller": "P08",
+        "scene": "walk-bumps-3"
+      }
+    },
+    {
+      "name": "helper_side_share",
+      "value": 42.711484082060146,
+      "unit": "%",
+      "conditions": {
+        "controller": "P08",
+        "scene": "walk-bumps-3"
+      }
+    },
+    {
+      "name": "joint_error",
+      "value": 17.112973052430206,
+      "unit": "cm",
+      "conditions": {
+        "controller": "P08",
+        "scene": "walk-bumps-3"
+      }
+    },
+    {
+      "name": "foot_sliding",
+      "value": 1378.739455082,
+      "unit": "mm per footstep",
+      "conditions": {
+        "controller": "P08",
+        "scene": "walk-bumps-3"
+      }
+    },
+    {
+      "name": "falls",
+      "value": 0.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "P08",
+        "scene": "walk-bumps-3"
+      }
+    },
+    {
+      "name": "measured_time",
+      "value": 30.0,
+      "unit": "s",
+      "conditions": {
+        "controller": "P08",
+        "scene": "walk-bumps-3"
+      }
+    },
+    {
+      "name": "helper_share",
+      "value": 2.1737161102642384,
+      "unit": "%",
+      "conditions": {
+        "controller": "P10",
+        "scene": "walk-bumps-3"
+      }
+    },
+    {
+      "name": "helper_side_share",
+      "value": 5.252057872783266,
+      "unit": "%",
+      "conditions": {
+        "controller": "P10",
+        "scene": "walk-bumps-3"
+      }
+    },
+    {
+      "name": "joint_error",
+      "value": 1.7402242479030063,
+      "unit": "cm",
+      "conditions": {
+        "controller": "P10",
+        "scene": "walk-bumps-3"
+      }
+    },
+    {
+      "name": "foot_sliding",
+      "value": 63.50460116253371,
+      "unit": "mm per footstep",
+      "conditions": {
+        "controller": "P10",
+        "scene": "walk-bumps-3"
+      }
+    },
+    {
+      "name": "falls",
+      "value": 0.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "P10",
+        "scene": "walk-bumps-3"
+      }
+    },
+    {
+      "name": "measured_time",
+      "value": 30.0,
+      "unit": "s",
+      "conditions": {
+        "controller": "P10",
+        "scene": "walk-bumps-3"
+      }
+    },
+    {
+      "name": "helper_share",
+      "value": 60.93917737706949,
+      "unit": "%",
+      "conditions": {
+        "controller": "P08",
+        "scene": "walk-bumps-4"
+      }
+    },
+    {
+      "name": "helper_side_share",
+      "value": 43.91570453446531,
+      "unit": "%",
+      "conditions": {
+        "controller": "P08",
+        "scene": "walk-bumps-4"
+      }
+    },
+    {
+      "name": "joint_error",
+      "value": 17.437376510197957,
+      "unit": "cm",
+      "conditions": {
+        "controller": "P08",
+        "scene": "walk-bumps-4"
+      }
+    },
+    {
+      "name": "foot_sliding",
+      "value": 1477.9909206253446,
+      "unit": "mm per footstep",
+      "conditions": {
+        "controller": "P08",
+        "scene": "walk-bumps-4"
+      }
+    },
+    {
+      "name": "falls",
+      "value": 0.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "P08",
+        "scene": "walk-bumps-4"
+      }
+    },
+    {
+      "name": "measured_time",
+      "value": 30.0,
+      "unit": "s",
+      "conditions": {
+        "controller": "P08",
+        "scene": "walk-bumps-4"
+      }
+    },
+    {
+      "name": "helper_share",
+      "value": 2.377429604607342,
+      "unit": "%",
+      "conditions": {
+        "controller": "P10",
+        "scene": "walk-bumps-4"
+      }
+    },
+    {
+      "name": "helper_side_share",
+      "value": 5.01093127413602,
+      "unit": "%",
+      "conditions": {
+        "controller": "P10",
+        "scene": "walk-bumps-4"
+      }
+    },
+    {
+      "name": "joint_error",
+      "value": 1.7255698499088086,
+      "unit": "cm",
+      "conditions": {
+        "controller": "P10",
+        "scene": "walk-bumps-4"
+      }
+    },
+    {
+      "name": "foot_sliding",
+      "value": 64.8982801747397,
+      "unit": "mm per footstep",
+      "conditions": {
+        "controller": "P10",
+        "scene": "walk-bumps-4"
+      }
+    },
+    {
+      "name": "falls",
+      "value": 0.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "P10",
+        "scene": "walk-bumps-4"
+      }
+    },
+    {
+      "name": "measured_time",
+      "value": 30.0,
+      "unit": "s",
+      "conditions": {
+        "controller": "P10",
+        "scene": "walk-bumps-4"
+      }
+    },
+    {
+      "name": "helper_share",
+      "value": 61.16217707828212,
+      "unit": "%",
+      "conditions": {
+        "controller": "P08",
+        "scene": "walk-bumps-5"
+      }
+    },
+    {
+      "name": "helper_side_share",
+      "value": 43.04907858522046,
+      "unit": "%",
+      "conditions": {
+        "controller": "P08",
+        "scene": "walk-bumps-5"
+      }
+    },
+    {
+      "name": "joint_error",
+      "value": 17.11542947784098,
+      "unit": "cm",
+      "conditions": {
+        "controller": "P08",
+        "scene": "walk-bumps-5"
+      }
+    },
+    {
+      "name": "foot_sliding",
+      "value": 1321.2204853200565,
+      "unit": "mm per footstep",
+      "conditions": {
+        "controller": "P08",
+        "scene": "walk-bumps-5"
+      }
+    },
+    {
+      "name": "falls",
+      "value": 0.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "P08",
+        "scene": "walk-bumps-5"
+      }
+    },
+    {
+      "name": "measured_time",
+      "value": 30.0,
+      "unit": "s",
+      "conditions": {
+        "controller": "P08",
+        "scene": "walk-bumps-5"
+      }
+    },
+    {
+      "name": "helper_share",
+      "value": 2.1835432420433056,
+      "unit": "%",
+      "conditions": {
+        "controller": "P10",
+        "scene": "walk-bumps-5"
+      }
+    },
+    {
+      "name": "helper_side_share",
+      "value": 5.086637833167441,
+      "unit": "%",
+      "conditions": {
+        "controller": "P10",
+        "scene": "walk-bumps-5"
+      }
+    },
+    {
+      "name": "joint_error",
+      "value": 1.6661408283869967,
+      "unit": "cm",
+      "conditions": {
+        "controller": "P10",
+        "scene": "walk-bumps-5"
+      }
+    },
+    {
+      "name": "foot_sliding",
+      "value": 66.11966362956984,
+      "unit": "mm per footstep",
+      "conditions": {
+        "controller": "P10",
+        "scene": "walk-bumps-5"
+      }
+    },
+    {
+      "name": "falls",
+      "value": 0.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "P10",
+        "scene": "walk-bumps-5"
+      }
+    },
+    {
+      "name": "measured_time",
+      "value": 30.0,
+      "unit": "s",
+      "conditions": {
+        "controller": "P10",
+        "scene": "walk-bumps-5"
+      }
+    },
+    {
+      "name": "helper_share",
+      "value": 61.0493753689533,
+      "unit": "%",
+      "conditions": {
+        "controller": "P08",
+        "scene": "walk-shoves-1"
+      }
+    },
+    {
+      "name": "helper_side_share",
+      "value": 44.75873440498612,
+      "unit": "%",
+      "conditions": {
+        "controller": "P08",
+        "scene": "walk-shoves-1"
+      }
+    },
+    {
+      "name": "joint_error",
+      "value": 17.7248918177662,
+      "unit": "cm",
+      "conditions": {
+        "controller": "P08",
+        "scene": "walk-shoves-1"
+      }
+    },
+    {
+      "name": "foot_sliding",
+      "value": 1669.121260904596,
+      "unit": "mm per footstep",
+      "conditions": {
+        "controller": "P08",
+        "scene": "walk-shoves-1"
+      }
+    },
+    {
+      "name": "falls",
+      "value": 0.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "P08",
+        "scene": "walk-shoves-1"
+      }
+    },
+    {
+      "name": "measured_time",
+      "value": 30.0,
+      "unit": "s",
+      "conditions": {
+        "controller": "P08",
+        "scene": "walk-shoves-1"
+      }
+    },
+    {
+      "name": "helper_share",
+      "value": 2.4498226274340493,
+      "unit": "%",
+      "conditions": {
+        "controller": "P10",
+        "scene": "walk-shoves-1"
+      }
+    },
+    {
+      "name": "helper_side_share",
+      "value": 7.388909261719077,
+      "unit": "%",
+      "conditions": {
+        "controller": "P10",
+        "scene": "walk-shoves-1"
+      }
+    },
+    {
+      "name": "joint_error",
+      "value": 2.6573307802197337,
+      "unit": "cm",
+      "conditions": {
+        "controller": "P10",
+        "scene": "walk-shoves-1"
+      }
+    },
+    {
+      "name": "foot_sliding",
+      "value": 77.01912000586813,
+      "unit": "mm per footstep",
+      "conditions": {
+        "controller": "P10",
+        "scene": "walk-shoves-1"
+      }
+    },
+    {
+      "name": "falls",
+      "value": 0.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "P10",
+        "scene": "walk-shoves-1"
+      }
+    },
+    {
+      "name": "measured_time",
+      "value": 30.0,
+      "unit": "s",
+      "conditions": {
+        "controller": "P10",
+        "scene": "walk-shoves-1"
+      }
+    },
+    {
+      "name": "helper_share",
+      "value": 60.73758075855056,
+      "unit": "%",
+      "conditions": {
+        "controller": "P08",
+        "scene": "walk-shoves-2"
+      }
+    },
+    {
+      "name": "helper_side_share",
+      "value": 44.989534788281205,
+      "unit": "%",
+      "conditions": {
+        "controller": "P08",
+        "scene": "walk-shoves-2"
+      }
+    },
+    {
+      "name": "joint_error",
+      "value": 17.75449604330741,
+      "unit": "cm",
+      "conditions": {
+        "controller": "P08",
+        "scene": "walk-shoves-2"
+      }
+    },
+    {
+      "name": "foot_sliding",
+      "value": 1351.9403120092466,
+      "unit": "mm per footstep",
+      "conditions": {
+        "controller": "P08",
+        "scene": "walk-shoves-2"
+      }
+    },
+    {
+      "name": "falls",
+      "value": 0.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "P08",
+        "scene": "walk-shoves-2"
+      }
+    },
+    {
+      "name": "measured_time",
+      "value": 30.0,
+      "unit": "s",
+      "conditions": {
+        "controller": "P08",
+        "scene": "walk-shoves-2"
+      }
+    },
+    {
+      "name": "helper_share",
+      "value": 2.52187867791217,
+      "unit": "%",
+      "conditions": {
+        "controller": "P10",
+        "scene": "walk-shoves-2"
+      }
+    },
+    {
+      "name": "helper_side_share",
+      "value": 6.676770533996852,
+      "unit": "%",
+      "conditions": {
+        "controller": "P10",
+        "scene": "walk-shoves-2"
+      }
+    },
+    {
+      "name": "joint_error",
+      "value": 2.43014309677599,
+      "unit": "cm",
+      "conditions": {
+        "controller": "P10",
+        "scene": "walk-shoves-2"
+      }
+    },
+    {
+      "name": "foot_sliding",
+      "value": 68.29298237081564,
+      "unit": "mm per footstep",
+      "conditions": {
+        "controller": "P10",
+        "scene": "walk-shoves-2"
+      }
+    },
+    {
+      "name": "falls",
+      "value": 0.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "P10",
+        "scene": "walk-shoves-2"
+      }
+    },
+    {
+      "name": "measured_time",
+      "value": 30.0,
+      "unit": "s",
+      "conditions": {
+        "controller": "P10",
+        "scene": "walk-shoves-2"
+      }
+    },
+    {
+      "name": "helper_share",
+      "value": 60.7390888345191,
+      "unit": "%",
+      "conditions": {
+        "controller": "P08",
+        "scene": "walk-shoves-3"
+      }
+    },
+    {
+      "name": "helper_side_share",
+      "value": 44.10566620362392,
+      "unit": "%",
+      "conditions": {
+        "controller": "P08",
+        "scene": "walk-shoves-3"
+      }
+    },
+    {
+      "name": "joint_error",
+      "value": 17.41669955261312,
+      "unit": "cm",
+      "conditions": {
+        "controller": "P08",
+        "scene": "walk-shoves-3"
+      }
+    },
+    {
+      "name": "foot_sliding",
+      "value": 1365.6755708086964,
+      "unit": "mm per footstep",
+      "conditions": {
+        "controller": "P08",
+        "scene": "walk-shoves-3"
+      }
+    },
+    {
+      "name": "falls",
+      "value": 0.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "P08",
+        "scene": "walk-shoves-3"
+      }
+    },
+    {
+      "name": "measured_time",
+      "value": 30.0,
+      "unit": "s",
+      "conditions": {
+        "controller": "P08",
+        "scene": "walk-shoves-3"
+      }
+    },
+    {
+      "name": "helper_share",
+      "value": 2.479977099358539,
+      "unit": "%",
+      "conditions": {
+        "controller": "P10",
+        "scene": "walk-shoves-3"
+      }
+    },
+    {
+      "name": "helper_side_share",
+      "value": 7.505785534649676,
+      "unit": "%",
+      "conditions": {
+        "controller": "P10",
+        "scene": "walk-shoves-3"
+      }
+    },
+    {
+      "name": "joint_error",
+      "value": 2.0844535671845095,
+      "unit": "cm",
+      "conditions": {
+        "controller": "P10",
+        "scene": "walk-shoves-3"
+      }
+    },
+    {
+      "name": "foot_sliding",
+      "value": 70.18491840797851,
+      "unit": "mm per footstep",
+      "conditions": {
+        "controller": "P10",
+        "scene": "walk-shoves-3"
+      }
+    },
+    {
+      "name": "falls",
+      "value": 0.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "P10",
+        "scene": "walk-shoves-3"
+      }
+    },
+    {
+      "name": "measured_time",
+      "value": 30.0,
+      "unit": "s",
+      "conditions": {
+        "controller": "P10",
+        "scene": "walk-shoves-3"
+      }
+    },
+    {
+      "name": "helper_share",
+      "value": 50.08452642552818,
+      "unit": "%",
+      "conditions": {
+        "controller": "P08",
+        "scene": "walk-punch"
+      }
+    },
+    {
+      "name": "helper_side_share",
+      "value": 33.21488251544971,
+      "unit": "%",
+      "conditions": {
+        "controller": "P08",
+        "scene": "walk-punch"
+      }
+    },
+    {
+      "name": "joint_error",
+      "value": 17.1479716243908,
+      "unit": "cm",
+      "conditions": {
+        "controller": "P08",
+        "scene": "walk-punch"
+      }
+    },
+    {
+      "name": "foot_sliding",
+      "value": 882.6618315727095,
+      "unit": "mm per footstep",
+      "conditions": {
+        "controller": "P08",
+        "scene": "walk-punch"
+      }
+    },
+    {
+      "name": "falls",
+      "value": 1.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "P08",
+        "scene": "walk-punch"
+      }
+    },
+    {
+      "name": "measured_time",
+      "value": 3.45,
+      "unit": "s",
+      "conditions": {
+        "controller": "P08",
+        "scene": "walk-punch"
+      }
+    },
+    {
+      "name": "helper_share",
+      "value": 5.101939779886027,
+      "unit": "%",
+      "conditions": {
+        "controller": "P10",
+        "scene": "walk-punch"
+      }
+    },
+    {
+      "name": "helper_side_share",
+      "value": 5.614082379833672,
+      "unit": "%",
+      "conditions": {
+        "controller": "P10",
+        "scene": "walk-punch"
+      }
+    },
+    {
+      "name": "joint_error",
+      "value": 7.205661193521033,
+      "unit": "cm",
+      "conditions": {
+        "controller": "P10",
+        "scene": "walk-punch"
+      }
+    },
+    {
+      "name": "foot_sliding",
+      "value": 120.58663388301025,
+      "unit": "mm per footstep",
+      "conditions": {
+        "controller": "P10",
+        "scene": "walk-punch"
+      }
+    },
+    {
+      "name": "falls",
+      "value": 1.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "P10",
+        "scene": "walk-punch"
+      }
+    },
+    {
+      "name": "measured_time",
+      "value": 3.033333333333333,
+      "unit": "s",
+      "conditions": {
+        "controller": "P10",
+        "scene": "walk-punch"
+      }
+    },
+    {
+      "name": "falls",
+      "value": 1.0,
+      "unit": "count",
+      "conditions": {
+        "controller": "P10",
+        "scenes": "generated-shoves"
+      }
+    },
+    {
+      "name": "measured_time",
+      "value": 1188.7,
+      "unit": "s",
+      "conditions": {
+        "controller": "P10",
+        "scenes": "generated-shoves"
+      }
+    },
+    {
+      "name": "level",
+      "value": 10.0,
+      "unit": "1",
+      "conditions": {
+        "controller": "P10"
+      }
+    },
+    {
+      "name": "helper_factor",
+      "value": 0.2,
+      "unit": "1",
+      "conditions": {
+        "controller": "P10"
+      }
+    },
+    {
+      "name": "source_values",
+      "value": 1882.0,
+      "unit": "count",
+      "conditions": {
+        "command": "motion sweep --plan scenes/r1.sweep.ron --out docs/results/r1.json --data ../../data",
+        "commit": "b7cd96ad3d37983ec991a72462b023cdda43471e",
+        "dirty": "no",
+        "file": "docs/results/r1.json",
+        "question": "R1",
+        "sha256": "ead97a6257d989805d568d790254f7cd8c07b3f81a5c4b01994f5d714b41bc17"
+      }
+    },
+    {
+      "name": "source_values",
+      "value": 9.0,
+      "unit": "count",
+      "conditions": {
+        "command": "motion eval standing --run runs/standing --out docs/results/r2.json",
+        "commit": "21e3509307b387c81c5dd49ee8edff9603e1312c",
+        "dirty": "no",
+        "file": "docs/results/r2.json",
+        "question": "R2",
+        "sha256": "fb4f292610d47076663e019ebf8f6ef003e1b486ccd16c8bc1fbc3aa72018756"
+      }
+    },
+    {
+      "name": "source_values",
+      "value": 229.0,
+      "unit": "count",
+      "conditions": {
+        "command": "motion eval imitation --run runs/imitation --record runs/imitation-fixed-scenes --out docs/results/r3.json",
+        "commit": "7b9092c9d4adbd8fb4c6d9fc6884518f6917066d",
+        "dirty": "no",
+        "file": "docs/results/r3.json",
+        "question": "R3",
+        "sha256": "1d103de1d8e484559a6e5adab0e6204f9935a49b44f2e51bed62d5221e14b065"
+      }
+    },
+    {
+      "name": "source_values",
+      "value": 11.0,
+      "unit": "count",
+      "conditions": {
+        "command": "motion compare look",
+        "commit": "452c24e60b81c84291622303a3f7a4f8e1d2fa72",
+        "dirty": "no",
+        "file": "docs/results/look.json",
+        "question": "R3",
+        "sha256": "7bd2f9705c10368fbfab8a0b1a3c64911988bd96a3a12f11821d36abd7e8d84f"
+      }
+    }
+  ]
+}
