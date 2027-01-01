@@ -12,7 +12,7 @@
 #![cfg(test)]
 
 use std::fs;
-use std::process::Stdio;
+use std::process::{Command, Stdio};
 use std::time::Duration;
 
 use motion_drive::clips::sha256_hex;
@@ -259,8 +259,10 @@ fn recordings_are_removed_when_the_results_cannot_be_written() -> TestResult {
     let repo = Repo::new()?;
     // The file appears while the episodes run, after the check of `--out`.
     let (out, record) = (repo.path("r4.json"), repo.path("runs/new/rec"));
-    let mut child = repo
-        .command("r4.json", &["--threads", "1", "--record", "runs/new/rec"])
+    let mut child = Command::new(env!("CARGO_BIN_EXE_motion"))
+        .current_dir(repo.root())
+        .args(["eval", "strike", "--run", "runs/strike", "--threads", "1"])
+        .args(["--out", "r4.json", "--record", "runs/new/rec"])
         .stderr(Stdio::null())
         .spawn()?;
     while !record.exists() {
